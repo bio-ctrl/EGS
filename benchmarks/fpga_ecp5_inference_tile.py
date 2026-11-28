@@ -330,6 +330,21 @@ def run_matrix(outdir: Path, output: Path | None, yosys: str, nextpnr: str,
             report["status"] = "running"
             json_path.parent.mkdir(parents=True, exist_ok=True)
             json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+        expected_dp16kd = {4: 2, 8: 2, 16: 4, 32: 8}
+        acceptance_failures = []
+        for row in report["matrix"]:
+            lanes = row["lanes"]
+            post_route = row["nextpnr_post_route"]
+            if post_route["dp16kd"] != expected_dp16kd[lanes]:
+                acceptance_failures.append(
+                    f"{lanes}-lane DP16KD={post_route['dp16kd']} expected {expected_dp16kd[lanes]}"
+                )
+            if not post_route["timing_met"]:
+                acceptance_failures.append(
+                    f"{lanes}-lane Fmax={post_route['achieved_fmax_mhz']:.4f} MHz below {freq:.1f} MHz"
+                )
+        if acceptance_failures:
+            raise RuntimeError("M4.5 acceptance gates failed: " + "; ".join(acceptance_failures))
         report["status"] = "complete"
         report["comparison_markdown"] = md_path.name
         json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")

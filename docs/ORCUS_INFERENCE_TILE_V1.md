@@ -101,7 +101,7 @@ Under this edge-count convention, the target is:
 
     request_to_result_cycles(K) = K + L + 1 + START_PIPELINE
 
-where `START_PIPELINE = 1` for 32 lanes and `0` for 4/8/16 lanes.
+where `START_PIPELINE = 2` for 32 lanes (one request-acceptance stage plus one DP16KD-output-to-Dadda-input stage) and `0` for 4/8/16 lanes.
 
 For K = 1 this reduces to L + 2. For 32 lanes, L = 11, so the target is 13 cycles for K=1 and 140 cycles for K=128. These are derived design targets, not measured RTL behavior. M4.3/M4.4 must prove the exact edge alignment with cycle-accurate tests and formal checks before any latency claim is promoted to verified evidence.
 
@@ -155,7 +155,7 @@ M4.1 contains no memory RTL. M4.2 implements the A/B synchronous 1R1W scratchpad
 
 The M4.4 integration candidate is `orcus/rtl/orcus_inference_tile.sv`. It composes the existing A/B scratchpads, M4.3 K-loop controller, and generated `orcus_dadda_pipelined_{4,8,16,32}` core without changing the validated Dadda core internals.
 
-The wrapper sign-extends each row dot product into a signed 20-bit path. It delays the controller's `valid`, `first`, and `last` tags through an L+1-register companion path so the accumulator samples the tags on the same edge as the Dadda core's registered `out_data`/`out_valid`. The first beat initializes the accumulation context; subsequent beats add; the last beat commits `result_data`, pulses `result_valid` and `done`, and supplies `pipeline_done` to the K-loop controller. Synchronous reset clears the accumulator, result pulse, Dadda pipeline, controller, and companion tags. The memories are not reset.
+The wrapper sign-extends each row dot product into a signed 20-bit path. For 32 lanes only, a register stage is inserted between the synchronous DP16KD outputs and the Dadda core inputs to close the memory-output-to-first-compressor path; valid travels through that same stage. The companion first/last/valid tag path is extended by one register (L+2 total) for this geometry; 4/8/16-lane data/tag paths are unchanged. The first beat initializes the accumulation context; subsequent beats add; the last beat commits `result_data`, pulses `result_valid` and `done`, and supplies `pipeline_done` to the K-loop controller. Synchronous reset clears the accumulator, result pulse, Dadda pipeline, controller, and companion tags. The memories are not reset.
 
 The 20-bit signed accumulator range is sufficient at every supported maximum K:
 - Maximum positive: `32 * 64 * 128 = 262,144`.

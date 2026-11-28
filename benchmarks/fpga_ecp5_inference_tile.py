@@ -173,7 +173,7 @@ def run_one(lanes: int, outdir: Path, yosys: str, nextpnr: str,
     manifest = outdir / "dadda-manifest.json"
     generated_core.write_text("\n".join(item.source for item in all_designs) + "\n")
     wrapper.write_text(build_low_io_wrapper(lanes))
-    manifest.write_text(json.dumps({"selected_geometry": design.manifest, "synthesis_included_cores": [{"lanes": item.lanes, "module": f"orcus_dadda_pipelined_{item.lanes}", "latency_cycles": item.latency_cycles} for item in all_designs]}, indent=2, sort_keys=True) + "\n")
+    manifest.write_text(json.dumps({"selected_geometry": design.manifest, "synthesis_included_cores": [{"lanes": item.lanes, "module": f"orcus_dadda_pipelined_{item.lanes}", "latency_cycles": item.latency} for item in all_designs]}, indent=2, sort_keys=True) + "\n")
 
     tile_rtl = ROOT / "orcus/rtl/orcus_inference_tile.sv"
     memory_rtl = ROOT / "orcus/rtl/orcus_operand_scratchpad.sv"

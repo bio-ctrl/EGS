@@ -1,0 +1,225 @@
+// ORCUS M5.2 — four-tile 2x2 inference array with host AXI4-Lite-style control.
+// Four independent 8-lane tiles; central command interface; per-tile A writes,
+// masked B broadcast, simultaneous dispatch, and a reserved-capacity result FIFO.
+module orcus_tile_array_2x2 #(
+    parameter integer LANES = 8,
+    parameter integer FIFO_DEPTH = 16
+) (
+    input wire clk, input wire reset,
+    input wire [31:0] s_awaddr, input wire s_awvalid, output wire s_awready,
+    input wire [31:0] s_wdata, input wire [3:0] s_wstrb, input wire s_wvalid, output wire s_wready,
+    output reg [1:0] s_bresp, output reg s_bvalid, input wire s_bready,
+    input wire [31:0] s_araddr, input wire s_arvalid, output wire s_arready,
+    output reg [31:0] s_rdata, output reg [1:0] s_rresp, output reg s_rvalid, input wire s_rready,
+    output wire irq
+);
+    localparam integer MEMORY_BITS=16384, WORD_WIDTH=LANES*4;
+    localparam integer DEPTH=MEMORY_BITS/WORD_WIDTH;
+    localparam integer ADDR_WIDTH=$clog2(DEPTH), K_WIDTH=$clog2(DEPTH+1);
+    localparam integer PTR_WIDTH=$clog2(FIFO_DEPTH), COUNT_WIDTH=$clog2(FIFO_DEPTH+1);
+    localparam integer FIFO_WORD_WIDTH=38;
+    localparam [31:0] CONTROL=32'h00, STATUS=32'h04, ERROR_CODE=32'h08,
+      TILE_MASK=32'h0c, COMMAND_TAG=32'h10, BASE_ADDR=32'h14, K_LENGTH=32'h18,
+      MEM_ADDR=32'h1c, MEM_SELECT=32'h20, DATA=32'h24, MEM_COMMIT=32'h28,
+      RESULT_STATUS=32'h2c, RESULT_DATA=32'h30, RESULT_META=32'h34,
+      RESULT_POP=32'h38, BUSY_MASK=32'h3c, DONE_MASK=32'h40, FIFO_RESERVED=32'h44;
+    localparam [7:0] ERR_BUSY=1, ERR_INVALID_K=2, ERR_RANGE=3,
+      ERR_EMPTY_MASK=4, ERR_FIFO_CAPACITY=5, ERR_A_MASK_NOT_ONEHOT=6, ERR_MEM_ADDRESS=7;
+
+    reg aw_hold, w_hold;
+    reg [31:0] awaddr_hold, wdata_hold;
+    reg [3:0] wstrb_hold;
+    assign s_awready=!aw_hold && !s_bvalid;
+    assign s_wready=!w_hold && !s_bvalid;
+    assign s_arready=!s_rvalid;
+
+    reg [3:0] tile_mask_reg;
+    reg [15:0] command_tag_reg;
+    reg [31:0] base_reg, k_reg, mem_addr_reg, data_reg;
+    reg mem_select_reg, irq_enable_reg;
+    reg [7:0] error_code_reg;
+    reg error_sticky;
+    reg [3:0] done_sticky;
+
+    reg [3:0] tile_start, tile_a_we, tile_b_we;
+    reg [ADDR_WIDTH-1:0] tile_wr_addr [0:3];
+    reg [WORD_WIDTH-1:0] tile_a_wdata [0:3], tile_b_wdata [0:3];
+    reg [15:0] tile_tag [0:3];
+    wire [3:0] tile_busy, tile_done, tile_result_valid;
+    wire [79:0] tile_result_data;
+
+    reg [FIFO_WORD_WIDTH-1:0] result_fifo [0:FIFO_DEPTH-1];
+    reg [PTR_WIDTH-1:0] fifo_wr_ptr, fifo_rd_ptr;
+    reg [COUNT_WIDTH-1:0] fifo_count, reserved_slots;
+
+    wire [3:0] effective_busy=tile_busy | tile_start;
+    wire selected_busy=|(effective_busy & tile_mask_reg);
+    reg [2:0] selected_count, push_count;
+    integer ci;
+    always @* begin
+        selected_count=0;
+        push_count=0;
+        for(ci=0;ci<4;ci=ci+1) begin
+            selected_count=selected_count+tile_mask_reg[ci];
+            push_count=push_count+tile_result_valid[ci];
+        end
+    end
+    wire [COUNT_WIDTH+1:0] reservation_total=fifo_count+reserved_slots+selected_count;
+    wire bus_write_fire=aw_hold && w_hold && !s_bvalid;
+    wire dispatch_request=bus_write_fire && (awaddr_hold==CONTROL) && wstrb_hold[0] && wdata_hold[0];
+    wire dispatch_accept=dispatch_request && (tile_mask_reg!=0) &&
+        !(|(effective_busy & tile_mask_reg)) && (k_reg!=0) && (k_reg<=DEPTH) &&
+        (base_reg<DEPTH) && ((base_reg+k_reg)<=DEPTH) && (reservation_total<=FIFO_DEPTH);
+    wire pop_request=bus_write_fire && (awaddr_hold==RESULT_POP) && wstrb_hold[0] && wdata_hold[0];
+    wire pop_fire=pop_request && (fifo_count!=0);
+
+    function [31:0] merge_bytes(input [31:0] oldv,input [31:0] newv,input [3:0] strb);
+        integer n;
+        begin
+            merge_bytes=oldv;
+            for(n=0;n<4;n=n+1) if(strb[n]) merge_bytes[n*8 +: 8]=newv[n*8 +: 8];
+        end
+    endfunction
+
+    function [31:0] read_reg(input [31:0] addr);
+        begin
+            case(addr)
+                CONTROL: read_reg={30'd0,irq_enable_reg,1'b0};
+                STATUS: read_reg={28'd0,error_sticky,(fifo_count!=0),(|done_sticky),(|tile_busy)};
+                ERROR_CODE: read_reg={24'd0,error_code_reg};
+                TILE_MASK: read_reg={28'd0,tile_mask_reg};
+                COMMAND_TAG: read_reg={16'd0,command_tag_reg};
+                BASE_ADDR: read_reg=base_reg;
+                K_LENGTH: read_reg=k_reg;
+                MEM_ADDR: read_reg=mem_addr_reg;
+                MEM_SELECT: read_reg={31'd0,mem_select_reg};
+                DATA: read_reg=data_reg;
+                MEM_COMMIT: read_reg=0;
+                RESULT_STATUS: read_reg={{(32-COUNT_WIDTH){1'b0}},fifo_count};
+                RESULT_DATA: read_reg=(fifo_count!=0) ?
+                    {{12{result_fifo[fifo_rd_ptr][19]}},result_fifo[fifo_rd_ptr][19:0]} : 32'd0;
+                RESULT_META: read_reg=(fifo_count!=0) ?
+                    {14'd0,result_fifo[fifo_rd_ptr][37:36],result_fifo[fifo_rd_ptr][35:20]} : 32'd0;
+                RESULT_POP: read_reg=0;
+                BUSY_MASK: read_reg={28'd0,tile_busy};
+                DONE_MASK: read_reg={28'd0,done_sticky};
+                FIFO_RESERVED: read_reg={{(32-COUNT_WIDTH){1'b0}},reserved_slots};
+                default: read_reg=0;
+            endcase
+        end
+    endfunction
+
+    genvar g;
+    generate for(g=0;g<4;g=g+1) begin: g_tiles
+        orcus_inference_tile #(.LANES(LANES)) u_tile (
+            .clk(clk),.reset(reset),.wr_addr(tile_wr_addr[g]),
+            .a_we(tile_a_we[g]),.b_we(tile_b_we[g]),
+            .a_wdata(tile_a_wdata[g]),.b_wdata(tile_b_wdata[g]),
+            .start(tile_start[g]),.base_addr(base_reg[ADDR_WIDTH-1:0]),
+            .k_length(k_reg[K_WIDTH-1:0]),.busy(tile_busy[g]),.done(tile_done[g]),
+            .result_valid(tile_result_valid[g]),.result_data(tile_result_data[g*20 +: 20])
+        );
+    end endgenerate
+
+    assign irq=irq_enable_reg && (fifo_count!=0);
+
+    integer i, push_offset, write_index;
+    reg [WORD_WIDTH-1:0] packed_word;
+    reg [31:0] merged_write;
+    always @(posedge clk) begin
+        if(reset) begin
+            aw_hold<=0; w_hold<=0; awaddr_hold<=0; wdata_hold<=0; wstrb_hold<=0;
+            s_bresp<=0; s_bvalid<=0; s_rdata<=0; s_rresp<=0; s_rvalid<=0;
+            tile_mask_reg<=0; command_tag_reg<=0; base_reg<=0; k_reg<=0;
+            mem_addr_reg<=0; data_reg<=0; mem_select_reg<=0; irq_enable_reg<=0;
+            error_code_reg<=0; error_sticky<=0; done_sticky<=0;
+            tile_start<=0; tile_a_we<=0; tile_b_we<=0;
+            fifo_wr_ptr<=0; fifo_rd_ptr<=0; fifo_count<=0; reserved_slots<=0;
+            for(i=0;i<4;i=i+1) begin
+                tile_wr_addr[i]<=0; tile_a_wdata[i]<=0; tile_b_wdata[i]<=0; tile_tag[i]<=0;
+            end
+        end else begin
+            tile_start<=0; tile_a_we<=0; tile_b_we<=0;
+            if(s_awvalid && s_awready) begin awaddr_hold<=s_awaddr; aw_hold<=1; end
+            if(s_wvalid && s_wready) begin wdata_hold<=s_wdata; wstrb_hold<=s_wstrb; w_hold<=1; end
+            if(s_bvalid && s_bready) s_bvalid<=0;
+
+            if(bus_write_fire) begin
+                aw_hold<=0; w_hold<=0; s_bvalid<=1; s_bresp<=0;
+                if(wstrb_hold==0) begin
+                    error_sticky<=1;
+                    if(!error_sticky) error_code_reg<=ERR_EMPTY_MASK;
+                end else case(awaddr_hold)
+                    CONTROL: if(wstrb_hold[0]) begin
+                        irq_enable_reg<=wdata_hold[1];
+                        if(wdata_hold[0]) begin
+                            if(tile_mask_reg==0) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_EMPTY_MASK; end
+                            else if(selected_busy) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_BUSY; end
+                            else if(k_reg==0 || k_reg>DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_INVALID_K; end
+                            else begin
+                                if(base_reg>=DEPTH || (base_reg+k_reg)>DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_RANGE; end
+                                else if(reservation_total>FIFO_DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_FIFO_CAPACITY; end
+                                else begin
+                                    tile_start<=tile_mask_reg;
+                                    for(i=0;i<4;i=i+1) if(tile_mask_reg[i]) tile_tag[i]<=command_tag_reg;
+                                end
+                            end
+                        end
+                    end
+                    STATUS: if(wstrb_hold[0]) begin
+                        if(wdata_hold[2]) begin error_sticky<=0; error_code_reg<=0; end
+                        done_sticky<=done_sticky & ~wdata_hold[3:0];
+                    end
+                    TILE_MASK: if(wstrb_hold[0]) tile_mask_reg<=wdata_hold[3:0];
+                    COMMAND_TAG: begin
+                        if(wstrb_hold[0]) command_tag_reg[7:0]<=wdata_hold[7:0];
+                        if(wstrb_hold[1]) command_tag_reg[15:8]<=wdata_hold[15:8];
+                    end
+                    BASE_ADDR: base_reg<=merge_bytes(base_reg,wdata_hold,wstrb_hold);
+                    K_LENGTH: k_reg<=merge_bytes(k_reg,wdata_hold,wstrb_hold);
+                    MEM_ADDR: mem_addr_reg<=merge_bytes(mem_addr_reg,wdata_hold,wstrb_hold);
+                    MEM_SELECT: if(wstrb_hold[0]) mem_select_reg<=wdata_hold[0];
+                    DATA: data_reg<=merge_bytes(data_reg,wdata_hold,wstrb_hold);
+                    MEM_COMMIT: if(wdata_hold[0]) begin
+                        if(tile_mask_reg==0) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_EMPTY_MASK; end
+                        else if(selected_busy) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_BUSY; end
+                        else if(mem_addr_reg>=DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_MEM_ADDRESS; end
+                        else if(!mem_select_reg && !((tile_mask_reg==1)||(tile_mask_reg==2)||(tile_mask_reg==4)||(tile_mask_reg==8))) begin
+                            error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_A_MASK_NOT_ONEHOT;
+                        end else begin
+                            packed_word=data_reg[WORD_WIDTH-1:0];
+                            for(i=0;i<4;i=i+1) if(tile_mask_reg[i]) begin
+                                tile_wr_addr[i]<=mem_addr_reg[ADDR_WIDTH-1:0];
+                                if(mem_select_reg) begin tile_b_wdata[i]<=packed_word; tile_b_we[i]<=1; end
+                                else begin tile_a_wdata[i]<=packed_word; tile_a_we[i]<=1; end
+                            end
+                        end
+                    end
+                    RESULT_POP: begin end
+                    default: begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_EMPTY_MASK; end
+                endcase
+            end
+
+            if(s_arvalid && s_arready) begin s_rdata<=read_reg(s_araddr); s_rresp<=0; s_rvalid<=1; end
+            if(s_rvalid && s_rready) s_rvalid<=0;
+
+            push_offset=0;
+            for(i=0;i<4;i=i+1) if(tile_result_valid[i]) begin
+                write_index=(fifo_wr_ptr+push_offset)%FIFO_DEPTH;
+                result_fifo[write_index]<={i[1:0],tile_tag[i],tile_result_data[i*20 +: 20]};
+                push_offset=push_offset+1;
+                done_sticky[i]<=1;
+            end
+            if(push_count!=0) fifo_wr_ptr<=fifo_wr_ptr+push_count;
+            if(pop_fire) fifo_rd_ptr<=fifo_rd_ptr+1'b1;
+            case({(push_count!=0),pop_fire})
+                2'b10: fifo_count<=fifo_count+push_count;
+                2'b01: fifo_count<=fifo_count-1'b1;
+                2'b11: fifo_count<=fifo_count+push_count-1'b1;
+                default: fifo_count<=fifo_count;
+            endcase
+            if(dispatch_accept) reserved_slots<=reserved_slots+selected_count-push_count;
+            else if(push_count!=0) reserved_slots<=reserved_slots-push_count;
+        end
+    end
+endmodule

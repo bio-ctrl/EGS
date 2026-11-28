@@ -161,7 +161,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Run M5.1 host-driven 8-to-8-to-4 RTL workload
-        run: python -m unittest tests.test_host_tile_rtl -v
+        run: python -m unittest discover -s tests -p 'test_host_tile_rtl.py' -v
 
       - name: Upload M5.1 host-driven inference evidence
         if: always()

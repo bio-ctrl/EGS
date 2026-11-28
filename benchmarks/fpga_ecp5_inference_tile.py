@@ -162,6 +162,7 @@ def run_one(lanes: int, outdir: Path, yosys: str, nextpnr: str,
 
     outdir.mkdir(parents=True, exist_ok=True)
     design = generate_dadda_pipelined(lanes)
+    all_designs = [generate_dadda_pipelined(width) for width in LANES]
     generated_core = outdir / "dadda_core.v"
     wrapper = outdir / "implementation_wrapper.sv"
     netlist_path = outdir / "synth.json"
@@ -170,9 +171,9 @@ def run_one(lanes: int, outdir: Path, yosys: str, nextpnr: str,
     route_log = outdir / "nextpnr.log"
     config_path = outdir / "routed.config"
     manifest = outdir / "dadda-manifest.json"
-    generated_core.write_text(design.source)
+    generated_core.write_text("\n".join(item.source for item in all_designs) + "\n")
     wrapper.write_text(build_low_io_wrapper(lanes))
-    manifest.write_text(json.dumps(design.manifest, indent=2, sort_keys=True) + "\n")
+    manifest.write_text(json.dumps({"selected_geometry": design.manifest, "synthesis_included_cores": [{"lanes": item.lanes, "module": f"orcus_dadda_pipelined_{item.lanes}", "latency_cycles": item.latency_cycles} for item in all_designs]}, indent=2, sort_keys=True) + "\n")
 
     tile_rtl = ROOT / "orcus/rtl/orcus_inference_tile.sv"
     memory_rtl = ROOT / "orcus/rtl/orcus_operand_scratchpad.sv"

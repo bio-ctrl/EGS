@@ -139,6 +139,11 @@ module tb;
                 k_length = next_count;
             end
             @(posedge clk); #1;
+            // Drop the completion pulse immediately after the completion edge.
+            // For 32 lanes the replacement request's first read is one cycle
+            // later, and pipeline_done must not remain asserted through it.
+            start = 0;
+            pipeline_done = 0;
             if (next_count > 0) begin
                 check_first_after_start(next_base, next_count);
                 if (!busy)

@@ -282,9 +282,11 @@ def instrument_single_tile_baseline() -> str:
         "always @(posedge clk) cycle_count<=cycle_count+1;",
         "always @(posedge clk) begin cycle_count<=cycle_count+1; if(measure_workload) workload_count<=workload_count+1; end",
     )
-    tb = tb.replace(
-        "wr(32'h20,0);wr(32'h24,@W10@);",
-        "measure_workload=1;wr(32'h20,0);wr(32'h24,@W10@);",
+    tb = re.sub(
+        r"(wr\\(32'h20,0\\);wr\\(32'h24,)",
+        r"measure_workload=1;\\1",
+        tb,
+        count=1,
     )
     tb = tb.replace(
         "wr(32'h14,0);wr(32'h00,1);rd(32'h04,rv);",

@@ -52,6 +52,7 @@ module tb;
     localparam integer AW = $clog2(DEPTH);
     localparam integer KW = $clog2(DEPTH + 1);
     localparam integer L = @LATENCY@;
+    localparam integer START_PIPELINE = (LANES == 32) ? 1 : 0;
 
     reg clk = 0;
     always #5 clk = ~clk;
@@ -146,7 +147,7 @@ module tb;
             @(posedge clk); #1;
             start = 0;
             // Present the replacement request before the exact completion edge.
-            for (wait_cycles = 1; wait_cycles < (2+L+1); wait_cycles = wait_cycles+1) begin
+            for (wait_cycles = 1; wait_cycles < (2+L+1+START_PIPELINE); wait_cycles = wait_cycles+1) begin
                 @(posedge clk); #1;
             end
             @(negedge clk);

@@ -91,7 +91,7 @@ Invalid requests and prohibited write/read collisions are outside the legal inte
 
 The earlier shorthand L+2 is only correct for a one-row request (K = 1). For a general K-row request, rows are issued one per cycle:
 
-1. The first synchronous memory read is issued on the start-acceptance edge.
+1. For 4/8/16 lanes, the first synchronous memory read is issued on the start-acceptance edge. For 32 lanes, request acceptance is registered and the first read is issued on the following edge to break the integrated controller-to-scratchpad timing path.
 2. The final of K reads is issued K-1 cycles after acceptance.
 3. The synchronous read contributes one cycle before the final row enters the Dadda core.
 4. The Dadda core contributes L cycles.
@@ -99,7 +99,9 @@ The earlier shorthand L+2 is only correct for a one-row request (K = 1). For a g
 
 Under this edge-count convention, the target is:
 
-    request_to_result_cycles(K) = (K - 1) + 1 + L + 1 = K + L + 1
+    request_to_result_cycles(K) = K + L + 1 + START_PIPELINE
+
+where `START_PIPELINE = 1` for 32 lanes and `0` for 4/8/16 lanes.
 
 For K = 1 this reduces to L + 2. For 32 lanes, L = 11, so the target is 13 cycles for K=1 and 140 cycles for K=128. These are derived design targets, not measured RTL behavior. M4.3/M4.4 must prove the exact edge alignment with cycle-accurate tests and formal checks before any latency claim is promoted to verified evidence.
 
@@ -135,7 +137,7 @@ The controller drives `rd_en` and `rd_addr` combinationally for the upcoming ris
 
 For row index `i`, addresses are `base_addr + i` for `i=0..K-1`. `first` is true only for `i=0`, `last` only for `i=K-1`, and `valid` is true on every issued row. For `K=1`, first and last assert together on the sole valid beat. Tags are cleared by synchronous reset and cannot survive a rejected request or reset abort.
 
-The controller exposes `pipeline_done` as an integration input from the downstream Dadda-plus-accumulator result path. It holds `busy` through pipeline drain, and clears it on result completion. The M4.1 derived request-to-result edge count remains `K + L + 1` from the acceptance edge; M4.3 RTL tests model that completion edge using the execution-verified `L` values 6/8/10/11. This controller milestone verifies issue/tag alignment and request sequencing, not the complete arithmetic accumulator.
+The controller exposes `pipeline_done` as an integration input from the downstream Dadda-plus-accumulator result path. It holds `busy` through pipeline drain, and clears it on result completion. The request-to-result edge count from acceptance is `K + L + 1` for 4/8/16 lanes and `K + L + 2` for 32 lanes. M4.3/M4.4 regressions cover the geometry-specific first-read schedule and use the execution-verified Dadda `L` values 6/8/10/11. This controller milestone verifies issue/tag alignment and request sequencing, not the complete arithmetic accumulator.
 
 ## 9. M4.1 acceptance checklist
 

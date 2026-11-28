@@ -127,7 +127,7 @@ module orcus_tile_array_2x2_ecp5_top(
     .s_awaddr(awaddr),.s_awvalid(awvalid),.s_awready(awready),
     .s_wdata(wdata),.s_wstrb(4'hf),.s_wvalid(wvalid),.s_wready(wready),
     .s_bresp(bresp),.s_bvalid(bvalid),.s_bready(1'b1),
-    .s_araddr(32'd0),.s_arvalid(1'b0),.s_arready(arready),
+    .s_araddr(32'h00000030),.s_arvalid(enable),.s_arready(arready),
     .s_rdata(rdata),.s_rresp(rresp),.s_rvalid(rvalid),.s_rready(1'b1),
     .irq(irq)
   );

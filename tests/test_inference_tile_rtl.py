@@ -52,7 +52,7 @@ module tb;
     localparam integer AW = $clog2(DEPTH);
     localparam integer KW = $clog2(DEPTH + 1);
     localparam integer L = @LATENCY@;
-    localparam integer START_PIPELINE = (LANES == 32) ? 1 : 0;
+    localparam integer START_PIPELINE = (LANES == 32) ? 2 : 0;
 
     reg clk = 0;
     always #5 clk = ~clk;

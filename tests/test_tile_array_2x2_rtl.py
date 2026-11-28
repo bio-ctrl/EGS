@@ -217,36 +217,36 @@ module tb;
  end
 endmodule
 """
-  groups = {}
-  # First layer: two groups of four output neurons.
-  for group in range(2):
-    first = group * 4
+    groups = {}
+    # First layer: two groups of four output neurons.
+    for group in range(2):
+      first = group * 4
+      lines = []
+      for tile in range(4):
+        lines.append(f"  load_a({tile},{hex32(pack_int4(layers[0][first+tile]))});")
+      lines.append(f"  load_b(4'hf,{hex32(pack_int4(inputs))});")
+      groups[f"LOAD_LAYER1_GROUP{group}"] = "\n".join(lines)
+      drains = []
+      for tile in range(4):
+        neuron = first + tile
+        drains.append(f"  pop_check({tile},16'h{0x1000+group:04x},{hex32(golden.layer_results[0].raw_accumulators[neuron])});")
+      groups[f"DRAIN_LAYER1_GROUP{group}"] = "\n".join(drains)
+    # Second layer: four final output neurons execute together.
     lines = []
+    hidden = list(golden.layer_results[0].activations)
     for tile in range(4):
-      lines.append(f"  load_a({tile},{hex32(pack_int4(layers[0][first+tile]))});")
-    lines.append(f"  load_b(4'hf,{hex32(pack_int4(inputs))});")
-    groups[f"LOAD_LAYER1_GROUP{group}"] = "\n".join(lines)
-    drains = []
-    for tile in range(4):
-      neuron = first + tile
-      drains.append(f"  pop_check({tile},16'h{0x1000+group:04x},{hex32(golden.layer_results[0].raw_accumulators[neuron])});")
-    groups[f"DRAIN_LAYER1_GROUP{group}"] = "\n".join(drains)
-  # Second layer: four final output neurons execute together.
-  lines = []
-  hidden = list(golden.layer_results[0].activations)
-  for tile in range(4):
-    lines.append(f"  load_a({tile},{hex32(pack_int4(layers[1][tile]))});")
-  lines.append(f"  load_b(4'hf,{hex32(pack_int4(hidden))});")
-  groups["LOAD_LAYER2_GROUP0"] = "\n".join(lines)
-  groups["DRAIN_LAYER2_GROUP0"] = "\n".join(
-    f"  pop_check({tile},16'h2000,{hex32(golden.layer_results[1].raw_accumulators[tile])});"
-    for tile in range(4)
-  )
-  groups["PARTIAL0"] = hex32(golden.layer_results[1].raw_accumulators[0])
-  groups["PARTIAL2"] = hex32(golden.layer_results[1].raw_accumulators[2])
-  for key, value in groups.items():
-    prelude = prelude.replace(f"@{key}@", value)
-  return prelude
+      lines.append(f"  load_a({tile},{hex32(pack_int4(layers[1][tile]))});")
+    lines.append(f"  load_b(4'hf,{hex32(pack_int4(hidden))});")
+    groups["LOAD_LAYER2_GROUP0"] = "\n".join(lines)
+    groups["DRAIN_LAYER2_GROUP0"] = "\n".join(
+      f"  pop_check({tile},16'h2000,{hex32(golden.layer_results[1].raw_accumulators[tile])});"
+      for tile in range(4)
+    )
+    groups["PARTIAL0"] = hex32(golden.layer_results[1].raw_accumulators[0])
+    groups["PARTIAL2"] = hex32(golden.layer_results[1].raw_accumulators[2])
+    for key, value in groups.items():
+      prelude = prelude.replace(f"@{key}@", value)
+    return prelude
 
 
 def run_iverilog(testbench_text: str, rtl: list[Path], generated_core: str, temp_dir: Path) -> str:

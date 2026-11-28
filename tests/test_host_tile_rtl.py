@@ -88,7 +88,7 @@ module tb;
  end endtask
  initial begin
   repeat(3)@(posedge clk);@(negedge clk);reset=0;
-  rd(32'h0c,rv);if(rv!==32'h08020000)$fatal(1,"geometry %h",rv);
+  rd(32'h0c,rv);if(rv!==32'h08200200)$fatal(1,"geometry %h",rv);
   wr_split(32'h10,0);wr(32'h14,1);wr(32'h1c,0);
   wr(32'h20,0);wr(32'h24,@W10@);wr(32'h34,1);
   wr(32'h20,1);wr(32'h24,@INPUT@);wr(32'h34,1);

@@ -97,6 +97,17 @@ module tb;
         end
     endtask
 
+    task check_first_after_start(input integer address, input integer count);
+        begin
+            // The 32-lane controller deliberately registers request acceptance
+            // before issuing its first synchronous memory read.
+            if (LANES == 32) begin
+                @(posedge clk); #1;
+            end
+            check_beat(address, 0, count);
+        end
+    endtask
+
     task next_beat(input integer address, input integer index,
                    input integer count);
         begin
@@ -129,7 +140,7 @@ module tb;
             end
             @(posedge clk); #1;
             if (next_count > 0) begin
-                check_beat(next_base, 0, next_count);
+                check_first_after_start(next_base, next_count);
                 if (!busy)
                     $fatal(1, "back-to-back request lost busy state");
             end else begin
@@ -159,7 +170,7 @@ module tb;
         @(negedge clk);
         base_addr = 2; k_length = 1; start = 1;
         @(posedge clk); #1;
-        check_beat(2, 0, 1);
+        check_first_after_start(2, 1);
         if (!busy) $fatal(1, "busy not asserted after accepted K=1");
         start = 0;
         drain_to_done(1, 4, 3);
@@ -177,7 +188,7 @@ module tb;
         @(negedge clk);
         base_addr = 1; k_length = 3; start = 1;
         @(posedge clk); #1;
-        check_beat(1, 0, 3);
+        check_first_after_start(1, 3);
         @(negedge clk);
         reset = 1; start = 0; pipeline_done = 0;
         @(posedge clk); #1;
@@ -212,7 +223,7 @@ module tb;
         // A start while busy is ignored; it must not perturb the live stream.
         base_addr = 2; k_length = 2; start = 1;
         @(posedge clk); #1;
-        check_beat(2, 0, 2);
+        check_first_after_start(2, 2);
         @(negedge clk); base_addr = 7; k_length = 1;
         @(posedge clk); #1;
         check_beat(3, 1, 2);

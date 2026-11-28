@@ -50,19 +50,22 @@ module orcus_kloop_controller #(
     // transaction chaining without interleaving accumulation contexts.
     wire accept_window = !busy || (pipeline_done && all_reads_issued);
     wire host_start_collision = (a_we || b_we) && (wr_addr == base_addr);
-    wire request_accept = !reset && start && accept_window &&
-                          request_in_bounds && !host_start_collision;
+    // Separate the start candidate from the same-cycle host-write collision.
+    // The collision still suppresses the read and state transition, but it no
+    // longer sits in the critical address/tag mux cone.
+    wire request_candidate = !reset && start && accept_window && request_in_bounds;
+    wire request_accept = request_candidate && !host_start_collision;
 
     assign rd_en = !reset &&
                    (request_accept || (busy && !all_reads_issued));
-    assign rd_addr = request_accept
+    assign rd_addr = request_candidate
                    ? base_addr
                    : request_base + issued_count[ADDR_WIDTH-1:0];
 
-    wire [K_WIDTH-1:0] issue_index = request_accept
+    wire [K_WIDTH-1:0] issue_index = request_candidate
                                     ? {K_WIDTH{1'b0}}
                                     : issued_count;
-    wire [K_WIDTH-1:0] active_length = request_accept
+    wire [K_WIDTH-1:0] active_length = request_candidate
                                       ? k_length
                                       : request_length;
 

@@ -83,12 +83,15 @@ module orcus_kloop_controller #(
             first <= rd_en && (issue_index == 0);
             last  <= rd_en && (issue_index == active_length - 1'b1);
 
+            // Simulation assertions are intentionally excluded from synthesis.
+`ifndef SYNTHESIS
             if (busy && (a_we || b_we))
                 $fatal(1, "ORCUS host writes are prohibited while K-loop busy");
             if (pipeline_done && busy && !all_reads_issued)
                 $fatal(1, "ORCUS pipeline_done arrived before final K read");
             if (rd_en && (a_we || b_we) && (wr_addr == rd_addr))
                 $fatal(1, "ORCUS K-loop read/write address collision");
+`endif
 
             if (request_accept) begin
                 busy             <= 1'b1;

@@ -160,6 +160,17 @@ jobs:
           path: /tmp/orcus-inference-tile-m4-4
           if-no-files-found: warn
 
+      - name: Run M5.1 host-driven 8-to-8-to-4 RTL workload
+        run: python -m unittest discover -s tests -p 'test_host_tile_rtl.py' -v
+
+      - name: Upload M5.1 host-driven inference evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m5-1-host-mlp
+          path: /tmp/orcus-m5-1-host-mlp
+          if-no-files-found: warn
+
       - name: Run M4.5 complete inference-tile ECP5 synthesis and place-and-route
         run: |
           python -u benchmarks/fpga_ecp5_inference_tile.py --freq 100 --seed 1 \

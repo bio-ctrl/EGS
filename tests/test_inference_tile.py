@@ -46,9 +46,9 @@ class InferenceTileConfigTests(unittest.TestCase):
         self.assertEqual(config.dot_width_bits, 13)
         self.assertEqual(config.accumulator_width_bits, 20)
         self.assertEqual(config.core_latency_cycles, 11)
-        self.assertEqual(config.request_to_result_latency_cycles(1), 13)
-        self.assertEqual(config.request_to_result_latency_cycles(2), 14)
-        self.assertEqual(config.request_to_result_latency_cycles(128), 140)
+        self.assertEqual(config.request_to_result_latency_cycles(1), 15)
+        self.assertEqual(config.request_to_result_latency_cycles(2), 16)
+        self.assertEqual(config.request_to_result_latency_cycles(128), 142)
         # 32-lane K=1 includes two explicit pipeline stages beyond the core.
         self.assertEqual(config.request_to_result_latency_cycles(1), config.core_latency_cycles + 4)
 

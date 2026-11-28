@@ -111,7 +111,7 @@ module orcus_tile_array_2x2 #(
 
     genvar g;
     generate for(g=0;g<4;g=g+1) begin: g_tiles
-        orcus_inference_tile #(.LANES(LANES)) u_tile (
+        orcus_inference_tile #(.LANES(LANES), .ENABLE_EXTRA_OPERAND_PIPELINE(1)) u_tile (
             .clk(clk),.reset(reset),.wr_addr(tile_wr_addr[g]),
             .a_we(tile_a_we[g]),.b_we(tile_b_we[g]),
             .a_wdata(tile_a_wdata[g]),.b_wdata(tile_b_wdata[g]),

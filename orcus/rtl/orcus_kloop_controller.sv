@@ -53,21 +53,17 @@ module orcus_kloop_controller #(
     // Separate the start candidate from the same-cycle host-write collision.
     // The collision still suppresses the read and state transition, but it no
     // longer sits in the critical address/tag mux cone.
-    wire request_candidate = !reset && start && accept_window && request_in_bounds;
+    wire start_window = !reset && start && accept_window;
+    wire request_candidate = start_window && request_in_bounds;
     wire request_accept = request_candidate && !host_start_collision;
 
     assign rd_en = !reset &&
                    (request_accept || (busy && !all_reads_issued));
-    assign rd_addr = request_candidate
+    // On an invalid/colliding start rd_en is low, so the address mux may use
+    // the start candidate without putting range/collision arithmetic on it.
+    assign rd_addr = start_window
                    ? base_addr
                    : request_base + issued_count[ADDR_WIDTH-1:0];
-
-    wire [K_WIDTH-1:0] issue_index = request_candidate
-                                    ? {K_WIDTH{1'b0}}
-                                    : issued_count;
-    wire [K_WIDTH-1:0] active_length = request_candidate
-                                      ? k_length
-                                      : request_length;
 
     always @(posedge clk) begin
         if (reset) begin
@@ -83,8 +79,10 @@ module orcus_kloop_controller #(
             // These three flops advance with the scratchpad's registered
             // read data. They are zero on every cycle without a read issue.
             valid <= rd_en;
-            first <= rd_en && (issue_index == 0);
-            last  <= rd_en && (issue_index == active_length - 1'b1);
+            first <= rd_en && (start_window || (issued_count == 0));
+            last  <= rd_en && (start_window
+                               ? (k_length == 1)
+                               : (issued_count == request_length - 1'b1));
 
             // Simulation assertions are intentionally excluded from synthesis.
 `ifndef SYNTHESIS

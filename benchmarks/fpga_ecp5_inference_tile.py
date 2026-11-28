@@ -179,7 +179,7 @@ def run_one(lanes: int, outdir: Path, yosys: str, nextpnr: str,
     controller_rtl = ROOT / "orcus/rtl/orcus_kloop_controller.sv"
     top = f"orcus_inference_tile_ecp5_top_{lanes}"
     command_script = (
-        f'read_verilog -sv -DSYNTHESIS "{memory_rtl}" "{controller_rtl}" '
+        f'read_verilog -sv -D SYNTHESIS "{memory_rtl}" "{controller_rtl}" '
         f'"{tile_rtl}" "{generated_core}" "{wrapper}"; '
         f'hierarchy -check -top {top}; '
         f'synth_ecp5 -top {top} -json "{netlist_path}"; stat; check'

@@ -107,7 +107,9 @@ module orcus_host_tile #(
         if(aw_hold && w_hold && !s_bvalid) begin
           aw_hold<=0; w_hold<=0; s_bvalid<=1; s_bresp<=0;
           if(wstrb_hold==0) begin error_sticky<=1; error_code_reg<=ERR_SEQUENCE; end
-          else case(awaddr_hold)
+          else if(tile_busy && awaddr_hold!=STATUS && awaddr_hold!=IRQ_STATUS && awaddr_hold!=CONTROL) begin
+            error_sticky<=1; error_code_reg<=ERR_WRITE_BUSY;
+          end else case(awaddr_hold)
             CONTROL: if(wstrb_hold[0]) begin
               irq_enable_reg<=wdata_hold[1];
               if(wdata_hold[0]) begin

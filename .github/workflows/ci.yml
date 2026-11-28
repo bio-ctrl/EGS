@@ -8,7 +8,7 @@ on:
     paths-ignore:
       - STATUS.md
   pull_request:
-    branches: [main, research/orcus-inference-tile]
+    branches: [main, research/orcus-inference-tile, research/orcus-m5-1-host-inference]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
@@ -158,6 +158,17 @@ jobs:
         with:
           name: orcus-inference-tile-m4-4
           path: /tmp/orcus-inference-tile-m4-4
+          if-no-files-found: warn
+
+      - name: Run M5.1 host-driven 8-to-8-to-4 RTL workload
+        run: python -m unittest discover -s tests -p 'test_host_tile_rtl.py' -v
+
+      - name: Upload M5.1 host-driven inference evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m5-1-host-mlp
+          path: /tmp/orcus-m5-1-host-mlp
           if-no-files-found: warn
 
       - name: Run M4.5 complete inference-tile ECP5 synthesis and place-and-route

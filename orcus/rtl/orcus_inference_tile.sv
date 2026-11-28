@@ -29,10 +29,15 @@ module orcus_inference_tile #(
         (LANES == 4) ? 6 :
         (LANES == 8) ? 8 :
         (LANES == 16) ? 10 : 11;
+    // 32-lane DP16KD read-data -> first Dadda compressor path is marginal
+    // at 100 MHz. Add one geometry-specific input register at this boundary.
+    localparam integer CORE_INPUT_PIPELINE = (LANES == 32) ? 1 : 0;
 
     wire mem_rd_en;
     wire [ADDR_WIDTH-1:0] mem_rd_addr;
     wire [WORD_WIDTH-1:0] a_rd_data, b_rd_data;
+    wire [WORD_WIDTH-1:0] dadda_a_data, dadda_b_data;
+    wire dadda_input_valid;
     wire first_tag, last_tag, valid_tag;
     wire pipeline_done;
     wire core_valid;
@@ -49,6 +54,34 @@ module orcus_inference_tile #(
         .a_rd_data(a_rd_data), .b_rd_data(b_rd_data)
     );
 
+    // For 32 lanes, stage the registered DP16KD outputs before the Dadda
+    // compressor input. The valid bit is delayed with the same register so
+    // data/tag association is unchanged. Other widths retain the original path.
+    generate
+        if (CORE_INPUT_PIPELINE != 0) begin : g_core_input_pipeline
+            reg [WORD_WIDTH-1:0] a_data_q, b_data_q;
+            reg valid_q;
+            always @(posedge clk) begin
+                if (reset) begin
+                    a_data_q <= {WORD_WIDTH{1'b0}};
+                    b_data_q <= {WORD_WIDTH{1'b0}};
+                    valid_q  <= 1'b0;
+                end else begin
+                    a_data_q <= a_rd_data;
+                    b_data_q <= b_rd_data;
+                    valid_q  <= valid_tag;
+                end
+            end
+            assign dadda_a_data = a_data_q;
+            assign dadda_b_data = b_data_q;
+            assign dadda_input_valid = valid_q;
+        end else begin : g_core_input_direct
+            assign dadda_a_data = a_rd_data;
+            assign dadda_b_data = b_rd_data;
+            assign dadda_input_valid = valid_tag;
+        end
+    endgenerate
+
     orcus_kloop_controller #(.LANES(LANES)) u_controller (
         .clk(clk), .reset(reset), .start(start),
         .base_addr(base_addr), .k_length(k_length),
@@ -60,32 +93,32 @@ module orcus_inference_tile #(
 
     // The Dadda generator has L reduction-register stages plus a separately
     // registered out_valid boundary. The accumulator samples its outputs on
-    // the next edge, so companion tags use L+1 registers as well.
-    reg [CORE_LATENCY:0] tag_valid_pipe;
-    reg [CORE_LATENCY:0] tag_first_pipe;
-    reg [CORE_LATENCY:0] tag_last_pipe;
+    // the next edge. Include the optional 32-lane input register in tag depth.
+    reg [CORE_LATENCY+CORE_INPUT_PIPELINE:0] tag_valid_pipe;
+    reg [CORE_LATENCY+CORE_INPUT_PIPELINE:0] tag_first_pipe;
+    reg [CORE_LATENCY+CORE_INPUT_PIPELINE:0] tag_last_pipe;
 
     always @(posedge clk) begin
         if (reset) begin
-            tag_valid_pipe <= {(CORE_LATENCY+1){1'b0}};
-            tag_first_pipe <= {(CORE_LATENCY+1){1'b0}};
-            tag_last_pipe  <= {(CORE_LATENCY+1){1'b0}};
+            tag_valid_pipe <= {(CORE_LATENCY+CORE_INPUT_PIPELINE+1){1'b0}};
+            tag_first_pipe <= {(CORE_LATENCY+CORE_INPUT_PIPELINE+1){1'b0}};
+            tag_last_pipe  <= {(CORE_LATENCY+CORE_INPUT_PIPELINE+1){1'b0}};
         end else begin
-            tag_valid_pipe <= {tag_valid_pipe[CORE_LATENCY-1:0], valid_tag};
-            tag_first_pipe <= {tag_first_pipe[CORE_LATENCY-1:0], first_tag};
-            tag_last_pipe  <= {tag_last_pipe[CORE_LATENCY-1:0], last_tag};
+            tag_valid_pipe <= {tag_valid_pipe[CORE_LATENCY+CORE_INPUT_PIPELINE-1:0], valid_tag};
+            tag_first_pipe <= {tag_first_pipe[CORE_LATENCY+CORE_INPUT_PIPELINE-1:0], first_tag};
+            tag_last_pipe  <= {tag_last_pipe[CORE_LATENCY+CORE_INPUT_PIPELINE-1:0], last_tag};
         end
     end
 
     generate
         if (LANES == 4) begin : g_dadda_4
             orcus_dadda_pipelined_4 u_core (
-                .clk(clk), .reset(reset), .in_valid(valid_tag),
+                .clk(clk), .reset(reset), .in_valid(dadda_input_valid),
                 .out_valid(core_valid), .out_data(core_data),
-                .a0(a_rd_data[3:0]), .b0(b_rd_data[3:0]),
-                .a1(a_rd_data[7:4]), .b1(b_rd_data[7:4]),
-                .a2(a_rd_data[11:8]), .b2(b_rd_data[11:8]),
-                .a3(a_rd_data[15:12]), .b3(b_rd_data[15:12])
+                .a0(dadda_a_data[3:0]),  .b0(dadda_b_data[3:0]),
+                .a1(dadda_a_data[7:4]),  .b1(dadda_b_data[7:4]),
+                .a2(dadda_a_data[11:8]),  .b2(dadda_b_data[11:8]),
+                .a3(dadda_a_data[15:12]),  .b3(dadda_b_data[15:12])
             );
         end else if (LANES == 8) begin : g_dadda_8
             orcus_dadda_pipelined_8 u_core (
@@ -95,10 +128,10 @@ module orcus_inference_tile #(
                 .a1(a_rd_data[7:4]), .b1(b_rd_data[7:4]),
                 .a2(a_rd_data[11:8]), .b2(b_rd_data[11:8]),
                 .a3(a_rd_data[15:12]), .b3(b_rd_data[15:12]),
-                .a4(a_rd_data[19:16]), .b4(b_rd_data[19:16]),
-                .a5(a_rd_data[23:20]), .b5(b_rd_data[23:20]),
-                .a6(a_rd_data[27:24]), .b6(b_rd_data[27:24]),
-                .a7(a_rd_data[31:28]), .b7(b_rd_data[31:28])
+                .a4(dadda_a_data[19:16]),  .b4(dadda_b_data[19:16]),
+                .a5(dadda_a_data[23:20]),  .b5(dadda_b_data[23:20]),
+                .a6(dadda_a_data[27:24]),  .b6(dadda_b_data[27:24]),
+                .a7(dadda_a_data[31:28]),  .b7(dadda_b_data[31:28])
             );
         end else if (LANES == 16) begin : g_dadda_16
             orcus_dadda_pipelined_16 u_core (
@@ -112,14 +145,14 @@ module orcus_inference_tile #(
                 .a5(a_rd_data[23:20]), .b5(b_rd_data[23:20]),
                 .a6(a_rd_data[27:24]), .b6(b_rd_data[27:24]),
                 .a7(a_rd_data[31:28]), .b7(b_rd_data[31:28]),
-                .a8(a_rd_data[35:32]), .b8(b_rd_data[35:32]),
-                .a9(a_rd_data[39:36]), .b9(b_rd_data[39:36]),
-                .a10(a_rd_data[43:40]), .b10(b_rd_data[43:40]),
-                .a11(a_rd_data[47:44]), .b11(b_rd_data[47:44]),
-                .a12(a_rd_data[51:48]), .b12(b_rd_data[51:48]),
-                .a13(a_rd_data[55:52]), .b13(b_rd_data[55:52]),
-                .a14(a_rd_data[59:56]), .b14(b_rd_data[59:56]),
-                .a15(a_rd_data[63:60]), .b15(b_rd_data[63:60])
+                .a8(dadda_a_data[35:32]),  .b8(dadda_b_data[35:32]),
+                .a9(dadda_a_data[39:36]),  .b9(dadda_b_data[39:36]),
+                .a10(dadda_a_data[43:40]),  .b10(dadda_b_data[43:40]),
+                .a11(dadda_a_data[47:44]),  .b11(dadda_b_data[47:44]),
+                .a12(dadda_a_data[51:48]),  .b12(dadda_b_data[51:48]),
+                .a13(dadda_a_data[55:52]),  .b13(dadda_b_data[55:52]),
+                .a14(dadda_a_data[59:56]),  .b14(dadda_b_data[59:56]),
+                .a15(dadda_a_data[63:60]),  .b15(dadda_b_data[63:60])
             );
         end else if (LANES == 32) begin : g_dadda_32
             orcus_dadda_pipelined_32 u_core (
@@ -141,29 +174,29 @@ module orcus_inference_tile #(
                 .a13(a_rd_data[55:52]), .b13(b_rd_data[55:52]),
                 .a14(a_rd_data[59:56]), .b14(b_rd_data[59:56]),
                 .a15(a_rd_data[63:60]), .b15(b_rd_data[63:60]),
-                .a16(a_rd_data[67:64]), .b16(b_rd_data[67:64]),
-                .a17(a_rd_data[71:68]), .b17(b_rd_data[71:68]),
-                .a18(a_rd_data[75:72]), .b18(b_rd_data[75:72]),
-                .a19(a_rd_data[79:76]), .b19(b_rd_data[79:76]),
-                .a20(a_rd_data[83:80]), .b20(b_rd_data[83:80]),
-                .a21(a_rd_data[87:84]), .b21(b_rd_data[87:84]),
-                .a22(a_rd_data[91:88]), .b22(b_rd_data[91:88]),
-                .a23(a_rd_data[95:92]), .b23(b_rd_data[95:92]),
-                .a24(a_rd_data[99:96]), .b24(b_rd_data[99:96]),
-                .a25(a_rd_data[103:100]), .b25(b_rd_data[103:100]),
-                .a26(a_rd_data[107:104]), .b26(b_rd_data[107:104]),
-                .a27(a_rd_data[111:108]), .b27(b_rd_data[111:108]),
-                .a28(a_rd_data[115:112]), .b28(b_rd_data[115:112]),
-                .a29(a_rd_data[119:116]), .b29(b_rd_data[119:116]),
-                .a30(a_rd_data[123:120]), .b30(b_rd_data[123:120]),
-                .a31(a_rd_data[127:124]), .b31(b_rd_data[127:124])
+                .a16(dadda_a_data[67:64]),  .b16(dadda_b_data[67:64]),
+                .a17(dadda_a_data[71:68]),  .b17(dadda_b_data[71:68]),
+                .a18(dadda_a_data[75:72]),  .b18(dadda_b_data[75:72]),
+                .a19(dadda_a_data[79:76]),  .b19(dadda_b_data[79:76]),
+                .a20(dadda_a_data[83:80]),  .b20(dadda_b_data[83:80]),
+                .a21(dadda_a_data[87:84]),  .b21(dadda_b_data[87:84]),
+                .a22(dadda_a_data[91:88]),  .b22(dadda_b_data[91:88]),
+                .a23(dadda_a_data[95:92]),  .b23(dadda_b_data[95:92]),
+                .a24(dadda_a_data[99:96]),  .b24(dadda_b_data[99:96]),
+                .a25(dadda_a_data[103:100]),  .b25(dadda_b_data[103:100]),
+                .a26(dadda_a_data[107:104]),  .b26(dadda_b_data[107:104]),
+                .a27(dadda_a_data[111:108]),  .b27(dadda_b_data[111:108]),
+                .a28(dadda_a_data[115:112]),  .b28(dadda_b_data[115:112]),
+                .a29(dadda_a_data[119:116]),  .b29(dadda_b_data[119:116]),
+                .a30(dadda_a_data[123:120]),  .b30(dadda_b_data[123:120]),
+                .a31(dadda_a_data[127:124]),  .b31(dadda_b_data[127:124])
             );
         end
     endgenerate
 
-    wire final_tag_valid = tag_valid_pipe[CORE_LATENCY] && core_valid;
-    wire final_tag_first = tag_first_pipe[CORE_LATENCY];
-    wire final_tag_last  = tag_last_pipe[CORE_LATENCY];
+    wire final_tag_valid = tag_valid_pipe[CORE_LATENCY+CORE_INPUT_PIPELINE] && core_valid;
+    wire final_tag_first = tag_first_pipe[CORE_LATENCY+CORE_INPUT_PIPELINE];
+    wire final_tag_last  = tag_last_pipe[CORE_LATENCY+CORE_INPUT_PIPELINE];
     wire signed [19:0] accumulated_next =
         final_tag_first ? core_data_ext : (result_data + core_data_ext);
 

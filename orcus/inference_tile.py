@@ -113,12 +113,14 @@ class TileConfig:
     def request_to_result_latency_cycles(self, k_length: int) -> int:
         """Derived target from start acceptance edge to result-valid edge.
 
-        The first synchronous read is issued at the acceptance edge. K rows are
-        issued one per cycle; the last row enters the L-cycle Dadda core after
-        the one-cycle read; one output register follows the core.
+        4/8/16-lane reads issue on the acceptance edge. The 32-lane controller
+        registers acceptance before the first read and stages DP16KD read data
+        once before the Dadda core. K rows issue one per cycle; one output
+        register follows the L-cycle Dadda core.
         """
         self.validate_request(0, k_length)
-        return k_length + self.core_latency_cycles + 1
+        pipeline_stages = 2 if self.lanes == 32 else 0
+        return k_length + self.core_latency_cycles + 1 + pipeline_stages
 
 
 def dot_product_bounds(lanes: int) -> tuple[int, int]:

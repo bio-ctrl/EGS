@@ -37,6 +37,12 @@ module orcus_kloop_controller #(
     reg [K_WIDTH-1:0] issued_count;
     reg all_reads_issued;
 
+    // The 32-lane controller's start/bounds/tag/read-enable cone is the
+    // integrated-tile timing limiter. Register request acceptance first,
+    // then issue its first synchronous scratchpad read on the next edge.
+    // Smaller geometries retain the original same-edge first-read contract.
+    localparam integer PIPELINED_START = (LANES == 32);
+
     wire [ADDR_WIDTH:0] base_ext = {1'b0, base_addr};
     wire [ADDR_WIDTH:0] k_ext =
         {{(ADDR_WIDTH+1-K_WIDTH){1'b0}}, k_length};
@@ -57,11 +63,15 @@ module orcus_kloop_controller #(
     wire request_candidate = start_window && request_in_bounds;
     wire request_accept = request_candidate && !host_start_collision;
 
+    // For 32 lanes, request_accept only captures the request. The first read
+    // follows one cycle later from registered request_base/issued_count, which
+    // cuts the long bounds/tag/accept/read-enable path to the RAM CEB pins.
     assign rd_en = !reset &&
-                   (request_accept || (busy && !all_reads_issued));
-    // On an invalid/colliding start rd_en is low, so the address mux may use
-    // the start candidate without putting range/collision arithmetic on it.
-    assign rd_addr = start_window
+                   ((!PIPELINED_START && request_accept) ||
+                    (busy && !all_reads_issued));
+    // Non-pipelined geometries retain same-edge start/read behavior. In the
+    // 32-lane geometry, the accepted base is already registered here.
+    assign rd_addr = (!PIPELINED_START && start_window)
                    ? base_addr
                    : request_base + issued_count[ADDR_WIDTH-1:0];
 
@@ -79,8 +89,9 @@ module orcus_kloop_controller #(
             // These three flops advance with the scratchpad's registered
             // read data. They are zero on every cycle without a read issue.
             valid <= rd_en;
-            first <= rd_en && (start_window || (issued_count == 0));
-            last  <= rd_en && (start_window
+            first <= rd_en && ((!PIPELINED_START && start_window) ||
+                               (issued_count == 0));
+            last  <= rd_en && ((!PIPELINED_START && start_window)
                                ? (k_length == 1)
                                : (issued_count == request_length - 1'b1));
 
@@ -98,8 +109,15 @@ module orcus_kloop_controller #(
                 busy             <= 1'b1;
                 request_base     <= base_addr;
                 request_length   <= k_length;
-                issued_count     <= {{(K_WIDTH-1){1'b0}}, 1'b1};
-                all_reads_issued <= (k_length == 1);
+                if (PIPELINED_START) begin
+                    // Start with row index zero; the normal busy issue path
+                    // emits the first read on the following cycle.
+                    issued_count     <= {K_WIDTH{1'b0}};
+                    all_reads_issued <= 1'b0;
+                end else begin
+                    issued_count     <= {{(K_WIDTH-1){1'b0}}, 1'b1};
+                    all_reads_issued <= (k_length == 1);
+                end
             end else if (busy && !all_reads_issued) begin
                 issued_count <= issued_count + 1'b1;
                 if (issued_count == request_length - 1'b1)

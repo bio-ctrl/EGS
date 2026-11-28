@@ -48,10 +48,4 @@ This is a single-tile host-orchestrated inference demonstration. It is not DMA, 
 
 ## Execution dependency
 
-This M5.1 branch is stacked on PR #38 at base commit `dd9c6fcc24bb8321da17822a59590e436174ae62`. That dependency supplies the validated M4.4 tile and Dadda generator; M5.1 does not copy or independently fork those modules. PR #38 and PR #45 remain draft/unmerged pending their separate acceptance gates.
-
-
-The current stacked dependency is PR #38 at base commit `260bebf519fe0dd03bc3c9918f48fbdc29049c19`, which includes the M4.5 timing-cone refactor and strict all-width acceptance assertions. M5.1 remains independently validated only by its own exact-head host-bus test and artifact.
-
-
-The latest M5.1 CI base is PR #38 commit `9f1a1e7944a0b152e8a26c3cbbcb40fb1bea089b`, which includes the M4.5 controller-tag timing refactor and a synchronized reset in the physical implementation harness. M5.1 RTL behavior is still checked independently by the host-bus Icarus test.
+This M5.1 branch is stacked directly on PR #38's M4.5-validated head `2f79ab992c10e63ea05eea8e331fafc600df0242`. That base supplies the validated M4.4 tile, the 32-lane timing pipeline, and the strict M4.5 100 MHz acceptance evidence. M5.1 does not copy or independently fork those modules. PR #38 and PR #45 remain Draft/open/unmerged until their respective milestone gates are satisfied.

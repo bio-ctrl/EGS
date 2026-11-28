@@ -66,3 +66,38 @@ The ECP5 benchmark generates the validated 8-lane Dadda core and a low-I/O AXI m
 ## Acceptance
 
 M5.2 is not validated until exact-head CI passes the M5.1/M4.4 regressions, this four-tile Icarus workload and edge tests, the full-array Yosys/nextpnr gate, and every required artifact ZIP has been downloaded, inspected, and SHA-256 checked against GitHub artifact metadata. Record exact run ID, head SHA, metrics, critical path, cycle counts, and artifact digests in STATUS.md and Issue #46.
+
+
+## Validated Run #335 results (2026-11-28)
+
+**Exact-head workflow:** Run #335, ID 46195707084, completed SUCCESS on head 8061d2290773f2d12432cd1655146eb5b090da07. Both general and ECP5 jobs passed, including the full unit suite, Python compileall, M4.4 SAT/golden checks, M5.1 host-driven workload, M5.2 four-tile simulation, M4.5 integrated-tile P&R, scratchpad DP16KD inference, 32-lane harness, and M5.2 full-array ECP5 P&R.
+
+**Parallel workload:**
+- Array: 704 load/execute/drain cycles.
+- Single-tile M5.1 equivalent window measured in the same testbench: 1,003 cycles.
+- Like-for-like speedup: 1.4247159× (29.81% of baseline cycles saved; 42.47% more throughput by cycle ratio).
+- Historical M5.1 complete test total: 1,111 cycles. Comparing 1,111 to 704 gives 1.578125×, but that is not the like-for-like workload window and is not the reported speedup.
+- Layer 1 raw accumulators: [-18, 15, -64, -31, 2, -13, 4, -43].
+- Layer 2 raw accumulators: [-14, 28, -10, 16].
+- Hidden activations: [0, 4, 0, 0, 1, 0, 1, 0].
+- Final outputs: [0, 7, 0, 4].
+- All four selected tile result_valid pulses align on the same clock edge for equal-geometry K=1 dispatches. Tile IDs and command tags matched the Python schedule.
+- Busy-write rejection, partial mask 0b0101, FIFO head stability under host backpressure, deterministic drain, and reset-mid-flight cleanup all passed.
+
+**ECP5 full-array result:** LFE5U-85F-6BG381C, CABGA381, speed grade 6, seed 1, 100 MHz target. Mapped Yosys: 8 DP16KD exactly, 4,584 LUT4, 3,559 TRELLIS_FF, 222 CCU2C, 1,018 PFUMX. Post-route: 5,170 TRELLIS_COMB, 3,559 TRELLIS_FF, 8 DP16KD, Fmax 102.827759 MHz, period 9.725 ns. Critical path is reservation/FIFO-control feedback: reserved_slots → reservation_total → pop/result-valid control → reserved_slots; clk-to-Q 0.525 ns, logic 3.745 ns, routing 5.455 ns, total 9.725 ns. The optional M5.2 operand-output register removed the previous scratchpad-to-Dadda path from the critical-path maximum.
+
+**Artifact receipts (all 10 Run #335 ZIPs independently downloaded/inspected and SHA-256 matched to GitHub metadata):**
+- M5.2 simulation, artifact 15283178829: 250ea62926c7df84c18a02bebc13b93b6e4e649cc06d51f9acbef21baeb628ca
+- M5.2 ECP5, artifact 15284100357: eefd6a31a82a2403cc6b6e0871c27378a0192fb9be6906f7bdf1f57675194054
+- M5.1 host workload, artifact 15283692271: e5a09b48868fe549408d107c2a8f9f2ebd90183a036f52565052277b5a181202
+- M4.5 integrated tile, artifact 15283172672: 05bd3c1bf32af5cdcf99f2b621e6f2f6b93283b02e5aca6ee507222298239c75
+- M4.4 inference tile, artifact 15282929886: 787b3050c62f7338043cb0a04e4a18078f57487113ace6167b120b3fb7d5f880
+- Pipelined Dadda ECP5, artifact 15283965579: cc73a9e6fcc34f3df6eb54fbf4191093084ccaa2d5a3aeff2643323b0ffe3a76
+- Scratchpad ECP5, artifact 15283747330: 045ee880c7d6d2330818374557e2052076144f882c6402fd2b0cc1beeeb9272a
+- ECP5 P&R matrix, artifact 15283139462: 83de1c02c3ab1a759a4b9bf7998cfd7c68d92ee59c30a81dc6c1893279365362
+- Lane scaling, artifact 15284355057: db059f79c2845b6142297e2e53b4c059c53b6bac3ecf938b0bb216a075985456
+- Signed INT4 benchmark, artifact 15284060109: e6557f0394c36c6614c96e10a3fe4e4ca9e1db3329d7e98d598fdd30bc6d4c22
+
+The ECP5 harness has unconstrained external I/O ports. These are internal FPGA architecture timing results, not board-level timing or silicon validation.
+
+**M5.2 status: VALIDATED.** Issue #46 is ready to close after the matching STATUS.md update and M5.3 ledger/branch creation.

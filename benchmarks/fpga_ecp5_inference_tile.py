@@ -84,6 +84,12 @@ module {top}(input wire clk, input wire reset, input wire enable, output wire st
   localparam integer WORD_WIDTH = {width};
   localparam integer ADDR_WIDTH = {aw};
   localparam integer K_WIDTH = {kw};
+  reg [1:0] reset_sync = 2'b11;
+  wire tile_reset = reset_sync[1];
+  always @(posedge clk) begin
+    if (reset) reset_sync <= 2'b11;
+    else reset_sync <= {{reset_sync[0], 1'b0}};
+  end
   reg [ADDR_WIDTH-1:0] wr_addr = {{ADDR_WIDTH{{1'b0}}}};
   wire [ADDR_WIDTH-1:0] base_addr = wr_addr + 1'b1;
   reg [WORD_WIDTH-1:0] a_pattern = {{WORD_WIDTH{{1'b1}}}};
@@ -107,7 +113,7 @@ module {top}(input wire clk, input wire reset, input wire enable, output wire st
   end
 
   orcus_inference_tile #(.LANES(LANES)) u_tile (
-    .clk(clk), .reset(reset),
+    .clk(clk), .reset(tile_reset),
     .wr_addr(wr_addr), .a_we(host_we), .b_we(host_we),
     .a_wdata(a_pattern), .b_wdata(b_pattern),
     .start(enable), .base_addr(base_addr),

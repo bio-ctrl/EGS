@@ -49,8 +49,8 @@ class InferenceTileConfigTests(unittest.TestCase):
         self.assertEqual(config.request_to_result_latency_cycles(1), 13)
         self.assertEqual(config.request_to_result_latency_cycles(2), 14)
         self.assertEqual(config.request_to_result_latency_cycles(128), 140)
-        # L+2 is the K=1 special case, not the general K-row transaction.
-        self.assertEqual(config.request_to_result_latency_cycles(1), config.core_latency_cycles + 2)
+        # 32-lane K=1 includes two explicit pipeline stages beyond the core.
+        self.assertEqual(config.request_to_result_latency_cycles(1), config.core_latency_cycles + 4)
 
     def test_core_latency_constants_match_the_validated_dadda_generator(self):
         for lanes, expected_latency in DADDA_CORE_LATENCY_CYCLES.items():

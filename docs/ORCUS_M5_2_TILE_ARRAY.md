@@ -9,7 +9,7 @@
 
 The array instantiates four unchanged orcus_inference_tile instances, indexed 0–3 in row-major 2×2 order. Every tile owns its A and B 16,384-bit 1R1W operand scratchpads and its own K-loop controller and Dadda pipeline. The array owns the single 32-bit AXI4-Lite-style host register interface, dispatch mask, command tags, per-tile write enables, and result collector.
 
-The shared host bus is intentionally serialized at the register-transaction level. The compute engines are dispatched concurrently: a START with TILE_MASK=0xF asserts all four tile start bits from the same control-register acceptance edge. The tile engines then read their local synchronous memories and execute independently.
+The shared host bus is intentionally serialized at the register-transaction level. The compute engines are dispatched concurrently: a START with TILE_MASK=0xF asserts all four tile start bits from the same control-register acceptance edge. The tile engines then read their local synchronous memories and execute independently. The M5.2 array opts into one additional A/B operand-output register between the DP16KD read outputs and each Dadda core; the inference-tile default remains unchanged for M4.4/M4.5/M5.1 users, and the valid/tag pipeline advances by the same cycle.
 
 ## Host register map
 

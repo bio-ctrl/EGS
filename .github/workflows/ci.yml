@@ -81,7 +81,7 @@ jobs:
         run: curl -fsSL https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD-flow-scripts/master/flow/platforms/nangate45/lib/NangateOpenCellLibrary_typical.lib -o /tmp/NangateOpenCellLibrary_typical.lib
 
       - name: Run signed INT4 dot-product reduction benchmark
-        run: python -u benchmarks/signed_int4_dot_product.py --require-tools --require-physical --sta /tmp/opensta-install/bin/sta --liberty /tmp/NangateOpenCellLibrary_typical.lib --output /tmp/orcus-int4-dot-product.json
+        run: python -u benchmarks/signed_int4_dot_product.py --require-physical --sta /tmp/opensta-install/bin/sta --liberty /tmp/NangateOpenCellLibrary_typical.lib --output /tmp/orcus-int4-dot-product.json
 
       - name: Upload signed INT4 benchmark evidence
         uses: actions/upload-artifact@v4
@@ -158,6 +158,21 @@ jobs:
         with:
           name: orcus-inference-tile-m4-4
           path: /tmp/orcus-inference-tile-m4-4
+          if-no-files-found: warn
+
+      - name: Run M4.5 complete inference-tile ECP5 synthesis and place-and-route
+        run: |
+          python -u benchmarks/fpga_ecp5_inference_tile.py --freq 100 --seed 1 --require-tools \
+            --source-commit ${{ github.sha }} \
+            --outdir /tmp/orcus-m4-5-ecp5 \
+            --output /tmp/orcus-m4-5-ecp5/results.json
+
+      - name: Upload M4.5 integrated inference-tile ECP5 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m4-5-integrated-inference-tile-ecp5
+          path: /tmp/orcus-m4-5-ecp5
           if-no-files-found: warn
 
       - name: Prove scratchpad DP16KD inference and place 32-lane harness

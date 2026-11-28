@@ -8,7 +8,7 @@ on:
     paths-ignore:
       - STATUS.md
   pull_request:
-    branches: [main, research/orcus-inference-tile]
+    branches: [main, research/orcus-inference-tile, research/orcus-m5-1-host-inference]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 

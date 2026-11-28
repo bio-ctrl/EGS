@@ -204,15 +204,26 @@ def main() -> int:
         nextpnr_version = version(args.nextpnr)
         report["environment"].update({"yosys": yosys_version, "nextpnr_ecp5": nextpnr_version})
         from orcus.dadda_pipeline import generate_dadda_pipelined
-        design = generate_dadda_pipelined(8)
-        core = args.outdir / "dadda_8.sv"
+        all_designs = [generate_dadda_pipelined(width) for width in (4, 8, 16, 32)]
+        design = next(item for item in all_designs if item.lanes == 8)
+        core = args.outdir / "dadda_cores_4_8_16_32.sv"
+        core_manifest = args.outdir / "dadda-core-manifest.json"
         wrapper = args.outdir / "array_low_io_wrapper.sv"
         netlist_path = args.outdir / "synth.json"
         synth_log = args.outdir / "yosys-synth.log"
         route_log = args.outdir / "nextpnr.log"
         pnr_report_path = args.outdir / "nextpnr-report.json"
         config_path = args.outdir / "routed.config"
-        core.write_text(design.source + "\n")
+        core.write_text("\n".join(item.source for item in all_designs) + "\n")
+        core_manifest.write_text(json.dumps({
+            "selected_array_geometry": design.manifest,
+            "included_hierarchy_modules": [
+                {"lanes": item.lanes, "module": f"orcus_dadda_pipelined_{item.lanes}",
+                 "latency_cycles": item.latency}
+                for item in all_designs
+            ],
+            "reason": "The parameterized inference-tile hierarchy references all lane-specific generated modules during Yosys hierarchy elaboration; the array instantiates four 8-lane tiles."
+        }, indent=2, sort_keys=True) + "\n")
         wrapper.write_text(build_low_io_wrapper())
         rtl_files = [
             ROOT / "orcus/rtl/orcus_operand_scratchpad.sv",
@@ -281,8 +292,8 @@ def main() -> int:
             "exact_dp16kd_8": post_dp == EXPECTED_DP16KD and cells.get("DP16KD", 0) == EXPECTED_DP16KD,
             "fmax_target_met": achieved >= args.freq,
         }
-        report["artifacts"] = [core.name, wrapper.name, netlist_path.name, synth_log.name,
-                               route_log.name, pnr_report_path.name, config_path.name]
+        report["artifacts"] = [core.name, core_manifest.name, wrapper.name, netlist_path.name,
+                               synth_log.name, route_log.name, pnr_report_path.name, config_path.name]
         args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
         print(json.dumps(report, indent=2, sort_keys=True))
         if achieved < args.freq:

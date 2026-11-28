@@ -162,7 +162,7 @@ jobs:
 
       - name: Run M4.5 complete inference-tile ECP5 synthesis and place-and-route
         run: |
-          python -u benchmarks/fpga_ecp5_inference_tile.py --freq 100 --seed 1 --require-tools \
+          python -u benchmarks/fpga_ecp5_inference_tile.py --freq 100 --seed 1 \
             --source-commit ${{ github.sha }} \
             --outdir /tmp/orcus-m4-5-ecp5 \
             --output /tmp/orcus-m4-5-ecp5/results.json

@@ -3984,3 +3984,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0041 RUN #17 POLL 2 (2026-11-29 UTC):** Re-polled exact-head Run #17 `46312483749` at `fe3d0f5d4f4d8cf96fdcc79ca60835a55ac939ce`. Simulation job 141501826102 advanced to full Python/RTL regression (IN_PROGRESS). ECP5 jobs 141501826408 (grouped), 141501826439 (centralized), and 141501826497 (small) remain IN_PROGRESS installing pinned toolchain; their P&R steps have not started. No artifacts or pass/fail results yet. Continue polling; do not infer a timing result from the code change. Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.
+
+
+> **EGS-0041 RUN #17 POLL 3 (2026-11-29 UTC):** Exact-head Run #17 `46312483749` remains active. Simulation regression 141501826102 remains in its full suite; ECP5 centralized 141501826439 has advanced into bounded P&R; grouped 141501826408 and small 141501826497 remain in pinned toolchain installation. No artifacts have been uploaded. No failures or passes yet. Next: continue polling all jobs; audit actual timing reports when artifacts are available. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.

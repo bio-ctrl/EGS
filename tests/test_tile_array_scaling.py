@@ -32,7 +32,7 @@ def hex32(value):
     return f"32'h{value & 0xffffffff:08x}"
 
 
-def build_testbench(tile_count, inputs, layers, golden):
+def build_testbench(tile_count, inputs, layers, golden, arbitration_mode=0):
     prelude = r"""
 module tb;
  reg clk=0; always #5 clk=~clk;
@@ -49,6 +49,7 @@ module tb;
  reg [31:0] rv, rv2;
  integer result_cycle[0:15];
  localparam integer TILE_COUNT=@TILE_COUNT@;
+ localparam integer ARBITRATION_MODE=@ARBITRATION_MODE@;
  always @(posedge clk) begin
    cycle_count<=cycle_count+1;
    if(measure_load) load_cycles<=load_cycles+1;
@@ -57,7 +58,7 @@ module tb;
    for(i=0;i<TILE_COUNT;i=i+1)
      if(dut.tile_result_valid[i]) result_cycle[i]<=cycle_count;
  end
- orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64)) dut(
+ orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64),.ARBITRATION_MODE(ARBITRATION_MODE),.GROUP_SIZE(4)) dut(
   .clk(clk),.reset(reset),
   .s_awaddr(awaddr),.s_awvalid(awvalid),.s_awready(awready),
   .s_wdata(wdata),.s_wstrb(wstrb),.s_wvalid(wvalid),.s_wready(wready),
@@ -144,13 +145,15 @@ module tb;
   // Reject a write to busy tiles while the completion pipeline is active.
   wr(32'h28,1);
   rd(32'h08,rv); if(rv[7:0]!==1) $fatal(1,"busy write was not rejected: %h",rv);
+  rd(32'h48,rv); if(rv!==32'h@FULL_MASK@) $fatal(1,"per-tile busy error mask mismatch: %h",rv);
   wait_fifo(TILE_COUNT); measure_compute=0;
   for(i=1;i<TILE_COUNT;i=i+1)
     if(result_cycle[i]!==result_cycle[0])
       $fatal(1,"16-way completion alignment mismatch tile0=%0d tile%0d=%0d",result_cycle[0],i,result_cycle[i]);
   rd(32'h30,rv); rv2=rv; repeat(4) @(posedge clk); rd(32'h30,rv);
   if(rv!==rv2) $fatal(1,"FIFO head changed under host backpressure");
-  wr(32'h04,4); // Clear the expected busy-write error.
+  wr(32'h04,4); // Clear the expected busy-write error and per-tile error mask.
+  rd(32'h48,rv); if(rv!==0) $fatal(1,"per-tile error mask did not clear: %h",rv);
   measure_drain=1;
   @STRESS_DRAIN@
   measure_drain=0;
@@ -164,8 +167,8 @@ module tb;
   if(dut.tile_busy!==0 || dut.fifo_count!==0 || dut.reserved_slots!==0)
     $fatal(1,"mid-flight reset did not flush array state");
 
-  $display("PASS M5.3 TILE_COUNT=%0d LOAD_CYCLES=%0d COMPUTE_CYCLES=%0d DRAIN_CYCLES=%0d TOTAL_CYCLES=%0d",
-    TILE_COUNT,load_cycles,compute_cycles,drain_cycles,cycle_count);
+  $display("PASS M5.3 TILE_COUNT=%0d ARBITRATION_MODE=%0d LOAD_CYCLES=%0d COMPUTE_CYCLES=%0d DRAIN_CYCLES=%0d TOTAL_CYCLES=%0d",
+    TILE_COUNT,ARBITRATION_MODE,load_cycles,compute_cycles,drain_cycles,cycle_count);
   $finish;
  end
 endmodule
@@ -202,6 +205,8 @@ endmodule
     stress_load.append(f"  load_b(32'h{(1 << tile_count)-1:08x},32'h00000000);")
 
     prelude = prelude.replace("@TILE_COUNT@", str(tile_count))
+    prelude = prelude.replace("@ARBITRATION_MODE@", str(arbitration_mode))
+    prelude = prelude.replace("@FULL_MASK@", f"{(1 << tile_count)-1:08x}")
     prelude = prelude.replace("@WORKLOAD_GROUPS@", "\n".join(groups))
     prelude = prelude.replace("@FULL_MASK@", f"{(1 << tile_count)-1:08x}")
     prelude = prelude.replace("@STRESS_LOAD@", "\n".join(stress_load))
@@ -238,13 +243,14 @@ class TileArrayScalingRTLTests(unittest.TestCase):
         golden = run_int4_mlp(layers, inputs, quantization)
         design = generate_dadda_pipelined(8)
         reports = []
-        for tile_count in (1, 2, 4, 16):
-            with self.subTest(tile_count=tile_count), tempfile.TemporaryDirectory() as td:
+        configurations = ((1, 0), (2, 0), (4, 0), (16, 0), (16, 1))
+        for tile_count, arbitration_mode in configurations:
+            with self.subTest(tile_count=tile_count, arbitration_mode=arbitration_mode), tempfile.TemporaryDirectory() as td:
                 stdout = run_iverilog(
-                    build_testbench(tile_count, inputs, layers, golden),
+                    build_testbench(tile_count, inputs, layers, golden, arbitration_mode),
                     RTL, design.source, Path(td),
                 )
-                self.assertIn(f"PASS M5.3 TILE_COUNT={tile_count}", stdout)
+                self.assertIn(f"PASS M5.3 TILE_COUNT={tile_count} ARBITRATION_MODE={arbitration_mode}", stdout)
                 match = re.search(
                     r"LOAD_CYCLES=(\d+) COMPUTE_CYCLES=(\d+) DRAIN_CYCLES=(\d+) TOTAL_CYCLES=(\d+)",
                     stdout,
@@ -257,6 +263,9 @@ class TileArrayScalingRTLTests(unittest.TestCase):
                 self.assertGreaterEqual(total, load + compute + drain)
                 reports.append({
                     "tile_count": tile_count,
+                    "arbitration_mode": arbitration_mode,
+                    "arbitration": "centralized" if arbitration_mode == 0 else "four-tile grouped",
+                    "tile_count_width": tile_count,
                     "lanes_per_tile": 8,
                     "parallel_int4_mac_lanes": tile_count * 8,
                     "load_cycles": load,
@@ -265,6 +274,13 @@ class TileArrayScalingRTLTests(unittest.TestCase):
                     "total_cycles": total,
                     "stdout": stdout.strip(),
                 })
+        baseline_compute = reports[0]["active_compute_cycles"]
+        baseline_total = reports[0]["load_cycles"] + baseline_compute + reports[0]["result_drain_cycles"]
+        for row in reports:
+            row["compute_speedup_vs_1_tile"] = baseline_compute / row["active_compute_cycles"]
+            row["parallel_efficiency"] = row["compute_speedup_vs_1_tile"] / row["tile_count"]
+            row["total_workload_cycles"] = row["load_cycles"] + row["active_compute_cycles"] + row["result_drain_cycles"]
+            row["total_speedup_vs_1_tile"] = baseline_total / row["total_workload_cycles"]
         out = Path("/tmp/orcus-m5-3-tile-scaling")
         out.mkdir(parents=True, exist_ok=True)
         (out / "simulation.json").write_text(json.dumps({

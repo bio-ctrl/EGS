@@ -4308,3 +4308,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0045 CLEAN M5.2 BASE POINTER BRANCH NAME CHECK (2026-11-29 UTC):** Confirmed no existing branch named `research/orcus-m5-2-validated-base`. It will be created as a non-code pointer to exact validated M5.2 commit `90cff37f7a78fae0c26c625a237d72307db369f9`, solely to let PR #51 compare against the exact validated baseline without inheriting PR #48's stale CI workflow. No code or existing branch will be changed by this pointer. Next: create and verify the pointer, then retarget PR #51 and update the dedicated workflow PR filter.
+
+
+> **EGS-0045 CLEAN M5.2 BASE POINTER CREATED (2026-11-29 UTC):** Created `research/orcus-m5-2-validated-base` directly at exact M5.2 validation commit `90cff37f7a78fae0c26c625a237d72307db369f9`. This is a zero-code branch pointer only; it does not alter the validated M5.2 branch, PR #48, main, or any source file. Next: verify its ref SHA, update the M5.3 dedicated workflow's PR target filter to this pointer, then retarget Draft PR #51. Dedicated M5.3 exact-head acceptance Run #1 remains SUCCESS; Issue #49 still OPEN pending final report/closure.

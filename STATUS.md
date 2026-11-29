@@ -3739,3 +3739,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0024 RUN #348 NO-CHANGE POLL (2026-11-29 UTC):** Latest poll still reports Run #348 `in_progress` and ECP5 job `141233855971` active in step 23, M5.3 ECP5 synthesis/place-and-route. Job has 22 completed steps; matrix step is the only active step and the M5.3 artifact upload is still pending. GitHub run `updated_at` remains `2026-11-29T04:55:33Z`; no new artifacts have appeared since the nine-artifact SHA audit. The ECP5 log endpoint remains unavailable while the step is active. This is a wait/blocker, not a pass or failure; do not infer timing/resource results. Next: continue polling until the step resolves, then inspect the matrix artifact/report and subsequent job gates.
+
+
+> **EGS-0024 RUN #348 LOG RETRIEVAL RETRY (2026-11-29 UTC):** ECP5 job `141233855971` is still `in_progress` in matrix step 23; 22 prior steps remain successful. A further attempt to fetch job logs at 05:07:57Z returned BlobNotFound. Run #348 still has nine artifacts; no M5.3 ECP5 ZIP has appeared. This is a GitHub log-availability limitation during active execution; it does not establish a synthesis/P&R failure. Continue polling the step and artifact inventory.

@@ -119,11 +119,23 @@ module tb;
    end
  endfunction
 
+ task automatic check_registered_mask_properties(input [31:0] mask);
+   reg expected_nonzero, expected_onehot;
+ begin
+   expected_nonzero=(mask!=0);
+   expected_onehot=(mask!=0) && ((mask & (mask-1))==0);
+   if(dut.tile_mask_nonzero !== expected_nonzero)
+     $fatal(1,"registered tile_mask_nonzero mismatch mask=%h got=%b expected=%b",mask,dut.tile_mask_nonzero,expected_nonzero);
+   if(dut.tile_mask_onehot !== expected_onehot)
+     $fatal(1,"registered tile_mask_onehot mismatch mask=%h got=%b expected=%b",mask,dut.tile_mask_onehot,expected_onehot);
+   if(dut.selected_count !== popcount32(mask))
+     $fatal(1,"registered selected_count mismatch mask=%h got=%0d expected=%0d",mask,dut.selected_count,popcount32(mask));
+ end endtask
+
  task automatic configure_dispatch(input [31:0] mask,input [15:0] tag);
  begin
   wr(32'h0c,mask);
-  if(dut.selected_count !== popcount32(mask))
-    $fatal(1,"registered selected_count mismatch mask=%h got=%0d expected=%0d",mask,dut.selected_count,popcount32(mask));
+  check_registered_mask_properties(mask);
   wr(32'h10,{16'd0,tag});
   wr(32'h14,0); wr(32'h18,1);
  end endtask
@@ -150,7 +162,14 @@ module tb;
   for(i=0;i<TILE_COUNT;i=i+1) result_cycle[i]=0;
   repeat(3) @(posedge clk); @(negedge clk); reset=0;
   if(dut.tile_mask_reg!==0 || dut.selected_count!==0 || dut.fifo_count!==0 || dut.free_slots!==64) $fatal(1,"reset state mismatch");
+  if(dut.tile_mask_nonzero!==0 || dut.tile_mask_onehot!==0) $fatal(1,"registered tile-mask properties did not reset");
   if(dut.effective_busy_q!==0) $fatal(1,"registered busy snapshot did not reset");
+  // Exercise registered mask-property transitions independently of dispatch:
+  // one-hot, multi-hot, zero, then one-hot again.
+  wr(32'h0c,32'h00000001); check_registered_mask_properties(32'h00000001);
+  wr(32'h0c,32'h00000003); check_registered_mask_properties(32'h00000003);
+  wr(32'h0c,32'h00000000); check_registered_mask_properties(32'h00000000);
+  wr(32'h0c,32'h00000001); check_registered_mask_properties(32'h00000001);
   if(dut.write_response_pending || dut.write_commit_pending || (dut.group_write_pending!=0))
     $fatal(1,"write-fanout pipeline did not reset cleanly");
 
@@ -209,6 +228,8 @@ module tb;
   repeat(12) @(posedge clk);
   if(dut.tile_busy!==0 || dut.fifo_count!==0 || dut.reserved_slots!==0 || dut.free_slots!==64 || dut.pending_valid!==0 || dut.collector_valid!==0 || dut.effective_busy_q!==0 || dut.write_response_pending || dut.write_commit_pending || (dut.group_write_pending!=0))
     $fatal(1,"mid-flight reset did not flush array state");
+  if(dut.tile_mask_nonzero!==0 || dut.tile_mask_onehot!==0 || dut.tile_mask_reg!==0 || dut.selected_count!==0)
+    $fatal(1,"mid-flight reset did not clear registered tile-mask properties");
 
   if(REGISTER_TILE_WRITE_FANOUT && write_pipeline_wait_cycles==0)
     $fatal(1,"16-tile configuration did not exercise delayed MEM_COMMIT response path");

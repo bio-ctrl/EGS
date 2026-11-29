@@ -64,6 +64,8 @@ module orcus_tile_array #(
     assign s_arready = !s_rvalid;
 
     reg [TILE_COUNT-1:0] tile_mask_reg;
+    // Registered TILE_MASK properties keep mask decode off the MEM_COMMIT -> BVALID path.
+    reg tile_mask_nonzero, tile_mask_onehot;
     reg [15:0] command_tag_reg;
     reg [31:0] base_reg, k_reg, mem_addr_reg, data_reg;
     reg mem_select_reg, irq_enable_reg;
@@ -150,8 +152,8 @@ module orcus_tile_array #(
     // writes retain their original single-cycle response behavior.
     wire mem_commit_defer = (REGISTER_TILE_WRITE_FANOUT != 0) &&
         (awaddr_hold==MEM_COMMIT) && (wstrb_hold!=0) && wdata_hold[0] &&
-        (tile_mask_reg!=0) && !selected_busy && (mem_addr_reg<DEPTH) &&
-        (mem_select_reg || ((tile_mask_reg & (tile_mask_reg-1'b1))==0));
+        tile_mask_nonzero && !selected_busy && (mem_addr_reg<DEPTH) &&
+        (mem_select_reg || tile_mask_onehot);
 
     function [2:0] popcount4(input [3:0] value);
         begin
@@ -245,7 +247,8 @@ module orcus_tile_array #(
         if(reset) begin
             aw_hold<=0; w_hold<=0; awaddr_hold<=0; wdata_hold<=0; wstrb_hold<=0;
             s_bresp<=0; s_bvalid<=0; s_rdata<=0; s_rresp<=0; s_rvalid<=0;
-            tile_mask_reg<=0; selected_count<=0; command_tag_reg<=0; base_reg<=0; k_reg<=0;
+            tile_mask_reg<=0; tile_mask_nonzero<=0; tile_mask_onehot<=0;
+            selected_count<=0; command_tag_reg<=0; base_reg<=0; k_reg<=0;
             mem_addr_reg<=0; data_reg<=0; mem_select_reg<=0; irq_enable_reg<=0;
             error_code_reg<=0; error_sticky<=0; done_sticky<=0; tile_error_sticky<=0;
             tile_start<=0; tile_a_we<=0; tile_b_we<=0;
@@ -338,6 +341,9 @@ module orcus_tile_array #(
                     end
                     TILE_MASK: if(wstrb_hold[0]) begin
                         tile_mask_reg<=wdata_hold[TILE_COUNT-1:0];
+                        tile_mask_nonzero<=|wdata_hold[TILE_COUNT-1:0];
+                        tile_mask_onehot<=(wdata_hold[TILE_COUNT-1:0]!={TILE_COUNT{1'b0}}) &&
+                            ((wdata_hold[TILE_COUNT-1:0] & (wdata_hold[TILE_COUNT-1:0]-1'b1))=={TILE_COUNT{1'b0}});
                         selected_count<=popcount_mask(wdata_hold[TILE_COUNT-1:0]);
                     end
                     COMMAND_TAG: begin

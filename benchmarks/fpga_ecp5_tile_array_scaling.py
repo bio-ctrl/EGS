@@ -18,6 +18,7 @@ DEVICE = "LFE5U-85F-6BG381C"
 PACKAGE = "CABGA381"
 SPEED_GRADE = 6
 CONFIGURATIONS = ((1, 0), (2, 0), (4, 0), (16, 0), (16, 1))
+CONFIGURATION_SETS = {"all": CONFIGURATIONS, "small": ((1, 0), (2, 0), (4, 0)), "16_centralized": ((16, 0),), "16_grouped": ((16, 1),)}
 
 
 def run(command, log, timeout):
@@ -302,6 +303,7 @@ def run_configuration(tile_count, arbitration_mode, args, all_designs):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--configs", choices=tuple(CONFIGURATION_SETS), default="all")
     parser.add_argument("--freq", type=float, default=100.0)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--timeout", type=int, default=3600)
@@ -311,6 +313,7 @@ def main():
     parser.add_argument("--outdir", type=Path, default=Path("/tmp/orcus-m5-3-ecp5"))
     parser.add_argument("--output", type=Path, default=Path("/tmp/orcus-m5-3-ecp5/results.json"))
     args = parser.parse_args()
+    selected_configurations = CONFIGURATION_SETS[args.configs]
     args.outdir.mkdir(parents=True, exist_ok=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     report = {
@@ -321,6 +324,7 @@ def main():
         "package": PACKAGE,
         "speed_grade": SPEED_GRADE,
         "target_fmax_mhz": args.freq,
+        "config_set": args.configs,
         "seed": args.seed,
         "environment": {"python": platform.python_version()},
         "configurations": [],
@@ -330,7 +334,7 @@ def main():
         report["environment"]["nextpnr_ecp5"] = version(args.nextpnr)
         from orcus.dadda_pipeline import generate_dadda_pipelined
         all_designs = [generate_dadda_pipelined(width) for width in (4, 8, 16, 32)]
-        for tile_count, arbitration_mode in CONFIGURATIONS:
+        for tile_count, arbitration_mode in selected_configurations:
             print(f"M5.3 ECP5: starting {tile_count}-tile {('centralized' if arbitration_mode == 0 else 'grouped')} configuration", flush=True)
             try:
                 config = run_configuration(tile_count, arbitration_mode, args, all_designs)
@@ -348,25 +352,25 @@ def main():
             args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
             print(json.dumps(config, indent=2, sort_keys=True), flush=True)
         report["status"] = (
-            "complete" if len(report["configurations"]) == len(CONFIGURATIONS)
+            "complete" if len(report["configurations"]) == len(selected_configurations)
             and all(x["status"] == "PASS" for x in report["configurations"])
             else "failed_or_timing_limited"
         )
         report["acceptance"] = {
-            "all_configurations_attempted": len(report["configurations"]) == len(CONFIGURATIONS),
-            "all_tile_counts_synthesized": all(x.get("yosys_mapped", {}).get("dp16kd", 0) == x.get("expected_dp16kd") for x in report["configurations"]),
+            "all_selected_configurations_attempted": len(report["configurations"]) == len(selected_configurations),
+            "all_selected_tile_counts_synthesized": all(x.get("yosys_mapped", {}).get("dp16kd", 0) == x.get("expected_dp16kd") for x in report["configurations"]),
             "exact_dp16kd_scaling": all(
                 x.get("yosys_mapped", {}).get("dp16kd") == x.get("expected_dp16kd")
                 and x.get("nextpnr_post_route", {}).get("dp16kd") == x.get("expected_dp16kd")
                 for x in report["configurations"]
             ),
-            "all_configurations_meet_100mhz": all(
+            "all_selected_configurations_meet_100mhz": all(
                 x.get("nextpnr_post_route", {}).get("achieved_fmax_mhz", 0) >= args.freq
                 for x in report["configurations"]
             ),
-            "16_tile_grouped_vs_centralized_comparison": len([
+            "16_tile_grouped_vs_centralized_comparison": (None if args.configs != "all" else len([
                 x for x in report["configurations"] if x.get("tile_count") == 16
-            ]) == 2,
+            ]) == 2),
         }
         args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
         print(json.dumps(report, indent=2, sort_keys=True))

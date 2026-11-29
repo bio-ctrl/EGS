@@ -8,7 +8,7 @@ on:
     paths-ignore:
       - STATUS.md
   pull_request:
-    branches: [main, research/orcus-inference-tile, research/orcus-m5-1-host-inference]
+    branches: [main, research/orcus-inference-tile, research/orcus-m5-1-host-inference, research/orcus-m5-3-scaling-bottleneck-audit]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
@@ -76,6 +76,10 @@ jobs:
 
       - name: Compile all Python modules
         run: python -m compileall -q orcus tests examples benchmarks
+
+      - name: Run M6.1 double-buffered DMA golden regression
+        if: startsWith(github.head_ref, 'research/orcus-m6-system-architecture') || github.ref == 'refs/heads/research/orcus-m6-system-architecture'
+        run: python -m unittest discover -s tests -p 'test_m6_double_buffered_dma.py' -v
 
       - name: Fetch Nangate45 research Liberty
         run: curl -fsSL https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD-flow-scripts/master/flow/platforms/nangate45/lib/NangateOpenCellLibrary_typical.lib -o /tmp/NangateOpenCellLibrary_typical.lib

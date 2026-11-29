@@ -4251,3 +4251,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0045 NEW M5.3 BRANCH CREATED (2026-11-29 UTC):** Created `research/orcus-m5-3-weight-stationary-reuse` directly from exact validated M5.2 commit `90cff37f7a78fae0c26c625a237d72307db369f9` using a new branch ref; no files or refs on `main`, PR #22/#38/#45/#48, or old PR #50 branch were changed by branch creation. Branch creation was confirmed by GitHub. Next: verify the new branch ref resolves to the exact requested SHA, then update Issue #49 with the new scope and leave it OPEN. PR #50 remains a preserved historical scaling audit; M6 remains blocked.
+
+
+> **EGS-0045 NEW M5.3 BRANCH BASE VERIFIED (2026-11-29 UTC):** Read the latest STATUS.md on main before the checkpoint. Git ref `refs/heads/research/orcus-m5-3-weight-stationary-reuse` resolves to commit `90cff37f7a78fae0c26c625a237d72307db369f9` exactly, confirming the requested M5.2 validated baseline. No commits have yet been added to the new branch. Next: replace Issue #49's obsolete 1/2/4/16-tile scope with the weight-stationary 2x2 scope, retaining the issue OPEN and documenting PR #50 as historical evidence. No PR merge/closure; M6 remains blocked.

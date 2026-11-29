@@ -31,7 +31,8 @@ module orcus_tile_array #(
       TILE_MASK=32'h0c, COMMAND_TAG=32'h10, BASE_ADDR=32'h14, K_LENGTH=32'h18,
       MEM_ADDR=32'h1c, MEM_SELECT=32'h20, DATA=32'h24, MEM_COMMIT=32'h28,
       RESULT_STATUS=32'h2c, RESULT_DATA=32'h30, RESULT_META=32'h34,
-      RESULT_POP=32'h38, BUSY_MASK=32'h3c, DONE_MASK=32'h40, FIFO_RESERVED=32'h44;
+      RESULT_POP=32'h38, BUSY_MASK=32'h3c, DONE_MASK=32'h40, FIFO_RESERVED=32'h44,
+      TILE_ERROR_MASK=32'h48;
 
     localparam [7:0] ERR_BUSY=1, ERR_INVALID_K=2, ERR_RANGE=3,
       ERR_EMPTY_MASK=4, ERR_FIFO_CAPACITY=5, ERR_A_MASK_NOT_ONEHOT=6, ERR_MEM_ADDRESS=7;
@@ -49,7 +50,7 @@ module orcus_tile_array #(
     reg mem_select_reg, irq_enable_reg;
     reg [7:0] error_code_reg;
     reg error_sticky;
-    reg [TILE_COUNT-1:0] done_sticky;
+    reg [TILE_COUNT-1:0] done_sticky, tile_error_sticky;
 
     reg [TILE_COUNT-1:0] tile_start, tile_a_we, tile_b_we;
     reg [ADDR_WIDTH-1:0] tile_wr_addr [0:TILE_COUNT-1];
@@ -122,6 +123,7 @@ module orcus_tile_array #(
                 RESULT_POP: read_reg=0;
                 BUSY_MASK: read_reg={{(32-TILE_COUNT){1'b0}},tile_busy};
                 DONE_MASK: read_reg={{(32-TILE_COUNT){1'b0}},done_sticky};
+                TILE_ERROR_MASK: read_reg={{(32-TILE_COUNT){1'b0}},tile_error_sticky};
                 FIFO_RESERVED: read_reg={{(32-COUNT_WIDTH){1'b0}},reserved_slots};
                 default: read_reg=0;
             endcase
@@ -151,7 +153,7 @@ module orcus_tile_array #(
             s_bresp<=0; s_bvalid<=0; s_rdata<=0; s_rresp<=0; s_rvalid<=0;
             tile_mask_reg<=0; command_tag_reg<=0; base_reg<=0; k_reg<=0;
             mem_addr_reg<=0; data_reg<=0; mem_select_reg<=0; irq_enable_reg<=0;
-            error_code_reg<=0; error_sticky<=0; done_sticky<=0;
+            error_code_reg<=0; error_sticky<=0; done_sticky<=0; tile_error_sticky<=0;
             tile_start<=0; tile_a_we<=0; tile_b_we<=0;
             fifo_wr_ptr<=0; fifo_rd_ptr<=0; fifo_count<=0; reserved_slots<=0;
             for(i=0;i<TILE_COUNT;i=i+1) begin
@@ -173,7 +175,7 @@ module orcus_tile_array #(
                         irq_enable_reg<=wdata_hold[1];
                         if(wdata_hold[0]) begin
                             if(tile_mask_reg==0) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_EMPTY_MASK; end
-                            else if(selected_busy) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_BUSY; end
+                            else if(selected_busy) begin error_sticky<=1; tile_error_sticky<=tile_error_sticky | (effective_busy & tile_mask_reg); if(!error_sticky) error_code_reg<=ERR_BUSY; end
                             else if(k_reg==0 || k_reg>DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_INVALID_K; end
                             else if(base_reg>=DEPTH || (base_reg+k_reg)>DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_RANGE; end
                             else if(reservation_total>FIFO_DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_FIFO_CAPACITY; end
@@ -185,7 +187,7 @@ module orcus_tile_array #(
                         end
                     end
                     STATUS: if(wstrb_hold[0]) begin
-                        if(wdata_hold[2]) begin error_sticky<=0; error_code_reg<=0; end
+                        if(wdata_hold[2]) begin error_sticky<=0; error_code_reg<=0; tile_error_sticky<=0; end
                         done_sticky<=done_sticky & ~wdata_hold[TILE_COUNT-1:0];
                     end
                     TILE_MASK: if(wstrb_hold[0]) tile_mask_reg<=wdata_hold[TILE_COUNT-1:0];
@@ -200,7 +202,7 @@ module orcus_tile_array #(
                     DATA: data_reg<=merge_bytes(data_reg,wdata_hold,wstrb_hold);
                     MEM_COMMIT: if(wdata_hold[0]) begin
                         if(tile_mask_reg==0) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_EMPTY_MASK; end
-                        else if(selected_busy) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_BUSY; end
+                        else if(selected_busy) begin error_sticky<=1; tile_error_sticky<=tile_error_sticky | (effective_busy & tile_mask_reg); if(!error_sticky) error_code_reg<=ERR_BUSY; end
                         else if(mem_addr_reg>=DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_MEM_ADDRESS; end
                         else if(!mem_select_reg && ((tile_mask_reg & (tile_mask_reg-1'b1))!=0)) begin
                             error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_A_MASK_NOT_ONEHOT;

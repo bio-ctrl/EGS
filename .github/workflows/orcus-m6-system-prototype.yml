@@ -145,7 +145,7 @@ jobs:
               "board_programmed": False,
               "silicon_validated": False
           }
-          (root / "hardware_manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\\n")
+          (root / "hardware_manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
           print(json.dumps(manifest, indent=2, sort_keys=True))
           PY
 

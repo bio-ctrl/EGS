@@ -4020,3 +4020,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0041 RUN #17 POLL 13 / LIVE LOGS NOT YET AVAILABLE (2026-11-29 UTC):** Run #17 remains IN_PROGRESS (updated_at 2026-11-29T21:30:18Z); simulation SUCCESS; grouped, centralized, and small ECP5 jobs all remain in bounded P&R; no route artifacts. Attempts to retrieve logs for the three active jobs returned GitHub BlobNotFound 404 because active job logs are not yet published through the connector. This is not evidence of failure or timeout. Continue polling job states and artifact inventory; once jobs complete, retrieve uploaded reports and audit the exact critical paths. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.
+
+
+> **EGS-0041 RUN #17 POLL 14 (2026-11-29 UTC):** No transition. Simulation SUCCESS; ECP5 16_grouped, 16_centralized, and small remain IN_PROGRESS in bounded P&R; artifact inventory still contains only the simulation ZIP (SHA-256 verified above). Active job logs remain unavailable until GitHub publishes them. No new evidence; continue polling. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.

@@ -84,7 +84,8 @@ class M6RuntimeTests(unittest.TestCase):
             (-1, 2, -3, 4, -5, 6, -7, 0),
         )
         package = compile_network(network, samples, source_commit=os.environ.get("GITHUB_SHA", "local-test"))
-        report = run_compiled_package(package)
+        report = run_compiled_package(package, output_dir="/tmp/orcus-m6-compiler/second-model")
+        print("M6_RUNTIME_SECOND_MODEL " + json.dumps(report["metrics"], sort_keys=True))
         self.assertEqual(report["status"], "PASS")
         self.assertEqual(report["expected_dispatches"], 6)
         self.assertEqual(report["expected_results"], 24)

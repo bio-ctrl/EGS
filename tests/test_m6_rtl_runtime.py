@@ -1,7 +1,9 @@
 """End-to-end execution of compiled M6 command IR on the unchanged 2x2 RTL."""
 from __future__ import annotations
 
+import json
 import unittest
+from pathlib import Path
 
 from orcus.model_compiler import DenseLayer, Network, compile_network
 from orcus.rtl_runtime import run_compiled_package
@@ -47,7 +49,8 @@ class M6RuntimeTests(unittest.TestCase):
             (-8, 7, -6, 5, -4, 3, -2, 1, 0, -1),
         )
         package = compile_network(network, samples, source_commit="m6-runtime-test")
-        report = run_compiled_package(package)
+        report = run_compiled_package(package, output_dir="/tmp/orcus-m6-compiler")
+        print("M6_RUNTIME_RESULT " + json.dumps(report["metrics"], sort_keys=True))
         self.assertEqual(report["status"], "PASS")
         self.assertEqual(report["expected_dispatches"], 6)
         self.assertEqual(report["expected_results"], 16)

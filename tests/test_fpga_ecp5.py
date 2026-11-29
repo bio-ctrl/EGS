@@ -4,10 +4,18 @@ from benchmarks.fpga_ecp5 import (
     DEVICE, TARGET_LANES, VARIANTS, build_wrapper_source,
     parse_nextpnr_report, parse_yosys_netlist,
 )
+from benchmarks.fpga_ecp5_tile_array_scaling import build_low_io_wrapper
 from orcus.lane_scaling import accumulator_width
 
 
 class ECP5BenchmarkTests(unittest.TestCase):
+    def test_m5_3_generated_wrappers_close_the_module(self):
+        for tile_count, arbitration_mode in ((1, 0), (2, 0), (4, 0), (16, 0), (16, 1)):
+            with self.subTest(tile_count=tile_count, arbitration_mode=arbitration_mode):
+                source = build_low_io_wrapper(tile_count, arbitration_mode)
+                self.assertTrue(source.rstrip().endswith("endmodule"))
+                self.assertEqual(source.count("endmodule"), 1)
+
     def test_target_matrix_and_widths(self):
         self.assertEqual(TARGET_LANES, (4, 8, 16, 32))
         self.assertEqual(VARIANTS, ("direct", "fused_dadda"))

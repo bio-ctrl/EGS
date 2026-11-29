@@ -3,7 +3,8 @@
 // M3 Dadda cores without modifying their internals.
 module orcus_inference_tile #(
     parameter integer LANES = 32,
-    parameter integer ENABLE_EXTRA_OPERAND_PIPELINE = 0
+    parameter integer ENABLE_EXTRA_OPERAND_PIPELINE = 0,
+    parameter integer PARENT_VALIDATES_BOUNDS = 0
 ) (
     input  wire clk,
     input  wire reset, // synchronous active-high
@@ -83,7 +84,7 @@ module orcus_inference_tile #(
         end
     endgenerate
 
-    orcus_kloop_controller #(.LANES(LANES)) u_controller (
+    orcus_kloop_controller #(.LANES(LANES), .PARENT_VALIDATES_BOUNDS(PARENT_VALIDATES_BOUNDS)) u_controller (
         .clk(clk), .reset(reset), .start(start),
         .base_addr(base_addr), .k_length(k_length),
         .wr_addr(wr_addr), .a_we(a_we), .b_we(b_we),

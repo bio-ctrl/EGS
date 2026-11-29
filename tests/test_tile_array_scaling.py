@@ -138,6 +138,17 @@ module tb;
   for(i=0;i<TILE_COUNT;i=i+1) result_cycle[i]=0;
   repeat(3) @(posedge clk); @(negedge clk); reset=0;
   if(dut.tile_mask_reg!==0 || dut.selected_count!==0 || dut.fifo_count!==0 || dut.free_slots!==64) $fatal(1,"reset state mismatch");
+
+  // Parent-side narrow bounds checks must reject invalid host requests before
+  // any tile controller is started (the controllers use the validated-parent
+  // parameter to remove their duplicated per-tile base+K adder).
+  wr(32'h0c,1); wr(32'h14,0); wr(32'h18,0); wr(32'h00,1);
+  rd(32'h08,rv); if(rv[7:0]!==2) $fatal(1,"array K=0 rejection failed: %h",rv);
+  wr(32'h04,4);
+  wr(32'h14,511); wr(32'h18,2); wr(32'h00,1);
+  rd(32'h08,rv); if(rv[7:0]!==3) $fatal(1,"array base+K overflow rejection failed: %h",rv);
+  wr(32'h04,4);
+
   measure_load=1;
   @WORKLOAD_GROUPS@
   measure_load=0;

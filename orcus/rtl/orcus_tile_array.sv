@@ -21,6 +21,8 @@ module orcus_tile_array #(
     localparam integer MEMORY_BITS = 16384;
     localparam integer WORD_WIDTH = LANES * 4;
     localparam integer DEPTH = MEMORY_BITS / WORD_WIDTH;
+    localparam [($clog2(DEPTH)+1)-1:0] DEPTH_EXT = DEPTH;
+    localparam [$clog2(DEPTH+1)-1:0] DEPTH_K = DEPTH;
     localparam integer ADDR_WIDTH = $clog2(DEPTH);
     localparam integer K_WIDTH = $clog2(DEPTH + 1);
     localparam integer TILE_ID_WIDTH = (TILE_COUNT <= 1) ? 1 : $clog2(TILE_COUNT);
@@ -106,9 +108,20 @@ module orcus_tile_array #(
     wire bus_write_fire = aw_hold && w_hold && !s_bvalid;
     wire dispatch_request = bus_write_fire && (awaddr_hold==CONTROL) &&
                             wstrb_hold[0] && wdata_hold[0];
+    // Narrow, explicitly bounded host-address arithmetic. The 32-bit AXI
+    // registers are checked for high bits before using the local 9/10-bit
+    // address and K fields, avoiding replicated wide adders in every tile.
+    wire base_addr_valid = (base_reg[31:ADDR_WIDTH] == 0);
+    wire k_length_valid = (k_reg[31:K_WIDTH] == 0) &&
+                          (k_reg[K_WIDTH-1:0] != 0) &&
+                          (k_reg[K_WIDTH-1:0] <= DEPTH_K);
+    wire [ADDR_WIDTH:0] dispatch_end =
+        {1'b0, base_reg[ADDR_WIDTH-1:0]} +
+        {{(ADDR_WIDTH+1-K_WIDTH){1'b0}}, k_reg[K_WIDTH-1:0]};
+    wire dispatch_range_valid = base_addr_valid && k_length_valid &&
+                                (dispatch_end <= DEPTH_EXT);
     wire dispatch_accept = dispatch_request && (tile_mask_reg!=0) &&
-        !(|(effective_busy & tile_mask_reg)) && (k_reg!=0) && (k_reg<=DEPTH) &&
-        (base_reg<DEPTH) && ((base_reg+k_reg)<=DEPTH) &&
+        !(|(effective_busy & tile_mask_reg)) && dispatch_range_valid &&
         (selected_count<=free_slots);
     wire pop_request = bus_write_fire && (awaddr_hold==RESULT_POP) &&
                        wstrb_hold[0] && wdata_hold[0];
@@ -187,7 +200,7 @@ module orcus_tile_array #(
 
     genvar g;
     generate for(g=0; g<TILE_COUNT; g=g+1) begin: g_tiles
-        orcus_inference_tile #(.LANES(LANES), .ENABLE_EXTRA_OPERAND_PIPELINE(1)) u_tile (
+        orcus_inference_tile #(.LANES(LANES), .ENABLE_EXTRA_OPERAND_PIPELINE(1), .PARENT_VALIDATES_BOUNDS(1)) u_tile (
             .clk(clk), .reset(reset), .wr_addr(tile_wr_addr[g]),
             .a_we(tile_a_we[g]), .b_we(tile_b_we[g]),
             .a_wdata(tile_a_wdata[g]), .b_wdata(tile_b_wdata[g]),
@@ -233,8 +246,8 @@ module orcus_tile_array #(
                         if(wdata_hold[0]) begin
                             if(tile_mask_reg==0) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_EMPTY_MASK; end
                             else if(selected_busy) begin error_sticky<=1; tile_error_sticky<=tile_error_sticky | (effective_busy & tile_mask_reg); if(!error_sticky) error_code_reg<=ERR_BUSY; end
-                            else if(k_reg==0 || k_reg>DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_INVALID_K; end
-                            else if(base_reg>=DEPTH || (base_reg+k_reg)>DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_RANGE; end
+                            else if(!k_length_valid) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_INVALID_K; end
+                            else if(!base_addr_valid || (dispatch_end>DEPTH_EXT)) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_RANGE; end
                             else if(selected_count>free_slots) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_FIFO_CAPACITY; end
                             else begin
                                 tile_start<=tile_mask_reg;

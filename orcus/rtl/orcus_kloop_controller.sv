@@ -2,7 +2,8 @@
 // Tags are registered on the same edge as the M4.2 scratchpad read-data
 // registers, so valid/first/last describe the rdata_* values after that edge.
 module orcus_kloop_controller #(
-    parameter integer LANES = 32
+    parameter integer LANES = 32,
+    parameter integer PARENT_VALIDATES_BOUNDS = 0
 ) (
     input  wire clk,
     input  wire reset,             // synchronous, active high
@@ -43,13 +44,23 @@ module orcus_kloop_controller #(
     // Smaller geometries retain the original same-edge first-read contract.
     localparam integer PIPELINED_START = (LANES == 32);
 
-    wire [ADDR_WIDTH:0] base_ext = {1'b0, base_addr};
-    wire [ADDR_WIDTH:0] k_ext =
-        {{(ADDR_WIDTH+1-K_WIDTH){1'b0}}, k_length};
-    wire [ADDR_WIDTH:0] request_end = base_ext + k_ext;
-    wire request_in_bounds = (k_length != 0) &&
-                             (base_addr < DEPTH) &&
-                             (request_end <= DEPTH);
+    // M5.3's tile-array parent validates the complete 32-bit host request
+    // before pulsing tile_start. Avoid duplicating the base+K adder in every
+    // tile controller; standalone inference-tile users retain local checking.
+    wire request_in_bounds;
+    generate
+        if (PARENT_VALIDATES_BOUNDS != 0) begin : g_parent_bounds
+            assign request_in_bounds = 1'b1;
+        end else begin : g_local_bounds
+            wire [ADDR_WIDTH:0] base_ext = {1'b0, base_addr};
+            wire [ADDR_WIDTH:0] k_ext =
+                {{(ADDR_WIDTH+1-K_WIDTH){1'b0}}, k_length};
+            wire [ADDR_WIDTH:0] request_end = base_ext + k_ext;
+            assign request_in_bounds = (k_length != 0) &&
+                                       (base_addr < DEPTH) &&
+                                       (request_end <= DEPTH);
+        end
+    endgenerate
 
     // A new request may be accepted while idle, or on the exact completion
     // edge of the previous transaction. This permits zero-extra-bubble

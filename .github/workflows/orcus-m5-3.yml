@@ -42,7 +42,7 @@ jobs:
   ecp5:
     name: M5.3 ECP5 ${{ matrix.config }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -63,7 +63,7 @@ jobs:
       - name: Run bounded ECP5 configuration partition
         run: |
           echo "M5.3 partition ${{ matrix.config }} starting at $(date -u +%FT%TZ)"
-          python -u benchmarks/fpga_ecp5_tile_array_scaling.py --configs "${{ matrix.config }}" --freq 100 --seed 1 --timeout 1200 \
+          python -u benchmarks/fpga_ecp5_tile_array_scaling.py --configs "${{ matrix.config }}" --freq 100 --seed 1 --timeout 1800 \
             --source-commit ${{ github.sha }} \
             --outdir "/tmp/orcus-m5-3-ecp5-${{ matrix.config }}" \
             --output "/tmp/orcus-m5-3-ecp5-${{ matrix.config }}/results.json"

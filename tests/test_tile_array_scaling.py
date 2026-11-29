@@ -98,9 +98,21 @@ module tb;
   wr(32'h24,word); wr(32'h28,1);
  end endtask
 
+ function integer popcount32(input [31:0] value);
+   integer bit_index;
+   begin
+     popcount32=0;
+     for(bit_index=0;bit_index<32;bit_index=bit_index+1)
+       if(value[bit_index]) popcount32=popcount32+1;
+   end
+ endfunction
+
  task automatic configure_dispatch(input [31:0] mask,input [15:0] tag);
  begin
-  wr(32'h0c,mask); wr(32'h10,{16'd0,tag});
+  wr(32'h0c,mask);
+  if(dut.selected_count !== popcount32(mask))
+    $fatal(1,"registered selected_count mismatch mask=%h got=%0d expected=%0d",mask,dut.selected_count,popcount32(mask));
+  wr(32'h10,{16'd0,tag});
   wr(32'h14,0); wr(32'h18,1);
  end endtask
 
@@ -125,7 +137,7 @@ module tb;
  initial begin
   for(i=0;i<TILE_COUNT;i=i+1) result_cycle[i]=0;
   repeat(3) @(posedge clk); @(negedge clk); reset=0;
-  if(dut.tile_mask_reg!==0 || dut.fifo_count!==0 || dut.free_slots!==64) $fatal(1,"reset state mismatch");
+  if(dut.tile_mask_reg!==0 || dut.selected_count!==0 || dut.fifo_count!==0 || dut.free_slots!==64) $fatal(1,"reset state mismatch");
   measure_load=1;
   @WORKLOAD_GROUPS@
   measure_load=0;

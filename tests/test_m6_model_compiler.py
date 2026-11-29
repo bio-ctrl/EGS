@@ -118,7 +118,7 @@ class ModelCompilerTests(unittest.TestCase):
             name="bad-shape",
             layers=(
                 DenseLayer("first", ((1, 2, 3), (2, 3, 4))),
-                DenseLayer("second", ((1, 2),)),
+                DenseLayer("second", ((1, 2, 3),)),
             ),
         )
         with self.assertRaisesRegex(ValueError, "does not match previous output width"):

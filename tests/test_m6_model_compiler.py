@@ -1,6 +1,7 @@
 """M6.1 compiler schema, packing, deterministic IR, and golden-oracle tests."""
 from __future__ import annotations
 
+import copy
 import json
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ from orcus.model_compiler import (
     write_package,
 )
 from orcus.quantized_mlp import run_int4_mlp
+from orcus.memory_planner import analyze_package
 
 
 class ModelCompilerTests(unittest.TestCase):
@@ -96,6 +98,35 @@ class ModelCompilerTests(unittest.TestCase):
         self.assertTrue(all(item["tile_mask"] == 0xF for item in broadcasts))
         self.assertEqual(package["weight_groups"][-1]["active_tile_mask"], 0x7)
 
+    def test_memory_plan_and_host_transaction_accounting(self):
+        package = compile_network(self.network, self.samples)
+        plan = analyze_package(package)
+        self.assertTrue(plan["schedule_valid"])
+        self.assertEqual(plan["tile_count"], 4)
+        self.assertEqual(plan["a_weight_words"], 13)
+        self.assertEqual(plan["b_activation_broadcast_words"], 10)
+        self.assertEqual(plan["dispatches"], 6)
+        self.assertEqual(plan["result_pops"], 16)
+        self.assertEqual(plan["host_write_transactions"], 161)
+        self.assertAlmostEqual(plan["tile_slot_utilization"], 16 / 24)
+        self.assertEqual(package["metrics"]["host_write_transactions"], 161)
+
+    def test_memory_planner_rejects_invalid_broadcast_mask(self):
+        package = compile_network(self.network, self.samples)
+        corrupted = copy.deepcopy(package)
+        first_b = next(item for item in corrupted["schedule"] if item["op"] == "BROADCAST_B")
+        first_b["tile_mask"] = 0x1
+        with self.assertRaisesRegex(ValueError, "B broadcast row"):
+            analyze_package(corrupted)
+
+    def test_memory_planner_rejects_invalid_a_row(self):
+        package = compile_network(self.network, self.samples)
+        corrupted = copy.deepcopy(package)
+        first_a = next(item for item in corrupted["schedule"] if item["op"] == "LOAD_A")
+        first_a["row"] = 511
+        with self.assertRaisesRegex(ValueError, "A write row"):
+            analyze_package(corrupted)
+
     def test_compile_is_deterministic(self):
         first = compile_network(self.network, self.samples, source_commit="abc")
         second = compile_network(self.network, self.samples, source_commit="abc")
@@ -107,7 +138,7 @@ class ModelCompilerTests(unittest.TestCase):
             manifest = write_package(package, directory)
             self.assertEqual(set(manifest["files"]), {
                 "model.json", "inputs.json", "golden.json",
-                "weight_groups.json", "schedule.json", "metrics.json",
+                "weight_groups.json", "schedule.json", "metrics.json", "memory_plan.json",
             })
             on_disk = json.loads((Path(directory) / "manifest.json").read_text())
             self.assertEqual(on_disk["model_sha256"], package["model_sha256"])

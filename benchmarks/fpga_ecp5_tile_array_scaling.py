@@ -62,11 +62,6 @@ def transactions(tile_count):
 
 
 def build_low_io_wrapper(tile_count, arbitration_mode):
-    tx = transactions(tile_count)
-    cases = "\n".join(
-        f"      7'd{index}: begin script_addr=32'h{address:08x}; script_data=32'h{data:08x}; end"
-        for index, (address, data) in enumerate(tx)
-    )
     return f"""// M5.3 deterministic low-I/O bus harness for {tile_count} tiles.
 module orcus_tile_array_ecp5_top(
   input wire clk, input wire reset, input wire enable, output wire status
@@ -89,10 +84,30 @@ module orcus_tile_array_ecp5_top(
   wire [1:0] bresp;
   always @* begin
     script_addr=0; script_data=0;
-    case(script_index)
-{cases}
-      default: begin script_addr=0; script_data=0; end
-    endcase
+    if (script_index < TILE_COUNT*5) begin
+      case (script_index % 5)
+        0: begin script_addr=32'h0000000c; script_data=(32'd1 << (script_index/5)); end
+        1: begin script_addr=32'h00000020; script_data=0; end
+        2: begin script_addr=32'h0000001c; script_data=0; end
+        3: begin script_addr=32'h00000024; script_data=32'h11111111 ^ ((script_index/5) * 32'h01010101); end
+        4: begin script_addr=32'h00000028; script_data=1; end
+        default: begin script_addr=0; script_data=0; end
+      endcase
+    end else begin
+      case (script_index - TILE_COUNT*5)
+        0: begin script_addr=32'h0000000c; script_data=(32'd1 << TILE_COUNT)-1; end
+        1: begin script_addr=32'h00000020; script_data=1; end
+        2: begin script_addr=32'h0000001c; script_data=0; end
+        3: begin script_addr=32'h00000024; script_data=32'h76543210; end
+        4: begin script_addr=32'h00000028; script_data=1; end
+        5: begin script_addr=32'h0000000c; script_data=(32'd1 << TILE_COUNT)-1; end
+        6: begin script_addr=32'h00000010; script_data=32'h00002000; end
+        7: begin script_addr=32'h00000014; script_data=0; end
+        8: begin script_addr=32'h00000018; script_data=1; end
+        9: begin script_addr=32'h00000000; script_data=1; end
+        default: begin script_addr=0; script_data=0; end
+      endcase
+    end
   end
 
   always @(posedge clk) begin
@@ -101,7 +116,7 @@ module orcus_tile_array_ecp5_top(
       awvalid<=0; wvalid<=0;
     end else if(enable) begin
       case(master_state)
-        2'd0: if(script_index < {len(tx)}) begin
+        2'd0: if(script_index < TILE_COUNT*5+10) begin
           awaddr<=script_addr; wdata<=script_data;
           awvalid<=1; wvalid<=1; master_state<=2'd1;
         end

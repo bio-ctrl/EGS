@@ -125,7 +125,7 @@ module tb;
  initial begin
   for(i=0;i<TILE_COUNT;i=i+1) result_cycle[i]=0;
   repeat(3) @(posedge clk); @(negedge clk); reset=0;
-  if(dut.tile_mask_reg!==0 || dut.fifo_count!==0) $fatal(1,"reset state mismatch");
+  if(dut.tile_mask_reg!==0 || dut.fifo_count!==0 || dut.free_slots!==64) $fatal(1,"reset state mismatch");
   measure_load=1;
   @WORKLOAD_GROUPS@
   measure_load=0;
@@ -147,6 +147,7 @@ module tb;
   rd(32'h08,rv); if(rv[7:0]!==1) $fatal(1,"busy write was not rejected: %h",rv);
   rd(32'h48,rv); if(rv!==32'h@FULL_MASK@) $fatal(1,"per-tile busy error mask mismatch: %h",rv);
   wait_fifo(TILE_COUNT);
+  if(dut.free_slots!==(64-TILE_COUNT)) $fatal(1,"free-slot accounting mismatch after completion: %0d",dut.free_slots);
   for(i=1;i<TILE_COUNT;i=i+1)
     if(result_cycle[i]!==result_cycle[0])
       $fatal(1,"16-way completion alignment mismatch tile0=%0d tile%0d=%0d",result_cycle[0],i,result_cycle[i]);
@@ -157,13 +158,14 @@ module tb;
   @STRESS_DRAIN@
   measure_drain=0;
   rd(32'h2c,rv); if(rv!==0) $fatal(1,"FIFO did not drain");
+  if(dut.free_slots!==64) $fatal(1,"free-slot accounting did not recover after drain: %0d",dut.free_slots);
 
   // Reset while a fresh all-tile command is in flight.
   configure_dispatch(32'h@FULL_MASK@,16'h7f01);
   wr(32'h00,1);
   @(negedge clk); reset=1; repeat(2) @(negedge clk); reset=0;
   repeat(12) @(posedge clk);
-  if(dut.tile_busy!==0 || dut.fifo_count!==0 || dut.reserved_slots!==0)
+  if(dut.tile_busy!==0 || dut.fifo_count!==0 || dut.reserved_slots!==0 || dut.free_slots!==64 || dut.pending_valid!==0 || dut.collector_valid!==0)
     $fatal(1,"mid-flight reset did not flush array state");
 
   $display("PASS M5.3 TILE_COUNT=%0d ARBITRATION_MODE=%0d LOAD_CYCLES=%0d COMPUTE_CYCLES=%0d DRAIN_CYCLES=%0d TOTAL_CYCLES=%0d",

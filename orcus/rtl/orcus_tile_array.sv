@@ -65,45 +65,53 @@ module orcus_tile_array #(
 
     reg [FIFO_WORD_WIDTH-1:0] result_fifo [0:FIFO_DEPTH-1];
     reg [PTR_WIDTH-1:0] fifo_wr_ptr, fifo_rd_ptr;
-    reg [COUNT_WIDTH-1:0] fifo_count, reserved_slots;
+    reg [COUNT_WIDTH-1:0] fifo_count, reserved_slots, free_slots;
+    reg [TILE_COUNT-1:0] pending_valid;
+    reg [19:0] pending_result_data [0:TILE_COUNT-1];
+    reg [15:0] pending_result_tag [0:TILE_COUNT-1];
+    reg collector_valid;
+    reg [FIFO_WORD_WIDTH-1:0] collector_word;
+    reg [TILE_ID_WIDTH-1:0] collector_select;
+    reg collector_found;
 
-    wire [TILE_COUNT-1:0] effective_busy = tile_busy | tile_start;
+    wire [TILE_COUNT-1:0] effective_busy = tile_busy | tile_start | pending_valid | tile_result_valid;
     wire selected_busy = |(effective_busy & tile_mask_reg);
     reg [TILE_COUNT_WIDTH-1:0] selected_count, push_count;
     integer ci;
     integer group_count_tmp, group_index_tmp, lane_index_tmp, tile_index_tmp;
     always @* begin
         selected_count = 0;
-        push_count = 0;
+        push_count = collector_valid ? 1 : 0;
+        collector_found = 0;
+        collector_select = 0;
         for (ci=0; ci<TILE_COUNT; ci=ci+1)
             if (tile_mask_reg[ci]) selected_count = selected_count + 1'b1;
         if (ARBITRATION_MODE==0) begin
             for (ci=0; ci<TILE_COUNT; ci=ci+1)
-                if (tile_result_valid[ci]) push_count = push_count + 1'b1;
+                if (pending_valid[ci] && !collector_found) begin
+                    collector_found = 1;
+                    collector_select = ci;
+                end
         end else begin
-            // Two-level collection: count completions locally within each group,
-            // then combine the group counts for shared-FIFO reservation accounting.
             for (group_index_tmp=0; group_index_tmp<GROUP_COUNT; group_index_tmp=group_index_tmp+1) begin
-                group_count_tmp=0;
                 for (lane_index_tmp=0; lane_index_tmp<GROUP_SIZE; lane_index_tmp=lane_index_tmp+1) begin
                     tile_index_tmp=group_index_tmp*GROUP_SIZE+lane_index_tmp;
-                    if (tile_index_tmp<TILE_COUNT && tile_result_valid[tile_index_tmp])
-                        group_count_tmp=group_count_tmp+1;
+                    if (tile_index_tmp<TILE_COUNT && pending_valid[tile_index_tmp] && !collector_found) begin
+                        collector_found = 1;
+                        collector_select = tile_index_tmp;
+                    end
                 end
-                push_count=push_count+group_count_tmp;
             end
         end
     end
 
-    wire [COUNT_WIDTH+TILE_COUNT_WIDTH:0] reservation_total =
-        fifo_count + reserved_slots + selected_count;
     wire bus_write_fire = aw_hold && w_hold && !s_bvalid;
     wire dispatch_request = bus_write_fire && (awaddr_hold==CONTROL) &&
                             wstrb_hold[0] && wdata_hold[0];
     wire dispatch_accept = dispatch_request && (tile_mask_reg!=0) &&
         !(|(effective_busy & tile_mask_reg)) && (k_reg!=0) && (k_reg<=DEPTH) &&
         (base_reg<DEPTH) && ((base_reg+k_reg)<=DEPTH) &&
-        (reservation_total<=FIFO_DEPTH);
+        (selected_count<=free_slots);
     wire pop_request = bus_write_fire && (awaddr_hold==RESULT_POP) &&
                        wstrb_hold[0] && wdata_hold[0];
     wire pop_fire = pop_request && (fifo_count!=0);
@@ -173,7 +181,9 @@ module orcus_tile_array #(
             mem_addr_reg<=0; data_reg<=0; mem_select_reg<=0; irq_enable_reg<=0;
             error_code_reg<=0; error_sticky<=0; done_sticky<=0; tile_error_sticky<=0;
             tile_start<=0; tile_a_we<=0; tile_b_we<=0;
-            fifo_wr_ptr<=0; fifo_rd_ptr<=0; fifo_count<=0; reserved_slots<=0;
+            fifo_wr_ptr<=0; fifo_rd_ptr<=0; fifo_count<=0; reserved_slots<=0; free_slots<=FIFO_DEPTH;
+            pending_valid<=0; collector_valid<=0; collector_word<=0;
+            for(i=0;i<TILE_COUNT;i=i+1) begin pending_result_data[i]<=0; pending_result_tag[i]<=0; end
             for(i=0;i<TILE_COUNT;i=i+1) begin
                 tile_wr_addr[i]<=0; tile_a_wdata[i]<=0; tile_b_wdata[i]<=0; tile_tag[i]<=0;
             end
@@ -241,29 +251,26 @@ module orcus_tile_array #(
             if(s_arvalid && s_arready) begin s_rdata<=read_reg(s_araddr); s_rresp<=0; s_rvalid<=1; end
             if(s_rvalid && s_rready) s_rvalid<=0;
 
-            push_offset=0;
-            if (ARBITRATION_MODE==0) begin
-                // Centralized priority order: ascending tile ID.
-                for(i=0;i<TILE_COUNT;i=i+1) if(tile_result_valid[i]) begin
-                    write_index=(fifo_wr_ptr+push_offset)%FIFO_DEPTH;
-                    result_fifo[write_index]<={i[TILE_ID_WIDTH-1:0],tile_tag[i],tile_result_data[i*20 +: 20]};
-                    push_offset=push_offset+1;
-                    done_sticky[i]<=1;
+            // Local result holding isolates tile completion from the shared FIFO.
+            for(i=0;i<TILE_COUNT;i=i+1) begin
+                if(tile_result_valid[i]) begin
+                    pending_result_data[i] <= tile_result_data[i*20 +: 20];
+                    pending_result_tag[i] <= tile_tag[i];
                 end
+                if(collector_found && collector_select==i)
+                    pending_valid[i] <= tile_result_valid[i];
+                else if(tile_result_valid[i])
+                    pending_valid[i] <= 1'b1;
+            end
+            if(collector_found) begin
+                collector_word <= {collector_select, pending_result_tag[collector_select], pending_result_data[collector_select]};
+                collector_valid <= 1'b1;
             end else begin
-                // Hierarchical/grouped order: arbitrate within each four-tile
-                // group, then concatenate groups in row-major order.
-                for(group_i=0;group_i<GROUP_COUNT;group_i=group_i+1) begin
-                    for(lane_i=0;lane_i<GROUP_SIZE;lane_i=lane_i+1) begin
-                        grouped_tile_i=group_i*GROUP_SIZE+lane_i;
-                        if(grouped_tile_i<TILE_COUNT && tile_result_valid[grouped_tile_i]) begin
-                            write_index=(fifo_wr_ptr+push_offset)%FIFO_DEPTH;
-                            result_fifo[write_index]<={grouped_tile_i[TILE_ID_WIDTH-1:0],tile_tag[grouped_tile_i],tile_result_data[grouped_tile_i*20 +: 20]};
-                            push_offset=push_offset+1;
-                            done_sticky[grouped_tile_i]<=1;
-                        end
-                    end
-                end
+                collector_valid <= 1'b0;
+            end
+            if(collector_valid) begin
+                result_fifo[fifo_wr_ptr] <= collector_word;
+                done_sticky[collector_word[FIFO_WORD_WIDTH-1 -: TILE_ID_WIDTH]] <= 1'b1;
             end
             if(push_count!=0) fifo_wr_ptr<=fifo_wr_ptr+push_count;
             if(pop_fire) fifo_rd_ptr<=fifo_rd_ptr+1'b1;
@@ -275,6 +282,12 @@ module orcus_tile_array #(
             endcase
             if(dispatch_accept) reserved_slots<=reserved_slots+selected_count-push_count;
             else if(push_count!=0) reserved_slots<=reserved_slots-push_count;
+            case ({dispatch_accept,pop_fire})
+                2'b10: free_slots <= free_slots - selected_count;
+                2'b01: free_slots <= free_slots + 1'b1;
+                2'b11: free_slots <= free_slots + 1'b1 - selected_count;
+                default: free_slots <= free_slots;
+            endcase
         end
     end
 

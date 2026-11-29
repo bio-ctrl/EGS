@@ -4044,3 +4044,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0041 RUN #17 POLL 20 (2026-11-29 UTC):** Re-polled after latest main checkpoint. Simulation job 141501826102 SUCCESS; grouped 141501826408, centralized 141501826439, and small 141501826497 remain IN_PROGRESS in bounded P&R. Artifact inventory unchanged: only verified simulation ZIP 15330338507. No P&R route reports yet. No timeout/failure conclusion; continue monitoring. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.
+
+
+> **EGS-0041 RUN #17 POLL 21 (2026-11-29 UTC):** Run API updated_at remains 21:30:18Z and status IN_PROGRESS. Simulation SUCCESS; all three ECP5 jobs remain in bounded P&R, with no new artifact uploads. The grouped and centralized post-cut timing results remain unknown. Continue polling; do not claim acceptance or make another speculative RTL edit. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.

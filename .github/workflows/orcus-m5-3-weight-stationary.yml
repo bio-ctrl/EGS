@@ -1,0 +1,84 @@
+name: ORCUS M5.3 Weight-Stationary Reuse
+
+on:
+  push:
+    branches: [research/orcus-m5-3-weight-stationary-reuse]
+  pull_request:
+    branches: [research/orcus-m5-2-multi-tile-array]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulation:
+    name: M5.3 Icarus and Python-golden regression
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Compile Python modules
+        run: python -m compileall -q orcus tests
+
+      - name: Run M5.2 four-tile regression
+        run: python -m unittest discover -s tests -p 'test_tile_array_2x2_rtl.py' -v
+
+      - name: Run M5.3 four-sample weight-stationary regression
+        run: python -m unittest discover -s tests -p 'test_weight_stationary_m5_3.py' -v
+
+      - name: Upload M5.3 simulation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m5-3-weight-stationary-simulation
+          path: /tmp/orcus-m5-3-weight-stationary
+          if-no-files-found: warn
+
+  ecp5:
+    name: M5.3 ECP5 2x2 array synthesis and place-and-route
+    needs: simulation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned Yosys and nextpnr ECP5 toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yosys=0.33-5build2 nextpnr-ecp5=0.6-3build5 nextpnr-ecp5-chipdb=0.6-3build5
+          yosys -V
+          nextpnr-ecp5 --version
+
+      - name: Run four-tile ECP5 synthesis and place-and-route
+        run: |
+          python -u benchmarks/fpga_ecp5_tile_array_2x2.py --freq 100 --seed 1 \
+            --source-commit ${{ github.sha }} \
+            --outdir /tmp/orcus-m5-3-weight-stationary-ecp5 \
+            --output /tmp/orcus-m5-3-weight-stationary-ecp5/results.json
+
+      - name: Upload M5.3 ECP5 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m5-3-weight-stationary-ecp5
+          path: /tmp/orcus-m5-3-weight-stationary-ecp5
+          if-no-files-found: warn

@@ -206,7 +206,7 @@ module tb;
   check_registered_dispatch_bounds(0,513,1,0,0,513); // K above MAX_DEPTH invalid.
   wr(32'h14,32'h00000200);
   wr(32'h18,1);
-  check_registered_dispatch_bounds(32'h200,1,0,1,0,513); // high base bits invalid.
+  check_registered_dispatch_bounds(32'h200,1,0,1,0,1); // high base bits invalid.
   wr(32'h14,0); wr(32'h18,1);
   check_registered_dispatch_bounds(0,1,1,1,1,1);
 

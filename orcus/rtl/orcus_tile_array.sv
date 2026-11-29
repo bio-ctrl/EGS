@@ -143,7 +143,7 @@ module orcus_tile_array #(
     // range error check; the carry chain now terminates at these property FFs.
 
     wire dispatch_accept = dispatch_request && (tile_mask_reg!=0) &&
-        !(|(dispatch_busy_mask & tile_mask_reg)) && dispatch_range_valid &&
+        !(|(dispatch_busy_mask & tile_mask_reg)) && dispatch_range_valid_q &&
         (selected_count<=free_slots);
     wire pop_request = bus_write_fire && (awaddr_hold==RESULT_POP) &&
                        wstrb_hold[0] && wdata_hold[0];

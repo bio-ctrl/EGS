@@ -4068,3 +4068,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0041 RUN #17 POLL 25 (2026-11-29 UTC):** No state transition: simulation and small ECP5 SUCCESS; grouped and centralized 16-tile ECP5 remain IN_PROGRESS in P&R; no 16-tile artifacts published. No new timing evidence. Continue waiting for the two reports. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.
+
+
+> **EGS-0041 RUN #17 POLL 26 (2026-11-29 UTC):** Run #17 still IN_PROGRESS; simulation and small partition SUCCESS; grouped 16-tile job 141501826408 and centralized 16-tile job 141501826439 still IN_PROGRESS in bounded P&R. No new 16-tile artifacts; updated_at unchanged at 21:30:18Z. No timeout/failure established. Continue polling. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.

@@ -199,7 +199,7 @@ module tb;
   wr(32'h14,511);
   check_registered_dispatch_bounds(511,1,1,1,1,512); // exact end-exclusive boundary.
   wr(32'h14,512);
-  check_registered_dispatch_bounds(512,1,0,1,0,513); // base at depth has high bits outside ADDR_WIDTH.
+  check_registered_dispatch_bounds(512,1,0,1,0,1); // invalid high base bits; dispatch_end retains the original low-field sum.
   wr(32'h14,0); wr(32'h18,0);
   check_registered_dispatch_bounds(0,0,1,0,0,0); // K=0 invalid.
   wr(32'h18,513);

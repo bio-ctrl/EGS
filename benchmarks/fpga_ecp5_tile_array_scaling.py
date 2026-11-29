@@ -159,7 +159,8 @@ module orcus_tile_array_ecp5_top(
   wire [31:0] rdata;
   wire arready, rvalid, irq;
   wire [1:0] rresp;
-  orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64),.ARBITRATION_MODE(ARBITRATION_MODE),.GROUP_SIZE(4)) u_array(
+  orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64),.ARBITRATION_MODE(ARBITRATION_MODE),.GROUP_SIZE(4),
+    .REGISTER_BUSY_SNAPSHOT((TILE_COUNT==16) ? 1 : 0)) u_array(
     .clk(clk),.reset(local_reset),
     .s_awaddr(awaddr),.s_awvalid(awvalid),.s_awready(awready),
     .s_wdata(wdata),.s_wstrb(4'hf),.s_wvalid(wvalid),.s_wready(wready),

@@ -50,6 +50,7 @@ module tb;
  integer result_cycle[0:15];
  localparam integer TILE_COUNT=@TILE_COUNT@;
  localparam integer ARBITRATION_MODE=@ARBITRATION_MODE@;
+ localparam integer REGISTER_BUSY_SNAPSHOT=(TILE_COUNT==16);
  always @(posedge clk) begin
    cycle_count<=cycle_count+1;
    if(measure_load) load_cycles<=load_cycles+1;
@@ -58,7 +59,7 @@ module tb;
    for(i=0;i<TILE_COUNT;i=i+1)
      if(dut.tile_result_valid[i]) result_cycle[i]<=cycle_count;
  end
- orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64),.ARBITRATION_MODE(ARBITRATION_MODE),.GROUP_SIZE(4)) dut(
+ orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64),.ARBITRATION_MODE(ARBITRATION_MODE),.GROUP_SIZE(4),.REGISTER_BUSY_SNAPSHOT(REGISTER_BUSY_SNAPSHOT)) dut(
   .clk(clk),.reset(reset),
   .s_awaddr(awaddr),.s_awvalid(awvalid),.s_awready(awready),
   .s_wdata(wdata),.s_wstrb(wstrb),.s_wvalid(wvalid),.s_wready(wready),
@@ -138,6 +139,7 @@ module tb;
   for(i=0;i<TILE_COUNT;i=i+1) result_cycle[i]=0;
   repeat(3) @(posedge clk); @(negedge clk); reset=0;
   if(dut.tile_mask_reg!==0 || dut.selected_count!==0 || dut.fifo_count!==0 || dut.free_slots!==64) $fatal(1,"reset state mismatch");
+  if(dut.effective_busy_q!==0) $fatal(1,"registered busy snapshot did not reset");
 
   // Parent-side narrow bounds checks must reject invalid host requests before
   // any tile controller is started (the controllers use the validated-parent
@@ -165,6 +167,10 @@ module tb;
   @STRESS_LOAD@
   configure_dispatch(32'h@FULL_MASK@,16'h7f00);
   measure_load=0; wr(32'h00,1);
+  // The opt-in 16-tile control-plane cut must capture the tile_start pulse
+  // into the registered busy snapshot before the next host write is accepted.
+  if(REGISTER_BUSY_SNAPSHOT && (dut.effective_busy_q !== {TILE_COUNT{1'b1}}))
+    $fatal(1,"registered busy snapshot missed dispatch: %h",dut.effective_busy_q);
   // Reject a write to busy tiles while the completion pipeline is active.
   wr(32'h28,1);
   rd(32'h08,rv); if(rv[7:0]!==1) $fatal(1,"busy write was not rejected: %h",rv);
@@ -188,7 +194,7 @@ module tb;
   wr(32'h00,1);
   @(negedge clk); reset=1; repeat(2) @(negedge clk); reset=0;
   repeat(12) @(posedge clk);
-  if(dut.tile_busy!==0 || dut.fifo_count!==0 || dut.reserved_slots!==0 || dut.free_slots!==64 || dut.pending_valid!==0 || dut.collector_valid!==0)
+  if(dut.tile_busy!==0 || dut.fifo_count!==0 || dut.reserved_slots!==0 || dut.free_slots!==64 || dut.pending_valid!==0 || dut.collector_valid!==0 || dut.effective_busy_q!==0)
     $fatal(1,"mid-flight reset did not flush array state");
 
   $display("PASS M5.3 TILE_COUNT=%0d ARBITRATION_MODE=%0d LOAD_CYCLES=%0d COMPUTE_CYCLES=%0d DRAIN_CYCLES=%0d TOTAL_CYCLES=%0d",

@@ -8,7 +8,8 @@ module orcus_tile_array #(
     parameter integer TILE_COUNT = 4,
     parameter integer FIFO_DEPTH = 64,
     parameter integer ARBITRATION_MODE = 0, // 0=centralized, 1=4-tile grouped collector
-    parameter integer GROUP_SIZE = 4
+    parameter integer GROUP_SIZE = 4,
+    parameter integer REGISTER_BUSY_SNAPSHOT = 0
 ) (
     input wire clk, input wire reset,
     input wire [31:0] s_awaddr, input wire s_awvalid, output wire s_awready,
@@ -77,7 +78,13 @@ module orcus_tile_array #(
     reg collector_found;
 
     wire [TILE_COUNT-1:0] effective_busy = tile_busy | tile_start | pending_valid | tile_result_valid;
-    wire selected_busy = |(effective_busy & tile_mask_reg);
+    // Optional per-tile busy snapshot cuts the cross-tile result-valid to
+    // host-write/dispatch feedback path. Default remains combinational for
+    // legacy callers; M5.3's 16-tile physical configurations opt in.
+    reg [TILE_COUNT-1:0] effective_busy_q;
+    wire [TILE_COUNT-1:0] dispatch_busy_mask =
+        (REGISTER_BUSY_SNAPSHOT != 0) ? effective_busy_q : effective_busy;
+    wire selected_busy = |(dispatch_busy_mask & tile_mask_reg);
     reg [TILE_COUNT_WIDTH-1:0] selected_count;
     reg [TILE_COUNT_WIDTH-1:0] push_count;
     integer ci;
@@ -121,7 +128,7 @@ module orcus_tile_array #(
     wire dispatch_range_valid = base_addr_valid && k_length_valid &&
                                 (dispatch_end <= DEPTH_EXT);
     wire dispatch_accept = dispatch_request && (tile_mask_reg!=0) &&
-        !(|(effective_busy & tile_mask_reg)) && dispatch_range_valid &&
+        !(|(dispatch_busy_mask & tile_mask_reg)) && dispatch_range_valid &&
         (selected_count<=free_slots);
     wire pop_request = bus_write_fire && (awaddr_hold==RESULT_POP) &&
                        wstrb_hold[0] && wdata_hold[0];
@@ -224,12 +231,15 @@ module orcus_tile_array #(
             error_code_reg<=0; error_sticky<=0; done_sticky<=0; tile_error_sticky<=0;
             tile_start<=0; tile_a_we<=0; tile_b_we<=0;
             fifo_wr_ptr<=0; fifo_rd_ptr<=0; fifo_count<=0; reserved_slots<=0; free_slots<=FIFO_DEPTH;
-            pending_valid<=0; collector_valid<=0; collector_word<=0;
+            pending_valid<=0; collector_valid<=0; collector_word<=0; effective_busy_q<=0;
             for(i=0;i<TILE_COUNT;i=i+1) begin pending_result_data[i]<=0; pending_result_tag[i]<=0; end
             for(i=0;i<TILE_COUNT;i=i+1) begin
                 tile_wr_addr[i]<=0; tile_a_wdata[i]<=0; tile_b_wdata[i]<=0; tile_tag[i]<=0;
             end
         end else begin
+            // One register per tile: preserve locality and avoid a global
+            // busy reduction on the result-valid -> host control path.
+            effective_busy_q <= effective_busy;
             tile_start<=0; tile_a_we<=0; tile_b_we<=0;
             if(s_awvalid && s_awready) begin awaddr_hold<=s_awaddr; aw_hold<=1; end
             if(s_wvalid && s_wready) begin wdata_hold<=s_wdata; wstrb_hold<=s_wstrb; w_hold<=1; end
@@ -245,7 +255,7 @@ module orcus_tile_array #(
                         irq_enable_reg<=wdata_hold[1];
                         if(wdata_hold[0]) begin
                             if(tile_mask_reg==0) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_EMPTY_MASK; end
-                            else if(selected_busy) begin error_sticky<=1; tile_error_sticky<=tile_error_sticky | (effective_busy & tile_mask_reg); if(!error_sticky) error_code_reg<=ERR_BUSY; end
+                            else if(selected_busy) begin error_sticky<=1; tile_error_sticky<=tile_error_sticky | (dispatch_busy_mask & tile_mask_reg); if(!error_sticky) error_code_reg<=ERR_BUSY; end
                             else if(!k_length_valid) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_INVALID_K; end
                             else if(!base_addr_valid || (dispatch_end>DEPTH_EXT)) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_RANGE; end
                             else if(selected_count>free_slots) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_FIFO_CAPACITY; end

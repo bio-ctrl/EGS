@@ -39,6 +39,9 @@ jobs:
       - name: Run M6 RTL runtime regression
         run: python -m unittest discover -s tests -p 'test_m6_rtl_runtime.py' -v
 
+      - name: Run M6.4 system benchmark package regression
+        run: python -m unittest discover -s tests -p 'test_m6_system_benchmark.py' -v
+
       - name: Run existing integer golden tests
         run: python -m unittest discover -s tests -p 'test_quantized_mlp.py' -v
 
@@ -49,4 +52,5 @@ jobs:
           name: orcus-m6-compiler-test-report
           path: |
             /tmp/orcus-m6-compiler
+          /tmp/orcus-m6-benchmark
           if-no-files-found: ignore

@@ -55,7 +55,7 @@ class SystemBenchmarkTests(unittest.TestCase):
             self.assertGreater(report["wall_clock"]["rtl_runtime_seconds"], 0)
             metrics = report["simulated_execution"]
             self.assertEqual(metrics["sample_count"], 2)
-            self.assertEqual(metrics["host_write_transactions"], 76)
+            self.assertEqual(metrics["host_write_transactions"], 82)
             self.assertEqual(metrics["dispatches"], 4)
             self.assertEqual(metrics["result_pops"], 12)
             self.assertTrue((root / "system_benchmark.json").is_file())

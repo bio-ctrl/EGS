@@ -278,7 +278,7 @@ module orcus_tile_array #(
         end
     end
 
-\`ifndef SYNTHESIS
+`ifndef SYNTHESIS
     initial begin
         if (!(LANES==8)) $fatal(1,"M5.3 tile fabric currently requires 8 lanes per tile");
         if (!(ARBITRATION_MODE==0 || ARBITRATION_MODE==1)) $fatal(1,"ARBITRATION_MODE must be 0 or 1");
@@ -290,5 +290,5 @@ module orcus_tile_array #(
         if (FIFO_DEPTH>(1<<PTR_WIDTH))
             $fatal(1,"FIFO pointer width cannot represent FIFO_DEPTH");
     end
-\`endif
+`endif
 endmodule

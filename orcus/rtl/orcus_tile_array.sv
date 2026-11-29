@@ -9,7 +9,10 @@ module orcus_tile_array #(
     parameter integer FIFO_DEPTH = 64,
     parameter integer ARBITRATION_MODE = 0, // 0=centralized, 1=4-tile grouped collector
     parameter integer GROUP_SIZE = 4,
-    parameter integer REGISTER_BUSY_SNAPSHOT = 0
+    parameter integer REGISTER_BUSY_SNAPSHOT = 0,
+    // Opt-in two-stage, four-tile-local MEM_COMMIT distribution. Default 0
+    // preserves the original M5.2 host-write timing and behavior.
+    parameter integer REGISTER_TILE_WRITE_FANOUT = 0
 ) (
     input wire clk, input wire reset,
     input wire [31:0] s_awaddr, input wire s_awvalid, output wire s_awready,
@@ -46,8 +49,18 @@ module orcus_tile_array #(
     reg aw_hold, w_hold;
     reg [31:0] awaddr_hold, wdata_hold;
     reg [3:0] wstrb_hold;
-    assign s_awready = !aw_hold && !s_bvalid;
-    assign s_wready = !w_hold && !s_bvalid;
+    reg write_response_pending, write_commit_pending;
+    reg [TILE_COUNT-1:0] write_commit_mask_q;
+    reg [ADDR_WIDTH-1:0] write_commit_addr_q;
+    reg [WORD_WIDTH-1:0] write_commit_data_q;
+    reg write_commit_select_q;
+    reg [GROUP_COUNT-1:0] group_write_pending;
+    reg [GROUP_SIZE-1:0] group_write_mask [0:GROUP_COUNT-1];
+    reg [ADDR_WIDTH-1:0] group_write_addr [0:GROUP_COUNT-1];
+    reg [WORD_WIDTH-1:0] group_write_data [0:GROUP_COUNT-1];
+    reg group_write_select [0:GROUP_COUNT-1];
+    assign s_awready = !aw_hold && !s_bvalid && !write_response_pending;
+    assign s_wready = !w_hold && !s_bvalid && !write_response_pending;
     assign s_arready = !s_rvalid;
 
     reg [TILE_COUNT-1:0] tile_mask_reg;
@@ -133,6 +146,12 @@ module orcus_tile_array #(
     wire pop_request = bus_write_fire && (awaddr_hold==RESULT_POP) &&
                        wstrb_hold[0] && wdata_hold[0];
     wire pop_fire = pop_request && (fifo_count!=0);
+    // Only valid writes are deferred. Error responses and ordinary register
+    // writes retain their original single-cycle response behavior.
+    wire mem_commit_defer = (REGISTER_TILE_WRITE_FANOUT != 0) &&
+        (awaddr_hold==MEM_COMMIT) && wstrb_hold[0] && wdata_hold[0] &&
+        (tile_mask_reg!=0) && !selected_busy && (mem_addr_reg<DEPTH) &&
+        (mem_select_reg || ((tile_mask_reg & (tile_mask_reg-1'b1))==0));
 
     function [2:0] popcount4(input [3:0] value);
         begin
@@ -232,6 +251,13 @@ module orcus_tile_array #(
             tile_start<=0; tile_a_we<=0; tile_b_we<=0;
             fifo_wr_ptr<=0; fifo_rd_ptr<=0; fifo_count<=0; reserved_slots<=0; free_slots<=FIFO_DEPTH;
             pending_valid<=0; collector_valid<=0; collector_word<=0; effective_busy_q<=0;
+            write_response_pending<=0; write_commit_pending<=0; write_commit_mask_q<=0;
+            write_commit_addr_q<=0; write_commit_data_q<=0; write_commit_select_q<=0;
+            group_write_pending<=0;
+            for(group_i=0;group_i<GROUP_COUNT;group_i=group_i+1) begin
+                group_write_mask[group_i]<=0; group_write_addr[group_i]<=0;
+                group_write_data[group_i]<=0; group_write_select[group_i]<=0;
+            end
             for(i=0;i<TILE_COUNT;i=i+1) begin pending_result_data[i]<=0; pending_result_tag[i]<=0; end
             for(i=0;i<TILE_COUNT;i=i+1) begin
                 tile_wr_addr[i]<=0; tile_a_wdata[i]<=0; tile_b_wdata[i]<=0; tile_tag[i]<=0;
@@ -241,12 +267,52 @@ module orcus_tile_array #(
             // busy reduction on the result-valid -> host control path.
             effective_busy_q <= effective_busy;
             tile_start<=0; tile_a_we<=0; tile_b_we<=0;
+
+            // Stage 2: replicate the captured command into four local groups.
+            // Each group register drives at most GROUP_SIZE tile write ports.
+            if (write_commit_pending) begin
+                for(group_i=0;group_i<GROUP_COUNT;group_i=group_i+1) begin
+                    group_write_mask[group_i] <= write_commit_mask_q >> (group_i*GROUP_SIZE);
+                    group_write_pending[group_i] <= |((write_commit_mask_q >> (group_i*GROUP_SIZE)) & ((1 << GROUP_SIZE)-1));
+                    group_write_addr[group_i] <= write_commit_addr_q;
+                    group_write_data[group_i] <= write_commit_data_q;
+                    group_write_select[group_i] <= write_commit_select_q;
+                end
+                write_commit_pending <= 0;
+            end
+
+            // Stage 3: issue tile-local write pulses from the group registers.
+            // The host response is released only after these enables are raised;
+            // the scratchpads consume the pulse on the following active edge.
+            if (|group_write_pending) begin
+                for(group_i=0;group_i<GROUP_COUNT;group_i=group_i+1) begin
+                    if(group_write_pending[group_i]) begin
+                        for(lane_i=0;lane_i<GROUP_SIZE;lane_i=lane_i+1) begin
+                            grouped_tile_i=group_i*GROUP_SIZE+lane_i;
+                            if(grouped_tile_i<TILE_COUNT && group_write_mask[group_i][lane_i]) begin
+                                tile_wr_addr[grouped_tile_i] <= group_write_addr[group_i];
+                                if(group_write_select[group_i]) begin
+                                    tile_b_wdata[grouped_tile_i] <= group_write_data[group_i];
+                                    tile_b_we[grouped_tile_i] <= 1'b1;
+                                end else begin
+                                    tile_a_wdata[grouped_tile_i] <= group_write_data[group_i];
+                                    tile_a_we[grouped_tile_i] <= 1'b1;
+                                end
+                            end
+                        end
+                        group_write_pending[group_i] <= 0;
+                    end
+                end
+                write_response_pending <= 0;
+                s_bvalid <= 1;
+            end
             if(s_awvalid && s_awready) begin awaddr_hold<=s_awaddr; aw_hold<=1; end
             if(s_wvalid && s_wready) begin wdata_hold<=s_wdata; wstrb_hold<=s_wstrb; w_hold<=1; end
             if(s_bvalid && s_bready) s_bvalid<=0;
 
             if(bus_write_fire) begin
-                aw_hold<=0; w_hold<=0; s_bvalid<=1; s_bresp<=0;
+                aw_hold<=0; w_hold<=0; s_bvalid<=!mem_commit_defer; s_bresp<=0;
+                if(mem_commit_defer) write_response_pending<=1;
                 if(wstrb_hold==0) begin
                     error_sticky<=1;
                     if(!error_sticky) error_code_reg<=ERR_EMPTY_MASK;
@@ -289,6 +355,12 @@ module orcus_tile_array #(
                         else if(mem_addr_reg>=DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_MEM_ADDRESS; end
                         else if(!mem_select_reg && ((tile_mask_reg & (tile_mask_reg-1'b1))!=0)) begin
                             error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_A_MASK_NOT_ONEHOT;
+                        end else if (REGISTER_TILE_WRITE_FANOUT != 0) begin
+                            write_commit_mask_q <= tile_mask_reg;
+                            write_commit_addr_q <= mem_addr_reg[ADDR_WIDTH-1:0];
+                            write_commit_data_q <= data_reg[WORD_WIDTH-1:0];
+                            write_commit_select_q <= mem_select_reg;
+                            write_commit_pending <= 1;
                         end else begin
                             packed_word=data_reg[WORD_WIDTH-1:0];
                             for(i=0;i<TILE_COUNT;i=i+1) if(tile_mask_reg[i]) begin

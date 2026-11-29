@@ -168,7 +168,7 @@ module orcus_tile_array_ecp5_top(
     .irq(irq)
   );
   assign status=irq ^ bvalid ^ (^bresp) ^ (^rdata);
-end
+endmodule
 """
 
 def count_cells(netlist, top):

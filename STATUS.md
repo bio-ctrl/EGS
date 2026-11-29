@@ -4029,3 +4029,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0041 RUN #17 POLL 16 (2026-11-29 UTC):** After partial user-facing report, re-polled exact-head Run #17 `46312483749`. No transition: simulation SUCCESS; ECP5 grouped 141501826408, centralized 141501826439, and small 141501826497 remain IN_PROGRESS in bounded P&R. Run updated_at remains 21:30:18Z; only simulation artifact 15330338507 exists. The active job logs are not exposed yet. Continue polling for the two 16-tile results and small partition completion. Do not treat the registered busy snapshot as a timing fix until measured P&R reports confirm it. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.
+
+
+> **EGS-0041 RUN #17 POLL 17 (2026-11-29 UTC):** Re-polled jobs and artifact inventory. Simulation SUCCESS; all three ECP5 partitions remain IN_PROGRESS in step 5; no P&R artifact uploads. No new evidence or timeout conclusion. Continue monitoring. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.

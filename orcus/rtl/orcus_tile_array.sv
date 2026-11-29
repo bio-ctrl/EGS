@@ -68,6 +68,11 @@ module orcus_tile_array #(
     reg tile_mask_nonzero, tile_mask_onehot;
     reg [15:0] command_tag_reg;
     reg [31:0] base_reg, k_reg, mem_addr_reg, data_reg;
+    // Dispatch bounds are updated with BASE_ADDR/K_LENGTH writes, keeping
+    // the base+K carry chain out of the dispatch/start timing cone.
+    reg base_addr_valid_q, k_length_valid_q, dispatch_range_valid_q;
+    reg [ADDR_WIDTH:0] dispatch_end_q;
+    reg [31:0] dispatch_base_candidate, dispatch_k_candidate;
     reg mem_select_reg, irq_enable_reg;
     reg [7:0] error_code_reg;
     reg error_sticky;
@@ -133,15 +138,10 @@ module orcus_tile_array #(
     // Narrow, explicitly bounded host-address arithmetic. The 32-bit AXI
     // registers are checked for high bits before using the local 9/10-bit
     // address and K fields, avoiding replicated wide adders in every tile.
-    wire base_addr_valid = (base_reg[31:ADDR_WIDTH] == 0);
-    wire k_length_valid = (k_reg[31:K_WIDTH] == 0) &&
-                          (k_reg[K_WIDTH-1:0] != 0) &&
-                          (k_reg[K_WIDTH-1:0] <= DEPTH_K);
-    wire [ADDR_WIDTH:0] dispatch_end =
-        {1'b0, base_reg[ADDR_WIDTH-1:0]} +
-        {{(ADDR_WIDTH+1-K_WIDTH){1'b0}}, k_reg[K_WIDTH-1:0]};
-    wire dispatch_range_valid = base_addr_valid && k_length_valid &&
-                                (dispatch_end <= DEPTH_EXT);
+    // Registered bounds properties are refreshed atomically with each accepted
+    // BASE_ADDR or K_LENGTH write. dispatch_end_q is retained for the existing
+    // range error check; the carry chain now terminates at these property FFs.
+
     wire dispatch_accept = dispatch_request && (tile_mask_reg!=0) &&
         !(|(dispatch_busy_mask & tile_mask_reg)) && dispatch_range_valid &&
         (selected_count<=free_slots);
@@ -249,6 +249,9 @@ module orcus_tile_array #(
             s_bresp<=0; s_bvalid<=0; s_rdata<=0; s_rresp<=0; s_rvalid<=0;
             tile_mask_reg<=0; tile_mask_nonzero<=0; tile_mask_onehot<=0;
             selected_count<=0; command_tag_reg<=0; base_reg<=0; k_reg<=0;
+            base_addr_valid_q<=1'b1; k_length_valid_q<=1'b0;
+            dispatch_end_q<=0; dispatch_range_valid_q<=1'b0;
+            dispatch_base_candidate<=0; dispatch_k_candidate<=0;
             mem_addr_reg<=0; data_reg<=0; mem_select_reg<=0; irq_enable_reg<=0;
             error_code_reg<=0; error_sticky<=0; done_sticky<=0; tile_error_sticky<=0;
             tile_start<=0; tile_a_we<=0; tile_b_we<=0;
@@ -325,8 +328,8 @@ module orcus_tile_array #(
                         if(wdata_hold[0]) begin
                             if(tile_mask_reg==0) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_EMPTY_MASK; end
                             else if(selected_busy) begin error_sticky<=1; tile_error_sticky<=tile_error_sticky | (dispatch_busy_mask & tile_mask_reg); if(!error_sticky) error_code_reg<=ERR_BUSY; end
-                            else if(!k_length_valid) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_INVALID_K; end
-                            else if(!base_addr_valid || (dispatch_end>DEPTH_EXT)) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_RANGE; end
+                            else if(!k_length_valid_q) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_INVALID_K; end
+                            else if(!base_addr_valid_q || (dispatch_end_q>DEPTH_EXT)) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_RANGE; end
                             else if(selected_count>free_slots) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_FIFO_CAPACITY; end
                             else begin
                                 tile_start<=tile_mask_reg;
@@ -350,8 +353,40 @@ module orcus_tile_array #(
                         if(wstrb_hold[0]) command_tag_reg[7:0]<=wdata_hold[7:0];
                         if(wstrb_hold[1]) command_tag_reg[15:8]<=wdata_hold[15:8];
                     end
-                    BASE_ADDR: base_reg<=merge_bytes(base_reg,wdata_hold,wstrb_hold);
-                    K_LENGTH: k_reg<=merge_bytes(k_reg,wdata_hold,wstrb_hold);
+                    BASE_ADDR: begin
+                        dispatch_base_candidate=merge_bytes(base_reg,wdata_hold,wstrb_hold);
+                        dispatch_k_candidate=k_reg;
+                        base_reg<=dispatch_base_candidate;
+                        base_addr_valid_q<=(dispatch_base_candidate[31:ADDR_WIDTH]==0);
+                        k_length_valid_q<=(dispatch_k_candidate[31:K_WIDTH]==0) &&
+                            (dispatch_k_candidate[K_WIDTH-1:0]!=0) &&
+                            (dispatch_k_candidate[K_WIDTH-1:0]<=DEPTH_K);
+                        dispatch_end_q<={1'b0,dispatch_base_candidate[ADDR_WIDTH-1:0]} +
+                            {{(ADDR_WIDTH+1-K_WIDTH){1'b0}},dispatch_k_candidate[K_WIDTH-1:0]};
+                        dispatch_range_valid_q<=(dispatch_base_candidate[31:ADDR_WIDTH]==0) &&
+                            (dispatch_k_candidate[31:K_WIDTH]==0) &&
+                            (dispatch_k_candidate[K_WIDTH-1:0]!=0) &&
+                            (dispatch_k_candidate[K_WIDTH-1:0]<=DEPTH_K) &&
+                            (({1'b0,dispatch_base_candidate[ADDR_WIDTH-1:0]} +
+                              {{(ADDR_WIDTH+1-K_WIDTH){1'b0}},dispatch_k_candidate[K_WIDTH-1:0]})<=DEPTH_EXT);
+                    end
+                    K_LENGTH: begin
+                        dispatch_base_candidate=base_reg;
+                        dispatch_k_candidate=merge_bytes(k_reg,wdata_hold,wstrb_hold);
+                        k_reg<=dispatch_k_candidate;
+                        base_addr_valid_q<=(dispatch_base_candidate[31:ADDR_WIDTH]==0);
+                        k_length_valid_q<=(dispatch_k_candidate[31:K_WIDTH]==0) &&
+                            (dispatch_k_candidate[K_WIDTH-1:0]!=0) &&
+                            (dispatch_k_candidate[K_WIDTH-1:0]<=DEPTH_K);
+                        dispatch_end_q<={1'b0,dispatch_base_candidate[ADDR_WIDTH-1:0]} +
+                            {{(ADDR_WIDTH+1-K_WIDTH){1'b0}},dispatch_k_candidate[K_WIDTH-1:0]};
+                        dispatch_range_valid_q<=(dispatch_base_candidate[31:ADDR_WIDTH]==0) &&
+                            (dispatch_k_candidate[31:K_WIDTH]==0) &&
+                            (dispatch_k_candidate[K_WIDTH-1:0]!=0) &&
+                            (dispatch_k_candidate[K_WIDTH-1:0]<=DEPTH_K) &&
+                            (({1'b0,dispatch_base_candidate[ADDR_WIDTH-1:0]} +
+                              {{(ADDR_WIDTH+1-K_WIDTH){1'b0}},dispatch_k_candidate[K_WIDTH-1:0]})<=DEPTH_EXT);
+                    end
                     MEM_ADDR: mem_addr_reg<=merge_bytes(mem_addr_reg,wdata_hold,wstrb_hold);
                     MEM_SELECT: if(wstrb_hold[0]) mem_select_reg<=wdata_hold[0];
                     DATA: data_reg<=merge_bytes(data_reg,wdata_hold,wstrb_hold);

@@ -132,6 +132,18 @@ module tb;
      $fatal(1,"registered selected_count mismatch mask=%h got=%0d expected=%0d",mask,dut.selected_count,popcount32(mask));
  end endtask
 
+ task automatic check_registered_dispatch_bounds(input [31:0] base,input [31:0] k,input expected_base_valid,input expected_k_valid,input expected_range_valid,input [10:0] expected_end);
+ begin
+   if(dut.base_addr_valid_q !== expected_base_valid)
+     $fatal(1,"registered base_addr_valid mismatch base=%h got=%b expected=%b",base,dut.base_addr_valid_q,expected_base_valid);
+   if(dut.k_length_valid_q !== expected_k_valid)
+     $fatal(1,"registered k_length_valid mismatch k=%h got=%b expected=%b",k,dut.k_length_valid_q,expected_k_valid);
+   if(dut.dispatch_end_q !== expected_end)
+     $fatal(1,"registered dispatch_end mismatch base=%h k=%h got=%0d expected=%0d",base,k,dut.dispatch_end_q,expected_end);
+   if(dut.dispatch_range_valid_q !== expected_range_valid)
+     $fatal(1,"registered dispatch_range_valid mismatch base=%h k=%h got=%b expected=%b",base,k,dut.dispatch_range_valid_q,expected_range_valid);
+ end endtask
+
  task automatic configure_dispatch(input [31:0] mask,input [15:0] tag);
  begin
   wr(32'h0c,mask);
@@ -163,6 +175,7 @@ module tb;
   repeat(3) @(posedge clk); @(negedge clk); reset=0;
   if(dut.tile_mask_reg!==0 || dut.selected_count!==0 || dut.fifo_count!==0 || dut.free_slots!==64) $fatal(1,"reset state mismatch");
   if(dut.tile_mask_nonzero!==0 || dut.tile_mask_onehot!==0) $fatal(1,"registered tile-mask properties did not reset");
+  check_registered_dispatch_bounds(0,0,1,0,0,0);
   if(dut.effective_busy_q!==0) $fatal(1,"registered busy snapshot did not reset");
   // Exercise registered mask-property transitions independently of dispatch:
   // one-hot, multi-hot, zero, then one-hot again.
@@ -174,6 +187,28 @@ module tb;
   wr(32'h0c,32'h00000001); check_registered_mask_properties(32'h00000001);
   if(dut.write_response_pending || dut.write_commit_pending || (dut.group_write_pending!=0))
     $fatal(1,"write-fanout pipeline did not reset cleanly");
+
+  // Registered parent-side dispatch bounds update atomically with either
+  // BASE_ADDR or K_LENGTH writes. DEPTH is 512 for the 8-lane tile geometry.
+  wr(32'h14,0); wr(32'h18,512);
+  check_registered_dispatch_bounds(0,512,1,1,1,512); // K=MAX_DEPTH is legal.
+  wr(32'h14,1);
+  check_registered_dispatch_bounds(1,512,1,1,0,513); // base+K exceeds depth.
+  wr(32'h18,1);
+  check_registered_dispatch_bounds(1,1,1,1,1,2); // valid pair restored by K write.
+  wr(32'h14,511);
+  check_registered_dispatch_bounds(511,1,1,1,1,512); // exact end-exclusive boundary.
+  wr(32'h14,512);
+  check_registered_dispatch_bounds(512,1,1,1,0,513); // base at depth with K=1 is invalid.
+  wr(32'h14,0); wr(32'h18,0);
+  check_registered_dispatch_bounds(0,0,1,0,0,0); // K=0 invalid.
+  wr(32'h18,513);
+  check_registered_dispatch_bounds(0,513,1,0,0,513); // K above MAX_DEPTH invalid.
+  wr(32'h14,32'h00000200);
+  wr(32'h18,1);
+  check_registered_dispatch_bounds(32'h200,1,0,1,0,513); // high base bits invalid.
+  wr(32'h14,0); wr(32'h18,1);
+  check_registered_dispatch_bounds(0,1,1,1,1,1);
 
   // Parent-side narrow bounds checks must reject invalid host requests before
   // any tile controller is started (the controllers use the validated-parent
@@ -232,6 +267,7 @@ module tb;
     $fatal(1,"mid-flight reset did not flush array state");
   if(dut.tile_mask_nonzero!==0 || dut.tile_mask_onehot!==0 || dut.tile_mask_reg!==0 || dut.selected_count!==0)
     $fatal(1,"mid-flight reset did not clear registered tile-mask properties");
+  check_registered_dispatch_bounds(0,0,1,0,0,0);
 
   if(REGISTER_TILE_WRITE_FANOUT && write_pipeline_wait_cycles==0)
     $fatal(1,"16-tile configuration did not exercise delayed MEM_COMMIT response path");

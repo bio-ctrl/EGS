@@ -206,7 +206,7 @@ module orcus_tile_array #(
                             else if(selected_busy) begin error_sticky<=1; tile_error_sticky<=tile_error_sticky | (effective_busy & tile_mask_reg); if(!error_sticky) error_code_reg<=ERR_BUSY; end
                             else if(k_reg==0 || k_reg>DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_INVALID_K; end
                             else if(base_reg>=DEPTH || (base_reg+k_reg)>DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_RANGE; end
-                            else if(reservation_total>FIFO_DEPTH) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_FIFO_CAPACITY; end
+                            else if(selected_count>free_slots) begin error_sticky<=1; if(!error_sticky) error_code_reg<=ERR_FIFO_CAPACITY; end
                             else begin
                                 tile_start<=tile_mask_reg;
                                 for(i=0;i<TILE_COUNT;i=i+1)

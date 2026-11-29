@@ -12,6 +12,8 @@ import json
 from pathlib import Path
 from collections.abc import Sequence
 
+from orcus.memory_planner import analyze_package
+
 INT4_MIN = -8
 INT4_MAX = 7
 TILE_COUNT = 4
@@ -279,7 +281,7 @@ def compile_network(network: Network, samples: Sequence[Sequence[int]], source_c
         ],
     }
     canonical_model = json.dumps(model_record, sort_keys=True, separators=(",", ":"))
-    return {
+    package = {
         "schema": "orcus-m6-compiler-package-v1",
         "source_commit": source_commit,
         "model": model_record,
@@ -300,6 +302,14 @@ def compile_network(network: Network, samples: Sequence[Sequence[int]], source_c
         },
         "model_sha256": hashlib.sha256(canonical_model.encode("utf-8")).hexdigest(),
     }
+    package["memory_plan"] = analyze_package(package)
+    package["metrics"].update({
+        "host_write_transactions": package["memory_plan"]["host_write_transactions"],
+        "result_pops": package["memory_plan"]["result_pops"],
+        "tile_slot_utilization": package["memory_plan"]["tile_slot_utilization"],
+        "max_scratchpad_row_utilization": package["memory_plan"]["max_scratchpad_row_utilization"],
+    })
+    return package
 
 
 def write_package(package: dict, output_dir: str | Path) -> dict:
@@ -313,6 +323,7 @@ def write_package(package: dict, output_dir: str | Path) -> dict:
         "weight_groups.json": package["weight_groups"],
         "schedule.json": package["schedule"],
         "metrics.json": package["metrics"],
+        "memory_plan.json": package["memory_plan"],
     }
     hashes = {}
     for filename, value in files.items():
@@ -325,6 +336,7 @@ def write_package(package: dict, output_dir: str | Path) -> dict:
         "model_sha256": package["model_sha256"],
         "files": hashes,
         "metrics": package["metrics"],
+        "memory_plan": package["memory_plan"],
     }
     manifest_payload = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
     (root / "manifest.json").write_text(manifest_payload, encoding="utf-8")

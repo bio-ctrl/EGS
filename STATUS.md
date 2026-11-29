@@ -4059,3 +4059,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0041 RUN #17 POLL 24 (2026-11-29 UTC):** Rechecked detailed step state for both remaining 16-tile partitions. Grouped job 141501826408 and centralized job 141501826439 remain IN_PROGRESS in step 5 `Run bounded ECP5 configuration partition`; step 6 artifact upload is still pending. Simulation and small ECP5 jobs remain SUCCESS. Artifact inventory unchanged (simulation + small P&R only). No 16-tile result artifacts or timing data are available. Continue waiting; do not make speculative RTL edits or accept M5.3. Issue #49 remains open; PR #50 Draft/unmerged; M6 blocked; Ceres untouched; NEM isolated.
+
+
+> **EGS-0041 RUN #17 POLL 23 (2026-11-29 UTC):** Re-polled exact-head Run #17 after the small partition completed. Simulation and small ECP5 jobs remain SUCCESS; grouped 16-tile 141501826408 and centralized 16-tile 141501826439 remain IN_PROGRESS in bounded P&R; no new 16-tile artifacts. The small and simulation ZIPs remain independently SHA-256 verified. Continue polling the two active 16-tile routes; no new timing conclusion. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.

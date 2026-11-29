@@ -1,4 +1,10 @@
-"""Icarus runtime for executing compiled M6 command IR on the M5.3 2x2 RTL."""
+"""Layer-staged Icarus runtime for compiled M6 schedules.
+
+Each layer is simulated independently. Raw outputs are captured from RTL,
+compared with the Python oracle, requantized in Python, and then fed as the
+next layer's actual activation inputs. This avoids feeding golden hidden
+activations into later RTL layers without validating the RTL-to-host boundary.
+"""
 from __future__ import annotations
 
 import json
@@ -9,6 +15,7 @@ import tempfile
 from pathlib import Path
 
 from orcus.dadda_pipeline import generate_dadda_pipelined
+from orcus.model_compiler import pack_int4, requantize_int4
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL = [
@@ -23,16 +30,25 @@ def _hex32(value: int) -> str:
     return f"32'h{value & 0xffffffff:08x}"
 
 
-def build_testbench(package: dict) -> str:
+def _activation_word(values: tuple[int, ...] | list[int], row: int) -> int:
+    start = row * 8
+    return pack_int4(values[start:start + 8])
+
+
+def build_layer_testbench(package: dict, layer_index: int, activation_samples: list[tuple[int, ...]]) -> str:
     lines = []
     for item in package["schedule"]:
+        if item["layer"] != layer_index:
+            continue
         op = item["op"]
         if op == "LOAD_A":
             lines.append(
                 f"  load_a({item['tile']},{item['row']},{_hex32(item['word'])});"
             )
         elif op == "BROADCAST_B":
-            lines.append(f"  load_b({item['row']},{_hex32(item['word'])});")
+            sample = item["sample"]
+            word = _activation_word(activation_samples[sample], item["row"])
+            lines.append(f"  load_b({item['row']},{_hex32(word)});")
         elif op == "DISPATCH":
             active_count = item["tile_mask"].bit_count()
             lines.append(
@@ -40,15 +56,15 @@ def build_testbench(package: dict) -> str:
             )
             lines.append(f"  wait_fifo({active_count});")
         elif op == "COLLECT":
-            first_tile = item["group"] * 4
-            for offset, expected in enumerate(item["expected_raw_accumulators"]):
+            first_output = item["group"] * 4
+            for offset, _expected in enumerate(item["expected_raw_accumulators"]):
+                output_index = first_output + offset
                 tile = offset
                 lines.append(
-                    f"  pop_check({tile},{item['command_tag']},{_hex32(expected)});"
+                    f"  pop_capture({tile},{item['command_tag']},{layer_index},"
+                    f"{item['sample']},{output_index});"
                 )
         elif op == "HOST_REQUANTIZE":
-            # Host arithmetic is represented by the compiler's exact golden values;
-            # subsequent BROADCAST_B records carry those requantized activations.
             continue
         else:
             raise ValueError(f"unsupported runtime command: {op}")
@@ -130,11 +146,13 @@ module tb;
   if(rv<expected) $fatal(1,"FIFO timeout expected=%0d got=%0d",expected,rv);
  end endtask
 
- task automatic pop_check(input integer tile,input [15:0] tag,input [31:0] expected);
+ task automatic pop_capture(input integer tile,input [15:0] tag,
+                            input integer layer,input integer sample,input integer output_index);
  begin
   rd(32'h30,rv); rd(32'h34,rv2);
-  if(rv!==expected) $fatal(1,"RESULT tile=%0d got=%h expected=%h",tile,rv,expected);
   if(rv2!==((tile<<16)|tag)) $fatal(1,"META tile=%0d got=%h expected=%h",tile,rv2,((tile<<16)|tag));
+  $display("M6_RAW layer=%0d sample=%0d output=%0d value=%0d",
+    layer,sample,output_index,$signed(rv));
   wr(32'h38,1);
   result_count=result_count+1;
  end endtask
@@ -147,7 +165,7 @@ module tb;
   rd(32'h2c,rv); if(rv!==0) $fatal(1,"result FIFO not empty at end");
   $display("M6_RUNTIME_METRICS cycles=%0d host_writes=%0d weight_words=%0d activation_words=%0d dispatches=%0d results=%0d",
     measured_cycles,host_write_transactions,weight_load_words,activation_load_words,dispatch_count,result_count);
-  $display("PASS M6 RTL runtime exact raw-accumulator/tag comparison");
+  $display("PASS M6 RTL layer runtime");
   $finish;
  end
 endmodule
@@ -155,56 +173,130 @@ endmodule
     return template.replace("@COMMANDS@", command_text)
 
 
+def _run_layer_simulation(testbench: str, workdir: Path, layer_index: int) -> str:
+    tb_path = workdir / f"layer_{layer_index}.sv"
+    core_path = workdir / "dadda_8.sv"
+    exe_path = workdir / f"layer_{layer_index}.sim"
+    tb_path.write_text(testbench, encoding="utf-8")
+    if not core_path.exists():
+        core_path.write_text(generate_dadda_pipelined(8).source, encoding="utf-8")
+    compile_result = subprocess.run(
+        ["iverilog", "-g2012", "-s", "tb", "-o", str(exe_path),
+         *map(str, RTL), str(core_path), str(tb_path)],
+        cwd=ROOT, text=True, capture_output=True, check=False, timeout=120,
+    )
+    if compile_result.returncode:
+        raise RuntimeError("Icarus compile failed:\n" + compile_result.stdout + compile_result.stderr)
+    result = subprocess.run(
+        ["vvp", str(exe_path)], cwd=ROOT, text=True, capture_output=True,
+        check=False, timeout=180,
+    )
+    if result.returncode:
+        raise RuntimeError("Icarus runtime failed:\n" + result.stdout + result.stderr)
+    if "PASS M6 RTL layer runtime" not in result.stdout:
+        raise RuntimeError("layer simulation did not emit PASS marker:\n" + result.stdout)
+    return result.stdout
+
+
 def run_compiled_package(package: dict, output_dir: str | Path | None = None) -> dict:
+    """Execute each layer on RTL, then feed actual RTL outputs through Python requantization."""
     if not shutil.which("iverilog") or not shutil.which("vvp"):
         raise RuntimeError("Icarus Verilog (iverilog and vvp) is required for the ORCUS RTL runtime")
+    temp_context = None
     if output_dir is None:
         temp_context = tempfile.TemporaryDirectory(prefix="orcus-m6-runtime-")
         workdir = Path(temp_context.name)
     else:
-        temp_context = None
         workdir = Path(output_dir)
         workdir.mkdir(parents=True, exist_ok=True)
     try:
-        tb_path = workdir / "tb.sv"
-        core_path = workdir / "dadda_8.sv"
-        exe_path = workdir / "sim"
-        tb_path.write_text(build_testbench(package), encoding="utf-8")
-        core_path.write_text(generate_dadda_pipelined(8).source, encoding="utf-8")
-        compile_result = subprocess.run(
-            ["iverilog", "-g2012", "-s", "tb", "-o", str(exe_path),
-             *map(str, RTL), str(core_path), str(tb_path)],
-            cwd=ROOT, text=True, capture_output=True, check=False, timeout=120,
-        )
-        if compile_result.returncode:
-            raise RuntimeError("Icarus compile failed:\n" + compile_result.stdout + compile_result.stderr)
-        result = subprocess.run(
-            ["vvp", str(exe_path)], cwd=ROOT, text=True, capture_output=True,
-            check=False, timeout=180,
-        )
-        if result.returncode:
-            raise RuntimeError("Icarus runtime failed:\n" + result.stdout + result.stderr)
-        match = re.search(r"M6_RUNTIME_METRICS (.+)", result.stdout)
-        if not match or "PASS M6 RTL runtime" not in result.stdout:
-            raise RuntimeError("runtime did not emit its PASS marker and metrics:\n" + result.stdout)
-        metrics = {key: int(value) for key, value in re.findall(r"(\w+)=(\d+)", match.group(1))}
+        activation_samples = [tuple(row) for row in package["input_samples"]]
+        combined = {
+            "cycles": 0, "host_writes": 0, "weight_words": 0,
+            "activation_words": 0, "dispatches": 0, "results": 0,
+        }
+        layer_reports = []
+        all_stdout = []
+        for layer_index, layer in enumerate(package["model"]["layers"]):
+            testbench = build_layer_testbench(package, layer_index, activation_samples)
+            stdout = _run_layer_simulation(testbench, workdir, layer_index)
+            all_stdout.append(stdout.strip())
+            metrics_match = re.search(r"M6_RUNTIME_METRICS (.+)", stdout)
+            if not metrics_match:
+                raise RuntimeError(f"layer {layer_index} did not emit runtime metrics")
+            layer_metrics = {
+                key: int(value) for key, value in re.findall(r"(\w+)=(\d+)", metrics_match.group(1))
+            }
+            raw_results = {}
+            for match in re.finditer(
+                r"M6_RAW layer=(\d+) sample=(\d+) output=(\d+) value=(-?\d+)", stdout
+            ):
+                parsed_layer, sample, output_index, value = map(int, match.groups())
+                if parsed_layer != layer_index:
+                    raise RuntimeError("RTL emitted a raw result for the wrong layer")
+                key = (sample, output_index)
+                if key in raw_results:
+                    raise RuntimeError(f"duplicate RTL raw result for sample/output {key}")
+                raw_results[key] = value
+
+            expected_outputs = len(layer["weights"])
+            expected_raw_count = len(activation_samples) * expected_outputs
+            if len(raw_results) != expected_raw_count:
+                raise RuntimeError(
+                    f"layer {layer_index}: expected {expected_raw_count} raw results, got {len(raw_results)}"
+                )
+            next_activations = []
+            for sample_index in range(len(activation_samples)):
+                actual_raw = [raw_results[(sample_index, output)] for output in range(expected_outputs)]
+                expected_raw = package["golden"][sample_index]["layers"][layer_index]["raw_accumulators"]
+                if actual_raw != expected_raw:
+                    raise RuntimeError(
+                        f"layer {layer_index} sample {sample_index} raw mismatch: "
+                        f"RTL={actual_raw} Python={expected_raw}"
+                    )
+                next_activations.append(tuple(
+                    requantize_int4(value, layer["multiplier"], layer["shift"], layer["relu"])
+                    for value in actual_raw
+                ))
+            expected_activations = [
+                tuple(sample["layers"][layer_index]["activations"])
+                for sample in package["golden"]
+            ]
+            if next_activations != expected_activations:
+                raise RuntimeError(f"layer {layer_index}: host requantization differs from Python golden")
+            for key in combined:
+                combined[key] += layer_metrics[key]
+            layer_reports.append({
+                "layer_index": layer_index,
+                "layer_name": layer["name"],
+                "metrics": layer_metrics,
+                "raw_results": [
+                    [raw_results[(sample, output)] for output in range(expected_outputs)]
+                    for sample in range(len(activation_samples))
+                ],
+                "requantized_activations": [list(row) for row in next_activations],
+                "golden_match": True,
+            })
+            activation_samples = next_activations
+
         expected_dispatches = sum(1 for item in package["schedule"] if item["op"] == "DISPATCH")
         expected_results = sum(
             len(item["expected_raw_accumulators"])
             for item in package["schedule"] if item["op"] == "COLLECT"
         )
-        if metrics["dispatches"] != expected_dispatches or metrics["results"] != expected_results:
-            raise RuntimeError(f"runtime command/result count mismatch: {metrics}")
+        if combined["dispatches"] != expected_dispatches or combined["results"] != expected_results:
+            raise RuntimeError(f"runtime command/result count mismatch: {combined}")
         report = {
-            "schema": "orcus-m6-rtl-runtime-v1",
+            "schema": "orcus-m6-rtl-runtime-v2",
             "status": "PASS",
             "source_commit": package.get("source_commit", ""),
             "compiler_schema": package["schema"],
             "model": package["model"]["name"],
-            "metrics": metrics,
+            "metrics": combined,
             "expected_dispatches": expected_dispatches,
             "expected_results": expected_results,
-            "simulation_stdout": result.stdout.strip(),
+            "layers": layer_reports,
+            "simulation_stdout": "\n".join(all_stdout),
         }
         if output_dir is not None:
             (workdir / "results.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")

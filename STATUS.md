@@ -3797,3 +3797,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0025 TARGETED M5.3 HARNESS FIX 1 (2026-11-29 UTC):** Following the Run #349 artifact diagnosis, corrected only `benchmarks/fpga_ecp5_tile_array_scaling.py::build_low_io_wrapper` on `research/orcus-m5-3-scaling-bottleneck-audit`: the generated module now terminates with `endmodule` rather than the invalid `end`. Commit `415ad2ff968ab3389c61ddbd0c9f7ee9bf0d9b82`. This is a harness syntax correction; no ORCUS RTL or datapath pipeline was changed. Next: add a dedicated unit regression for generated wrapper module termination, then run full exact-head CI on the resulting branch head. M5.3 remains IN PROGRESS; Issue #49 OPEN; PR #50 Draft/unmerged; M6 blocked.
+
+
+> **EGS-0025 M5.3 HARNESS REGRESSION ADDED (2026-11-29 UTC):** Added `test_m5_3_generated_wrappers_close_the_module` to `tests/test_fpga_ecp5.py`, exercising all five 1/2/4/16-centralized/16-grouped wrapper configurations and asserting exactly one final `endmodule`. Commit `c286fedb8bebf761b80998d62da2b3939cbf5b78` follows targeted generator fix `415ad2ff968ab3389c61ddbd0c9f7ee9bf0d9b82`. Next: verify the exact branch head, run the focused ECP5 test and full CI, then inspect the new matrix artifact. No ORCUS RTL changes. M5.3 remains IN PROGRESS; Issue #49 OPEN; PR #50 Draft/unmerged; M6 blocked.

@@ -270,6 +270,8 @@ class WeightStationaryM53Tests(unittest.TestCase):
         self.assertEqual(metrics["stationary_weight_bus_writes"], 60)
         self.assertEqual(metrics["naive_activation_bus_writes"], 60)
         self.assertEqual(metrics["stationary_activation_bus_writes"], 60)
+        self.assertEqual(metrics["naive_host_writes"], 408)
+        self.assertEqual(metrics["stationary_host_writes"], 228)
         self.assertLess(metrics["stationary_host_writes"], metrics["naive_host_writes"])
         self.assertLess(metrics["stationary_cycles"], metrics["naive_cycles"])
 

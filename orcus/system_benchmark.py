@@ -99,6 +99,7 @@ def run_system_benchmark(
     report_path.write_text(payload, encoding="utf-8")
     report_sha = hashlib.sha256(payload.encode("utf-8")).hexdigest()
     runtime_payload = json.dumps(runtime, indent=2, sort_keys=True) + "\n"
+    (root / "runtime_report.json").write_text(runtime_payload, encoding="utf-8")
     runtime_sha = hashlib.sha256(runtime_payload.encode("utf-8")).hexdigest()
     manifest = {
         "schema": "orcus-m6-system-package-manifest-v1",

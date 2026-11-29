@@ -3736,3 +3736,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0024 RUN #348 MATRIX POLL (2026-11-29 UTC):** Rechecked exact-head Run #348. ECP5 job `141233855971` remains in step 23, “Run M5.3 1/2/4/16-tile ECP5 synthesis and place-and-route”; step 24 “Upload M5.3 ECP5 scaling evidence” is pending. Run remains in progress; general job and M5.3 simulation are successful. No ECP5 matrix artifact or detailed nextpnr report is available yet. All nine previously published artifacts remain independently SHA-256 verified against GitHub metadata. Continue monitoring; no M5.3 hardware gate acceptance or issue closure.
+
+
+> **EGS-0024 RUN #348 NO-CHANGE POLL (2026-11-29 UTC):** Latest poll still reports Run #348 `in_progress` and ECP5 job `141233855971` active in step 23, M5.3 ECP5 synthesis/place-and-route. Job has 22 completed steps; matrix step is the only active step and the M5.3 artifact upload is still pending. GitHub run `updated_at` remains `2026-11-29T04:55:33Z`; no new artifacts have appeared since the nine-artifact SHA audit. The ECP5 log endpoint remains unavailable while the step is active. This is a wait/blocker, not a pass or failure; do not infer timing/resource results. Next: continue polling until the step resolves, then inspect the matrix artifact/report and subsequent job gates.

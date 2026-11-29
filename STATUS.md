@@ -3718,3 +3718,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0024 RUN #348 GENERAL CI JOB PASSED (2026-11-29 UTC):** Exact-head Run #348 general job completed SUCCESS. Full unit tests (including M5.3 five-configuration Icarus/golden regression), Python compileall, signed INT4 reduction benchmark, 8/16/32-lane scaling benchmark, and benchmark-target verification all passed. ECP5 job remains in the inherited M5.2 four-tile array synthesis/P&R step after successful Dadda, scratchpad, K-loop, M4.4 SAT, M5.1/M5.2/M5.3 simulation, and M4.5 P&R stages. M5.3 ECP5 matrix is still pending.
+
+
+> **EGS-0024 RUN #348 M5.3 ECP5 MATRIX STARTED (2026-11-29 UTC):** Run #348 general job completed SUCCESS. ECP5 job passed inherited M4.5 integrated-tile P&R and M5.2 four-tile P&R, uploaded both evidence artifacts, and has now entered the M5.3 1/2/4/16-tile ECP5 synthesis/place-and-route matrix. The corrected M5.3 simulation regression and artifact are already PASS/SHA-verified. Next: wait for the five-configuration matrix to finish; inspect results.json, each nextpnr detailed timing report, and both ZIP SHA-256 digests before deciding whether another RTL iteration is needed. M5.3 still not validated.

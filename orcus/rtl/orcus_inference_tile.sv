@@ -2,7 +2,8 @@
 // Reuses the validated M4.2 memories, M4.3 K-loop controller, and generated
 // M3 Dadda cores without modifying their internals.
 module orcus_inference_tile #(
-    parameter integer LANES = 32
+    parameter integer LANES = 32,
+    parameter integer ENABLE_EXTRA_OPERAND_PIPELINE = 0
 ) (
     input  wire clk,
     input  wire reset, // synchronous active-high
@@ -31,7 +32,7 @@ module orcus_inference_tile #(
         (LANES == 16) ? 10 : 11;
     // 32-lane DP16KD read-data -> first Dadda compressor path is marginal
     // at 100 MHz. Add one geometry-specific input register at this boundary.
-    localparam integer CORE_INPUT_PIPELINE = (LANES == 32) ? 1 : 0;
+    localparam integer CORE_INPUT_PIPELINE = (LANES == 32 || ENABLE_EXTRA_OPERAND_PIPELINE != 0) ? 1 : 0;
 
     wire mem_rd_en;
     wire [ADDR_WIDTH-1:0] mem_rd_addr;

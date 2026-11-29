@@ -27,7 +27,7 @@
 
 > **PERMANENT MANDATORY HANDOFF RULE — EVERY ACTION, EVERY SESSION:** "Read `STATUS.md` on `main` first, never fabricate numbers, keep Ceres untouched, and update and commit `STATUS.md` on `main` after EVERY single action, experiment, diagnostic, failure, timeout, or milestone—permanently across every session—so a future AI session with zero chat history can recover the exact state immediately."
 
-**Last updated:** 2026-11-29T21:56:00Z
+**Last updated:** 2026-11-29T21:58:00Z
 **Repository:** `bio-ctrl/EGS`  
 **Status scope:** Parent-company mission, project boundaries, verified engineering evidence, and active research queue.
 
@@ -4117,3 +4117,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0041 M5.3 PIPELINE QUALIFICATION CORRECTION (2026-11-29 UTC):** Tightened the deferred MEM_COMMIT predicate to match the existing RTL's actual write semantics: the command executes when any write strobe is nonzero and WDATA[0] is set (the top-level all-zero-strobe rejection remains unchanged). This avoids a response/pipeline mismatch for legal nonzero strobes that do not include byte lane 0. Corrective branch commit: `fef0bbd14f346e32998ff85c39c5b00840b4b6a0`. This is a source-level consistency correction, not a validation result. Exact-head CI must validate syntax, the new delayed-response/backpressure regression, Python-golden equivalence, and both 16-tile P&R results. M5.3 remains IN PROGRESS; Issue #49 open; PR #50 Draft/unmerged; M6 blocked.
+
+
+> **EGS-0041 RUN #21 EXACT-HEAD CI STARTED (2026-11-29 UTC):** Push-triggered workflow Run #21 ID `46314191629` started on exact branch head `fef0bbd14f346e32998ff85c39c5b00840b4b6a0` (branch `research/orcus-m5-3-scaling-bottleneck-audit`), confirming the branch push triggered the dedicated `.github/workflows/orcus-m5-3.yml` workflow. Jobs: RTL/Python simulation 141507179918; grouped ECP5 141507180064; centralized ECP5 141507180139; small ECP5 141507180182. At first poll, all jobs were IN_PROGRESS; simulation was installing Icarus, ECP5 jobs installing pinned Yosys/nextpnr toolchain; no artifacts had uploaded. Exact-head regression and P&R results are pending. PR #50 remains open Draft/unmerged. M5.3 remains IN PROGRESS; Issue #49 open; M6 blocked; Ceres untouched; NEM isolated.

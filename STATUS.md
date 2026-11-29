@@ -4011,3 +4011,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0041 RUN #17 POLL 10 (2026-11-29 UTC):** Re-polled jobs and run metadata. Run #17 remains IN_PROGRESS with unchanged updated_at 2026-11-29T21:30:18Z. Simulation SUCCESS; all three ECP5 jobs remain IN_PROGRESS in the bounded partition command; artifact list still contains only the simulation ZIP. No timing evidence is available yet. Continue monitoring rather than changing RTL without reports. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.
+
+
+> **EGS-0041 RUN #17 POLL 11 — ALL ECP5 JOBS ROUTING (2026-11-29 UTC):** Queried the detailed step list for all three ECP5 jobs. Grouped 141501826408, centralized 141501826439, and small 141501826497 have each completed pinned toolchain installation and are now in step 5 `Run bounded ECP5 configuration partition`; artifact-upload step 6 remains pending for all. Simulation job 141501826102 is SUCCESS. No P&R artifacts yet. Run remains IN_PROGRESS. This confirms the long P&R commands are active, not stalled in setup; continue polling. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.

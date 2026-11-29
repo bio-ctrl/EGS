@@ -75,7 +75,15 @@ module orcus_tile_array_ecp5_top(
     else reset_sync<={{reset_sync[0],1'b0}};
   end
 
-  reg [6:0] script_index=0;
+  // The host-script generator is deliberately counter-based. The prior
+  // script_index / 5, script_index % 5, variable shift, and 32-bit multiply
+  // created a multi-thousand-step path in the timing harness itself.
+  reg [3:0] script_tile=0;
+  reg [2:0] script_phase=0;
+  reg script_tail=0;
+  reg [3:0] tail_index=0;
+  reg [TILE_COUNT-1:0] script_tile_mask=1;
+  reg [7:0] script_tile_byte=0;
   reg [1:0] master_state=0;
   reg [31:0] script_addr, script_data;
   reg [31:0] awaddr=0, wdata=0;
@@ -84,17 +92,17 @@ module orcus_tile_array_ecp5_top(
   wire [1:0] bresp;
   always @* begin
     script_addr=0; script_data=0;
-    if (script_index < TILE_COUNT*5) begin
-      case (script_index % 5)
-        0: begin script_addr=32'h0000000c; script_data=(32'd1 << (script_index/5)); end
+    if (!script_tail) begin
+      case (script_phase)
+        0: begin script_addr=32'h0000000c; script_data=script_tile_mask; end
         1: begin script_addr=32'h00000020; script_data=0; end
         2: begin script_addr=32'h0000001c; script_data=0; end
-        3: begin script_addr=32'h00000024; script_data=32'h11111111 ^ ((script_index/5) * 32'h01010101); end
+        3: begin script_addr=32'h00000024; script_data=32'h11111111 ^ {{4{{script_tile_byte}}}}; end
         4: begin script_addr=32'h00000028; script_data=1; end
         default: begin script_addr=0; script_data=0; end
       endcase
     end else begin
-      case (script_index - TILE_COUNT*5)
+      case (tail_index)
         0: begin script_addr=32'h0000000c; script_data=(32'd1 << TILE_COUNT)-1; end
         1: begin script_addr=32'h00000020; script_data=1; end
         2: begin script_addr=32'h0000001c; script_data=0; end
@@ -112,11 +120,13 @@ module orcus_tile_array_ecp5_top(
 
   always @(posedge clk) begin
     if(local_reset) begin
-      script_index<=0; master_state<=0; awaddr<=0; wdata<=0;
+      script_tile<=0; script_phase<=0; script_tail<=0; tail_index<=0;
+      script_tile_mask<=1; script_tile_byte<=0;
+      master_state<=0; awaddr<=0; wdata<=0;
       awvalid<=0; wvalid<=0;
     end else if(enable) begin
       case(master_state)
-        2'd0: if(script_index < TILE_COUNT*5+10) begin
+        2'd0: if(!script_tail || tail_index < 10) begin
           awaddr<=script_addr; wdata<=script_data;
           awvalid<=1; wvalid<=1; master_state<=2'd1;
         end
@@ -126,9 +136,21 @@ module orcus_tile_array_ecp5_top(
           if((!awvalid || awready) && (!wvalid || wready)) master_state<=2'd2;
         end
         2'd2: if(bvalid) begin
-          script_index<=script_index+1'b1; master_state<=2'd0;
+          if(!script_tail) begin
+            if(script_phase==4) begin
+              script_phase<=0;
+              if(script_tile==TILE_COUNT-1) begin
+                script_tail<=1; tail_index<=0;
+              end else begin
+                script_tile<=script_tile+1'b1;
+                script_tile_mask<=script_tile_mask<<1;
+                script_tile_byte<=script_tile_byte+1'b1;
+              end
+            end else script_phase<=script_phase+1'b1;
+          end else tail_index<=tail_index+1'b1;
+          master_state<=0;
         end
-        default: master_state<=2'd0;
+        default: master_state<=0;
       endcase
     end
   end
@@ -146,9 +168,8 @@ module orcus_tile_array_ecp5_top(
     .irq(irq)
   );
   assign status=irq ^ bvalid ^ (^bresp) ^ (^rdata);
-endmodule
+end
 """
-
 
 def count_cells(netlist, top):
     modules = netlist.get("modules", {})

@@ -76,16 +76,14 @@ module orcus_tile_array #(
 
     wire [TILE_COUNT-1:0] effective_busy = tile_busy | tile_start | pending_valid | tile_result_valid;
     wire selected_busy = |(effective_busy & tile_mask_reg);
-    reg [TILE_COUNT_WIDTH-1:0] selected_count, push_count;
+    reg [TILE_COUNT_WIDTH-1:0] selected_count;
+    reg [TILE_COUNT_WIDTH-1:0] push_count;
     integer ci;
     integer group_count_tmp, group_index_tmp, lane_index_tmp, tile_index_tmp;
     always @* begin
-        selected_count = 0;
         push_count = collector_valid ? 1 : 0;
         collector_found = 0;
         collector_select = 0;
-        for (ci=0; ci<TILE_COUNT; ci=ci+1)
-            if (tile_mask_reg[ci]) selected_count = selected_count + 1'b1;
         if (ARBITRATION_MODE==0) begin
             for (ci=0; ci<TILE_COUNT; ci=ci+1)
                 if (pending_valid[ci] && !collector_found) begin
@@ -115,6 +113,37 @@ module orcus_tile_array #(
     wire pop_request = bus_write_fire && (awaddr_hold==RESULT_POP) &&
                        wstrb_hold[0] && wdata_hold[0];
     wire pop_fire = pop_request && (fifo_count!=0);
+
+    function [2:0] popcount4(input [3:0] value);
+        begin
+            case (value)
+                4'h0: popcount4=0;
+                4'h1,4'h2,4'h4,4'h8: popcount4=1;
+                4'h3,4'h5,4'h6,4'h9,4'ha,4'hc: popcount4=2;
+                4'h7,4'hb,4'hd,4'he: popcount4=3;
+                4'hf: popcount4=4;
+                default: popcount4=0;
+            endcase
+        end
+    endfunction
+
+    // Count the four nibbles independently, then combine them as a balanced tree.
+    // The registered result removes the 16-bit serial population-count chain from
+    // the dispatch-to-tile-start critical path observed in the M5.3 ECP5 report.
+    function [4:0] popcount_mask(input [TILE_COUNT-1:0] mask);
+        reg [15:0] padded_mask;
+        reg [2:0] count0, count1, count2, count3;
+        begin
+            padded_mask=16'd0;
+            padded_mask[TILE_COUNT-1:0]=mask;
+            count0=popcount4(padded_mask[3:0]);
+            count1=popcount4(padded_mask[7:4]);
+            count2=popcount4(padded_mask[11:8]);
+            count3=popcount4(padded_mask[15:12]);
+            popcount_mask=({2'b00,count0}+{2'b00,count1})+
+                          ({2'b00,count2}+{2'b00,count3});
+        end
+    endfunction
 
     function [31:0] merge_bytes(input [31:0] oldv,input [31:0] newv,input [3:0] strb);
         integer n;
@@ -177,7 +206,7 @@ module orcus_tile_array #(
         if(reset) begin
             aw_hold<=0; w_hold<=0; awaddr_hold<=0; wdata_hold<=0; wstrb_hold<=0;
             s_bresp<=0; s_bvalid<=0; s_rdata<=0; s_rresp<=0; s_rvalid<=0;
-            tile_mask_reg<=0; command_tag_reg<=0; base_reg<=0; k_reg<=0;
+            tile_mask_reg<=0; selected_count<=0; command_tag_reg<=0; base_reg<=0; k_reg<=0;
             mem_addr_reg<=0; data_reg<=0; mem_select_reg<=0; irq_enable_reg<=0;
             error_code_reg<=0; error_sticky<=0; done_sticky<=0; tile_error_sticky<=0;
             tile_start<=0; tile_a_we<=0; tile_b_we<=0;
@@ -218,7 +247,10 @@ module orcus_tile_array #(
                         if(wdata_hold[2]) begin error_sticky<=0; error_code_reg<=0; tile_error_sticky<=0; end
                         done_sticky<=done_sticky & ~wdata_hold[TILE_COUNT-1:0];
                     end
-                    TILE_MASK: if(wstrb_hold[0]) tile_mask_reg<=wdata_hold[TILE_COUNT-1:0];
+                    TILE_MASK: if(wstrb_hold[0]) begin
+                        tile_mask_reg<=wdata_hold[TILE_COUNT-1:0];
+                        selected_count<=popcount_mask(wdata_hold[TILE_COUNT-1:0]);
+                    end
                     COMMAND_TAG: begin
                         if(wstrb_hold[0]) command_tag_reg[7:0]<=wdata_hold[7:0];
                         if(wstrb_hold[1]) command_tag_reg[15:8]<=wdata_hold[15:8];

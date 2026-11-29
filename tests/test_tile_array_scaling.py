@@ -134,19 +134,19 @@ module tb;
   load_a(0,32'h00000000);
   load_b(32'h00000001,32'h00000000);
   configure_dispatch(32'h00000001,16'h7e00);
-  measure_compute=1; wr(32'h00,1); wait_fifo(1); measure_compute=0;
-  measure_drain=1; pop_check(0,16'h7e00,32'h00000000); measure_drain=0;
+  wr(32'h00,1); wait_fifo(1);
+  pop_check(0,16'h7e00,32'h00000000);
 
   // Load 16 independent A memories and broadcast B to all 16 tiles.
   // Equal K=1 work must create a 16-result completion burst on one edge.
   @STRESS_LOAD@
   configure_dispatch(32'h@FULL_MASK@,16'h7f00);
-  measure_load=0; measure_compute=1; wr(32'h00,1);
+  measure_load=0; wr(32'h00,1);
   // Reject a write to busy tiles while the completion pipeline is active.
   wr(32'h28,1);
   rd(32'h08,rv); if(rv[7:0]!==1) $fatal(1,"busy write was not rejected: %h",rv);
   rd(32'h48,rv); if(rv!==32'h@FULL_MASK@) $fatal(1,"per-tile busy error mask mismatch: %h",rv);
-  wait_fifo(TILE_COUNT); measure_compute=0;
+  wait_fifo(TILE_COUNT);
   for(i=1;i<TILE_COUNT;i=i+1)
     if(result_cycle[i]!==result_cycle[0])
       $fatal(1,"16-way completion alignment mismatch tile0=%0d tile%0d=%0d",result_cycle[0],i,result_cycle[i]);
@@ -154,7 +154,6 @@ module tb;
   if(rv!==rv2) $fatal(1,"FIFO head changed under host backpressure");
   wr(32'h04,4); // Clear the expected busy-write error and per-tile error mask.
   rd(32'h48,rv); if(rv!==0) $fatal(1,"per-tile error mask did not clear: %h",rv);
-  measure_drain=1;
   @STRESS_DRAIN@
   measure_drain=0;
   rd(32'h2c,rv); if(rv!==0) $fatal(1,"FIFO did not drain");
@@ -265,22 +264,21 @@ class TileArrayScalingRTLTests(unittest.TestCase):
                     "tile_count": tile_count,
                     "arbitration_mode": arbitration_mode,
                     "arbitration": "centralized" if arbitration_mode == 0 else "four-tile grouped",
-                    "tile_count_width": tile_count,
                     "lanes_per_tile": 8,
                     "parallel_int4_mac_lanes": tile_count * 8,
-                    "load_cycles": load,
-                    "active_compute_cycles": compute,
-                    "result_drain_cycles": drain,
-                    "total_cycles": total,
+                    "mlp_load_cycles": load,
+                    "mlp_active_compute_cycles": compute,
+                    "mlp_result_drain_cycles": drain,
+                    "testbench_total_cycles": total,
                     "stdout": stdout.strip(),
                 })
-        baseline_compute = reports[0]["active_compute_cycles"]
-        baseline_total = reports[0]["load_cycles"] + baseline_compute + reports[0]["result_drain_cycles"]
+        baseline_compute = reports[0]["mlp_active_compute_cycles"]
+        baseline_total = reports[0]["mlp_load_cycles"] + baseline_compute + reports[0]["mlp_result_drain_cycles"]
         for row in reports:
-            row["compute_speedup_vs_1_tile"] = baseline_compute / row["active_compute_cycles"]
+            row["compute_speedup_vs_1_tile"] = baseline_compute / row["mlp_active_compute_cycles"]
             row["parallel_efficiency"] = row["compute_speedup_vs_1_tile"] / row["tile_count"]
-            row["total_workload_cycles"] = row["load_cycles"] + row["active_compute_cycles"] + row["result_drain_cycles"]
-            row["total_speedup_vs_1_tile"] = baseline_total / row["total_workload_cycles"]
+            row["mlp_total_cycles"] = row["mlp_load_cycles"] + row["mlp_active_compute_cycles"] + row["mlp_result_drain_cycles"]
+            row["total_speedup_vs_1_tile"] = baseline_total / row["mlp_total_cycles"]
         out = Path("/tmp/orcus-m5-3-tile-scaling")
         out.mkdir(parents=True, exist_ok=True)
         (out / "simulation.json").write_text(json.dumps({
@@ -289,7 +287,10 @@ class TileArrayScalingRTLTests(unittest.TestCase):
             "workload": "same deterministic signed-INT4 8->8->4 MLP",
             "oracle": "orcus.quantized_mlp.run_int4_mlp",
             "golden_raw_accumulators": [list(x.raw_accumulators) for x in golden.layer_results],
+            "golden_quantized_activations": [list(x.activations) for x in golden.layer_results],
             "golden_final_outputs": list(golden.final_activations),
+            "cycle_measurement_scope": "MLP workload only; stress/reset checks excluded",
+            "cycle_definitions": {"load": "host A/B loads and dispatch configuration", "active_compute": "dispatch acceptance through expected result availability", "result_drain": "host result reads and FIFO pops"},
             "results": reports,
         }, indent=2) + "\n")
 

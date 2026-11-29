@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import unittest
-from pathlib import Path
 
 from orcus.model_compiler import DenseLayer, Network, compile_network
 from orcus.rtl_runtime import run_compiled_package

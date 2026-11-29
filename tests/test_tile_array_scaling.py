@@ -44,6 +44,7 @@ module tb;
  wire [1:0] bresp,rresp;
  wire [31:0] rdata;
  integer cycle_count=0, load_cycles=0, compute_cycles=0, drain_cycles=0;
+ integer write_pipeline_wait_cycles=0;
  reg measure_load=0, measure_compute=0, measure_drain=0;
  integer timeout, i;
  reg [31:0] rv, rv2;
@@ -51,6 +52,7 @@ module tb;
  localparam integer TILE_COUNT=@TILE_COUNT@;
  localparam integer ARBITRATION_MODE=@ARBITRATION_MODE@;
  localparam integer REGISTER_BUSY_SNAPSHOT=(TILE_COUNT==16);
+ localparam integer REGISTER_TILE_WRITE_FANOUT=(TILE_COUNT==16);
  always @(posedge clk) begin
    cycle_count<=cycle_count+1;
    if(measure_load) load_cycles<=load_cycles+1;
@@ -58,8 +60,13 @@ module tb;
    if(measure_drain) drain_cycles<=drain_cycles+1;
    for(i=0;i<TILE_COUNT;i=i+1)
      if(dut.tile_result_valid[i]) result_cycle[i]<=cycle_count;
+   if(REGISTER_TILE_WRITE_FANOUT && dut.write_response_pending) begin
+     write_pipeline_wait_cycles<=write_pipeline_wait_cycles+1;
+     if(bvalid) $fatal(1,"write response asserted before grouped tile-write stage completed");
+     if(awready || wready) $fatal(1,"AW/W accepted while pipelined MEM_COMMIT response was pending");
+   end
  end
- orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64),.ARBITRATION_MODE(ARBITRATION_MODE),.GROUP_SIZE(4),.REGISTER_BUSY_SNAPSHOT(REGISTER_BUSY_SNAPSHOT)) dut(
+ orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64),.ARBITRATION_MODE(ARBITRATION_MODE),.GROUP_SIZE(4),.REGISTER_BUSY_SNAPSHOT(REGISTER_BUSY_SNAPSHOT),.REGISTER_TILE_WRITE_FANOUT(REGISTER_TILE_WRITE_FANOUT)) dut(
   .clk(clk),.reset(reset),
   .s_awaddr(awaddr),.s_awvalid(awvalid),.s_awready(awready),
   .s_wdata(wdata),.s_wstrb(wstrb),.s_wvalid(wvalid),.s_wready(wready),
@@ -75,6 +82,10 @@ module tb;
   while(!bvalid) @(posedge clk);
   if(bresp!=0) $fatal(1,"BRESP");
   @(negedge clk); bready=1; @(posedge clk); @(negedge clk); bready=0;
+  if(REGISTER_TILE_WRITE_FANOUT && a==32'h28 && d[0]) begin
+    if(dut.write_response_pending || dut.write_commit_pending || (dut.group_write_pending!=0))
+      $fatal(1,"MEM_COMMIT response returned with pipeline state still pending");
+  end
  end endtask
 
  task automatic rd(input [31:0] a,output [31:0] d);
@@ -140,6 +151,8 @@ module tb;
   repeat(3) @(posedge clk); @(negedge clk); reset=0;
   if(dut.tile_mask_reg!==0 || dut.selected_count!==0 || dut.fifo_count!==0 || dut.free_slots!==64) $fatal(1,"reset state mismatch");
   if(dut.effective_busy_q!==0) $fatal(1,"registered busy snapshot did not reset");
+  if(dut.write_response_pending || dut.write_commit_pending || (dut.group_write_pending!=0))
+    $fatal(1,"write-fanout pipeline did not reset cleanly");
 
   // Parent-side narrow bounds checks must reject invalid host requests before
   // any tile controller is started (the controllers use the validated-parent
@@ -194,9 +207,11 @@ module tb;
   wr(32'h00,1);
   @(negedge clk); reset=1; repeat(2) @(negedge clk); reset=0;
   repeat(12) @(posedge clk);
-  if(dut.tile_busy!==0 || dut.fifo_count!==0 || dut.reserved_slots!==0 || dut.free_slots!==64 || dut.pending_valid!==0 || dut.collector_valid!==0 || dut.effective_busy_q!==0)
+  if(dut.tile_busy!==0 || dut.fifo_count!==0 || dut.reserved_slots!==0 || dut.free_slots!==64 || dut.pending_valid!==0 || dut.collector_valid!==0 || dut.effective_busy_q!==0 || dut.write_response_pending || dut.write_commit_pending || (dut.group_write_pending!=0))
     $fatal(1,"mid-flight reset did not flush array state");
 
+  if(REGISTER_TILE_WRITE_FANOUT && write_pipeline_wait_cycles==0)
+    $fatal(1,"16-tile configuration did not exercise delayed MEM_COMMIT response path");
   $display("PASS M5.3 TILE_COUNT=%0d ARBITRATION_MODE=%0d LOAD_CYCLES=%0d COMPUTE_CYCLES=%0d DRAIN_CYCLES=%0d TOTAL_CYCLES=%0d",
     TILE_COUNT,ARBITRATION_MODE,load_cycles,compute_cycles,drain_cycles,cycle_count);
   $finish;

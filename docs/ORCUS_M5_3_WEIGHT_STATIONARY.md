@@ -75,3 +75,63 @@ M5.3 is complete only after:
 - the report and STATUS.md record exact source SHA, tool versions, measurements, reports, and artifact receipts.
 
 Until every gate passes, Issue #49 remains OPEN and M6 remains blocked.
+
+
+## Final validation record — exact final branch head
+
+**Acceptance source:** dedicated workflow push Run #3, ID `46319471701`, exact source commit `66fff7d1fd78d361c06895e69183f843f59e2d9d`; overall conclusion SUCCESS. The PR #51 base is the zero-code pointer `research/orcus-m5-2-validated-base` at exact M5.2 commit `90cff37f7a78fae0c26c625a237d72307db369f9`. PR #51 remains Draft and unmerged.
+
+### Functional and oracle results
+
+The exact-head Icarus/Python-golden job passed. The pre-existing M5.2 four-tile RTL regression passed in the same job. The M5.3 regression ran four consecutive signed-INT4 8→8→4 samples and compared every layer's raw accumulators, result tags, and final output with `orcus.quantized_mlp.run_int4_mlp`. It checked that the 12 tile-local A weight rows were bit-identical across all four samples and that each B activation row reached all four tile memories.
+
+| Measured metric | Naive reload-every-sample | Weight-stationary |
+|---|---:|---:|
+| Weight commits | 48 | 12 |
+| Weight-load bus writes | 240 | 60 |
+| Activation commits | 12 | 12 |
+| Activation-load bus writes | 60 | 60 |
+| Total host write transactions | 408 | 228 |
+| End-to-end cycles | 2,632 | 1,732 |
+| Samples per cycle | 0.00151976 | 0.00230947 |
+
+Weight-load bus transactions fell **75.00%** (240→60); total host writes fell **44.12%** (408→228); cycle count fell **34.19%** (2,632→1,732). The measured cycle ratio is **1.5196×** in favor of weight-stationary execution. Activation traffic is unchanged, as expected. These are cycle and host-register transaction counts from the same RTL simulation/testbench; they are not physical off-chip bandwidth or silicon throughput measurements.
+
+Final outputs for the four samples: `[0,7,0,4]`, `[0,0,0,7]`, `[7,0,5,2]`, `[4,0,0,2]`. Full inputs, intermediate quantized activations, raw accumulators, metrics, and simulator stdout are preserved in the simulation artifact's `results.json`.
+
+### Exact-head ECP5 implementation
+
+The exact-head ECP5 job passed on Lattice `LFE5U-85F-6BG381C`, package `CABGA381`, speed grade 6, 100 MHz target, seed 1. Toolchain: Yosys 0.33 (git SHA `2584903a060`), nextpnr-ecp5 0.6-3build5, Python 3.11.18.
+
+| Resource / metric | Exact-head result |
+|---|---:|
+| Tiles / lanes | 4 / 8 per tile |
+| DP16KD | **8 exactly** |
+| LUT4 | 4,584 |
+| TRELLIS_FF | 3,559 |
+| TRELLIS_COMB | 5,170 |
+| CCU2C | 222 |
+| PFUMX | 1,018 |
+| L6MUX21 | 488 |
+| MULT18X18D | 0 |
+| TRELLIS_RAM16X2 | 0 |
+| TRELLIS_DPR16X4 | 0 |
+| Post-route Fmax | **102.8277588 MHz** |
+| Routed period | 9.725 ns |
+
+Synthesis inventory and Yosys logs independently confirm exactly eight A/B scratchpad mappings through the ECP5 DP16KD primitive (one A and one B memory per tile), with no distributed-RAM fallback. The detailed 29-step critical path is the result-FIFO reservation feedback path: `reserved_slots` FF → `reservation_total` CCU2C carry chain → `pop_fire` carry/LUT network → tile 3 `result_valid` → `reserved_slots` FF input. Delay: 0.525 ns clk-to-Q + 3.745 ns logic + 5.455 ns routing = 9.725 ns. External I/O is unconstrained in this low-I/O internal timing harness; this is FPGA implementation evidence, not board-level timing or silicon characterization.
+
+### Artifact receipts
+
+All four artifact ZIPs from the final exact-head push Run #3 were downloaded and independently SHA-256 checked against GitHub artifact metadata:
+
+| Artifact | GitHub artifact ID | SHA-256 |
+|---|---:|---|
+| `orcus-m5-3-weight-stationary-ecp5` | 15333447555 | `68fa6dde09d25db53c5c0510eddb6c65d7e7e79db704f26bfe3f30112493f440` |
+| `orcus-m5-3-weight-stationary-simulation` | 15332658300 | `037203636b3da089f01ed2e25f8fa2d790dd998cbcb8cf397f5440b5408ef9cc` |
+
+Earlier duplicate run artifacts were also downloaded and matched their metadata, but the two above are the authoritative final-head receipts. The final ECP5 `results.json` records `source_commit=66fff7d...`; the simulation artifact is from the same exact-head run. The ZIP hashes above are independently computed from the downloaded files.
+
+### Acceptance decision
+
+**M5.3 accepted and complete at exact source SHA `66fff7d1fd78d361c06895e69183f843f59e2d9d`.** The exact-head simulation/golden, weight-retention, activation-broadcast, transaction/cycle comparison, exact 8-DP16KD mapping, ≥100 MHz post-route, and artifact SHA-256 gates passed. PR #51 remains Draft/unmerged pending review; no merge is authorized by this milestone acceptance. Issue #49 may now be closed. M6 may begin from this validated M5.3 head. The old 16-tile scaling audit PR #50 and branch remain historical and untouched.

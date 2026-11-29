@@ -149,7 +149,7 @@ module orcus_tile_array #(
     // Only valid writes are deferred. Error responses and ordinary register
     // writes retain their original single-cycle response behavior.
     wire mem_commit_defer = (REGISTER_TILE_WRITE_FANOUT != 0) &&
-        (awaddr_hold==MEM_COMMIT) && wstrb_hold[0] && wdata_hold[0] &&
+        (awaddr_hold==MEM_COMMIT) && (wstrb_hold!=0) && wdata_hold[0] &&
         (tile_mask_reg!=0) && !selected_busy && (mem_addr_reg<DEPTH) &&
         (mem_select_reg || ((tile_mask_reg & (tile_mask_reg-1'b1))==0));
 

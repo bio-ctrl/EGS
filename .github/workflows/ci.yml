@@ -8,7 +8,7 @@ on:
     paths-ignore:
       - STATUS.md
   pull_request:
-    branches: [main, research/orcus-inference-tile, research/orcus-m5-1-host-inference]
+    branches: [main, research/orcus-inference-tile, research/orcus-m5-1-host-inference, research/orcus-m5-2-multi-tile-array]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
@@ -182,6 +182,17 @@ jobs:
           path: /tmp/orcus-m5-2-tile-array-2x2
           if-no-files-found: warn
 
+      - name: Run M5.3 1/2/4/16-tile RTL scaling regression
+        run: python -m unittest discover -s tests -p 'test_tile_array_scaling.py' -v
+
+      - name: Upload M5.3 simulation and scaling evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m5-3-tile-scaling-simulation
+          path: /tmp/orcus-m5-3-tile-scaling
+          if-no-files-found: warn
+
       - name: Run M4.5 complete inference-tile ECP5 synthesis and place-and-route
         run: |
           python -u benchmarks/fpga_ecp5_inference_tile.py --freq 100 --seed 1 \
@@ -210,6 +221,21 @@ jobs:
         with:
           name: orcus-m5-2-tile-array-ecp5
           path: /tmp/orcus-m5-2-ecp5
+          if-no-files-found: warn
+
+      - name: Run M5.3 1/2/4/16-tile ECP5 synthesis and place-and-route
+        run: |
+          python -u benchmarks/fpga_ecp5_tile_array_scaling.py --freq 100 --seed 1 \
+            --source-commit ${{ github.sha }} \
+            --outdir /tmp/orcus-m5-3-ecp5 \
+            --output /tmp/orcus-m5-3-ecp5/results.json
+
+      - name: Upload M5.3 ECP5 scaling evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m5-3-tile-scaling-ecp5
+          path: /tmp/orcus-m5-3-ecp5
           if-no-files-found: warn
 
       - name: Prove scratchpad DP16KD inference and place 32-lane harness

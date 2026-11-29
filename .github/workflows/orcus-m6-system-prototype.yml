@@ -54,3 +54,105 @@ jobs:
             /tmp/orcus-m6-compiler
             /tmp/orcus-m6-benchmark
           if-no-files-found: ignore
+
+  hardware_package:
+    name: M6.5 ECP5 hardware package and ecppack check
+    needs: compiler
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download compiler and runtime evidence
+        uses: actions/download-artifact@v4
+        with:
+          name: orcus-m6-compiler-test-report
+          path: /tmp/orcus-m6-system-package/compiler-runtime
+
+      - name: Install pinned ECP5 toolchain and Project Trellis
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yosys=0.33-5build2 nextpnr-ecp5=0.6-3build5 nextpnr-ecp5-chipdb=0.6-3build5 fpga-trellis
+          yosys -V
+          nextpnr-ecp5 --version
+          ecppack --version
+
+      - name: Run four-tile ECP5 synthesis and place-and-route
+        run: |
+          python -u benchmarks/fpga_ecp5_tile_array_2x2.py --freq 100 --seed 1 \
+            --source-commit ${{ github.sha }} \
+            --outdir /tmp/orcus-m6-system-package/ecp5 \
+            --output /tmp/orcus-m6-system-package/ecp5/results.json
+
+      - name: Generate compressed ECP5 bitstream
+        run: |
+          ecppack --compress \
+            /tmp/orcus-m6-system-package/ecp5/routed.config \
+            /tmp/orcus-m6-system-package/orcus_lfe5u85f.bit
+          test -s /tmp/orcus-m6-system-package/orcus_lfe5u85f.bit
+          file /tmp/orcus-m6-system-package/orcus_lfe5u85f.bit
+          sha256sum /tmp/orcus-m6-system-package/orcus_lfe5u85f.bit
+
+      - name: Create hardware package manifest
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib, subprocess, sys
+          root = pathlib.Path("/tmp/orcus-m6-system-package")
+          result = json.loads((root / "ecp5/results.json").read_text())
+          if result.get("source_commit") != "${{ github.sha }}":
+              raise SystemExit("ECP5 report source_commit does not match workflow SHA")
+          if result.get("nextpnr_post_route", {}).get("dp16kd") != 8:
+              raise SystemExit("Expected exactly 8 DP16KD blocks")
+          if result.get("nextpnr_post_route", {}).get("achieved_fmax_mhz", 0) < 100:
+              raise SystemExit("ECP5 post-route Fmax below 100 MHz")
+          bitstream = root / "orcus_lfe5u85f.bit"
+          if not bitstream.is_file() or bitstream.stat().st_size == 0:
+              raise SystemExit("ecppack bitstream missing or empty")
+          def version(command):
+              p = subprocess.run(command, text=True, capture_output=True, check=True)
+              return (p.stdout + p.stderr).strip().splitlines()[0]
+          files = {}
+          for path in sorted(root.rglob("*")):
+              if path.is_file() and path.name != "hardware_manifest.json":
+                  files[str(path.relative_to(root))] = hashlib.sha256(path.read_bytes()).hexdigest()
+          manifest = {
+              "schema": "orcus-m6-hardware-package-v1",
+              "source_commit": "${{ github.sha }}",
+              "device": result["device"],
+              "package": result["package"],
+              "speed_grade": result["speed_grade"],
+              "post_route_fmax_mhz": result["nextpnr_post_route"]["achieved_fmax_mhz"],
+              "dp16kd": result["nextpnr_post_route"]["dp16kd"],
+              "bitstream": {
+                  "file": bitstream.name,
+                  "size_bytes": bitstream.stat().st_size,
+                  "sha256": files[bitstream.name],
+                  "generator": version(["ecppack", "--version"]),
+                  "command": "ecppack --compress routed.config orcus_lfe5u85f.bit"
+              },
+              "tools": {
+                  "yosys": version(["yosys", "-V"]),
+                  "nextpnr_ecp5": version(["nextpnr-ecp5", "--version"]),
+                  "python": sys.version.split()[0]
+              },
+              "files_sha256": files,
+              "board_programmed": False,
+              "silicon_validated": False
+          }
+          (root / "hardware_manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\\n")
+          print(json.dumps(manifest, indent=2, sort_keys=True))
+          PY
+
+      - name: Upload M6.5 bitstream-ready hardware package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m6-bitstream-ready-hardware-package
+          path: /tmp/orcus-m6-system-package
+          if-no-files-found: warn

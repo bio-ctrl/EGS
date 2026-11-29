@@ -17,7 +17,7 @@ if str(ROOT) not in sys.path:
 DEVICE = "LFE5U-85F-6BG381C"
 PACKAGE = "CABGA381"
 SPEED_GRADE = 6
-TILE_COUNTS = (1, 2, 4, 16)
+CONFIGURATIONS = ((1, 0), (2, 0), (4, 0), (16, 0), (16, 1))
 
 
 def run(command, log, timeout):
@@ -61,7 +61,7 @@ def transactions(tile_count):
     return tx
 
 
-def build_low_io_wrapper(tile_count):
+def build_low_io_wrapper(tile_count, arbitration_mode):
     tx = transactions(tile_count)
     cases = "\n".join(
         f"      7'd{index}: begin script_addr=32'h{address:08x}; script_data=32'h{data:08x}; end"
@@ -72,6 +72,7 @@ module orcus_tile_array_ecp5_top(
   input wire clk, input wire reset, input wire enable, output wire status
 );
   localparam integer TILE_COUNT={tile_count};
+  localparam integer ARBITRATION_MODE={arbitration_mode};
   reg [1:0] reset_sync=2'b11;
   wire local_reset=reset_sync[1];
   always @(posedge clk) begin
@@ -120,7 +121,7 @@ module orcus_tile_array_ecp5_top(
   wire [31:0] rdata;
   wire arready, rvalid, irq;
   wire [1:0] rresp;
-  orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64)) u_array(
+  orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64),.ARBITRATION_MODE(ARBITRATION_MODE),.GROUP_SIZE(4)) u_array(
     .clk(clk),.reset(local_reset),
     .s_awaddr(awaddr),.s_awvalid(awvalid),.s_awready(awready),
     .s_wdata(wdata),.s_wstrb(4'hf),.s_wvalid(wvalid),.s_wready(wready),
@@ -171,8 +172,9 @@ def utilization(report, key):
     return {"used": value, "available": available}
 
 
-def run_configuration(tile_count, args, all_designs, tool_versions):
-    outdir = args.outdir / f"tiles-{tile_count}"
+def run_configuration(tile_count, arbitration_mode, args, all_designs):
+    arbitration = "centralized" if arbitration_mode == 0 else "grouped"
+    outdir = args.outdir / f"tiles-{tile_count}-{arbitration}"
     outdir.mkdir(parents=True, exist_ok=True)
     expected_dp = tile_count * 2
     core = outdir / "dadda_cores_4_8_16_32.sv"
@@ -183,7 +185,7 @@ def run_configuration(tile_count, args, all_designs, tool_versions):
     pnr_report_path = outdir / "nextpnr-report.json"
     config_path = outdir / "routed.config"
     core.write_text("\n".join(item.source for item in all_designs) + "\n")
-    wrapper.write_text(build_low_io_wrapper(tile_count))
+    wrapper.write_text(build_low_io_wrapper(tile_count, arbitration_mode))
 
     rtl_files = [
         ROOT / "orcus/rtl/orcus_operand_scratchpad.sv",
@@ -226,6 +228,9 @@ def run_configuration(tile_count, args, all_designs, tool_versions):
     critical = critical_path_metrics(pnr)
     result = {
         "tile_count": tile_count,
+        "arbitration_mode": arbitration_mode,
+        "arbitration": arbitration,
+        "group_size": 4 if arbitration_mode == 1 else None,
         "array_shape": {1: "1x1", 2: "1x2", 4: "2x2", 16: "4x4"}[tile_count],
         "lanes_per_tile": 8,
         "parallel_int4_mac_lanes": tile_count * 8,
@@ -289,33 +294,48 @@ def main():
         report["environment"]["nextpnr_ecp5"] = version(args.nextpnr)
         from orcus.dadda_pipeline import generate_dadda_pipelined
         all_designs = [generate_dadda_pipelined(width) for width in (4, 8, 16, 32)]
-        for tile_count in TILE_COUNTS:
-            print(f"M5.3 ECP5: starting {tile_count}-tile configuration", flush=True)
-            config = run_configuration(tile_count, args, all_designs, report["environment"])
+        for tile_count, arbitration_mode in CONFIGURATIONS:
+            print(f"M5.3 ECP5: starting {tile_count}-tile {('centralized' if arbitration_mode == 0 else 'grouped')} configuration", flush=True)
+            try:
+                config = run_configuration(tile_count, arbitration_mode, args, all_designs)
+            except Exception as config_exc:
+                config = {
+                    "tile_count": tile_count,
+                    "arbitration_mode": arbitration_mode,
+                    "arbitration": "centralized" if arbitration_mode == 0 else "four-tile grouped",
+                    "expected_dp16kd": tile_count * 2,
+                    "status": "FAILED",
+                    "error": f"{type(config_exc).__name__}: {config_exc}",
+                }
             report["configurations"].append(config)
             report["status"] = "running"
             args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
             print(json.dumps(config, indent=2, sort_keys=True), flush=True)
         report["status"] = (
-            "complete" if all(x["status"] == "PASS" for x in report["configurations"])
-            else "timing_failure"
+            "complete" if len(report["configurations"]) == len(CONFIGURATIONS)
+            and all(x["status"] == "PASS" for x in report["configurations"])
+            else "failed_or_timing_limited"
         )
         report["acceptance"] = {
-            "all_tile_counts_synthesized": len(report["configurations"]) == 4,
+            "all_configurations_attempted": len(report["configurations"]) == len(CONFIGURATIONS),
+            "all_tile_counts_synthesized": all(x.get("yosys_mapped", {}).get("dp16kd", 0) == x.get("expected_dp16kd") for x in report["configurations"]),
             "exact_dp16kd_scaling": all(
-                x["yosys_mapped"]["dp16kd"] == x["expected_dp16kd"]
-                and x["nextpnr_post_route"]["dp16kd"] == x["expected_dp16kd"]
+                x.get("yosys_mapped", {}).get("dp16kd") == x.get("expected_dp16kd")
+                and x.get("nextpnr_post_route", {}).get("dp16kd") == x.get("expected_dp16kd")
                 for x in report["configurations"]
             ),
             "all_configurations_meet_100mhz": all(
-                x["nextpnr_post_route"]["achieved_fmax_mhz"] >= args.freq
+                x.get("nextpnr_post_route", {}).get("achieved_fmax_mhz", 0) >= args.freq
                 for x in report["configurations"]
             ),
+            "16_tile_grouped_vs_centralized_comparison": len([
+                x for x in report["configurations"] if x.get("tile_count") == 16
+            ]) == 2,
         }
         args.output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
         print(json.dumps(report, indent=2, sort_keys=True))
         if report["status"] != "complete":
-            raise AssertionError("one or more M5.3 configurations missed the timing target")
+            raise AssertionError("one or more M5.3 configurations failed synthesis, routing, exact-memory, or timing gates")
         return 0
     except Exception as exc:
         report["status"] = "failed"

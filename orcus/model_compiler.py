@@ -83,7 +83,7 @@ def unpack_int4(word: int, lanes: int = LANES) -> tuple[int, ...]:
     return tuple(values)
 
 
-def _requantize(accumulator: int, multiplier: int, shift: int, relu: bool) -> int:
+def requantize_int4(accumulator: int, multiplier: int, shift: int, relu: bool = True) -> int:
     product = accumulator * multiplier
     if shift:
         magnitude = abs(product)
@@ -147,7 +147,7 @@ def run_golden(network: Network, inputs: Sequence[int]) -> dict:
     layer_results = []
     for layer_index, layer in enumerate(network.layers):
         raw = tuple(sum(w * x for w, x in zip(row, current)) for row in layer.weights)
-        activations = tuple(_requantize(value, layer.multiplier, layer.shift, layer.relu) for value in raw)
+        activations = tuple(requantize_int4(value, layer.multiplier, layer.shift, layer.relu) for value in raw)
         layer_results.append({
             "layer_index": layer_index,
             "layer_name": layer.name,

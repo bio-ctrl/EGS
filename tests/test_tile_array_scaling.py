@@ -167,7 +167,9 @@ module tb;
   // Exercise registered mask-property transitions independently of dispatch:
   // one-hot, multi-hot, zero, then one-hot again.
   wr(32'h0c,32'h00000001); check_registered_mask_properties(32'h00000001);
-  wr(32'h0c,32'h00000003); check_registered_mask_properties(32'h00000003);
+  if(TILE_COUNT>1) begin
+    wr(32'h0c,32'h00000003); check_registered_mask_properties(32'h00000003);
+  end
   wr(32'h0c,32'h00000000); check_registered_mask_properties(32'h00000000);
   wr(32'h0c,32'h00000001); check_registered_mask_properties(32'h00000001);
   if(dut.write_response_pending || dut.write_commit_pending || (dut.group_write_pending!=0))

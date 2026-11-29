@@ -1,0 +1,80 @@
+name: ORCUS M5.3 Multi-Tile Scaling
+
+on:
+  push:
+    branches:
+      - research/orcus-m5-3-scaling-bottleneck-audit
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulation:
+    name: M5.3 RTL and Python golden regression
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out exact branch head
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+          iverilog -V
+          vvp -V
+
+      - name: Run full Python and RTL regression suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Compile Python source
+        run: python -m compileall -q orcus tests examples benchmarks
+
+      - name: Upload M5.3 simulation and scaling evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m5-3-tile-scaling-simulation
+          path: /tmp/orcus-m5-3-tile-scaling
+          if-no-files-found: warn
+
+  ecp5:
+    name: M5.3 ECP5 synthesis and place-and-route matrix
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out exact branch head
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pinned ECP5 toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yosys=0.33-5build2 nextpnr-ecp5=0.6-3build5 nextpnr-ecp5-chipdb=0.6-3build5 iverilog
+          yosys -V
+          nextpnr-ecp5 --version
+
+      - name: Run 1/2/4/16-tile synthesis and place-and-route audit
+        run: |
+          python -u benchmarks/fpga_ecp5_tile_array_scaling.py --freq 100 --seed 1 \
+            --source-commit \${{ github.sha }} \
+            --outdir /tmp/orcus-m5-3-ecp5 \
+            --output /tmp/orcus-m5-3-ecp5/results.json
+
+      - name: Upload M5.3 ECP5 reports, netlists, timing, and routing artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m5-3-tile-scaling-ecp5
+          path: /tmp/orcus-m5-3-ecp5
+          if-no-files-found: warn

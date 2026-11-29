@@ -6,7 +6,9 @@
 module orcus_tile_array #(
     parameter integer LANES = 8,
     parameter integer TILE_COUNT = 4,
-    parameter integer FIFO_DEPTH = 64
+    parameter integer FIFO_DEPTH = 64,
+    parameter integer ARBITRATION_MODE = 0, // 0=centralized, 1=4-tile grouped collector
+    parameter integer GROUP_SIZE = 4
 ) (
     input wire clk, input wire reset,
     input wire [31:0] s_awaddr, input wire s_awvalid, output wire s_awready,
@@ -26,6 +28,7 @@ module orcus_tile_array #(
     localparam integer PTR_WIDTH = $clog2(FIFO_DEPTH);
     localparam integer COUNT_WIDTH = $clog2(FIFO_DEPTH + 1);
     localparam integer FIFO_WORD_WIDTH = TILE_ID_WIDTH + 16 + 20;
+    localparam integer GROUP_COUNT = (TILE_COUNT + GROUP_SIZE - 1) / GROUP_SIZE;
 
     localparam [31:0] CONTROL=32'h00, STATUS=32'h04, ERROR_CODE=32'h08,
       TILE_MASK=32'h0c, COMMAND_TAG=32'h10, BASE_ADDR=32'h14, K_LENGTH=32'h18,
@@ -68,12 +71,27 @@ module orcus_tile_array #(
     wire selected_busy = |(effective_busy & tile_mask_reg);
     reg [TILE_COUNT_WIDTH-1:0] selected_count, push_count;
     integer ci;
+    integer group_count_tmp, group_index_tmp, lane_index_tmp, tile_index_tmp;
     always @* begin
         selected_count = 0;
         push_count = 0;
-        for (ci=0; ci<TILE_COUNT; ci=ci+1) begin
+        for (ci=0; ci<TILE_COUNT; ci=ci+1)
             if (tile_mask_reg[ci]) selected_count = selected_count + 1'b1;
-            if (tile_result_valid[ci]) push_count = push_count + 1'b1;
+        if (ARBITRATION_MODE==0) begin
+            for (ci=0; ci<TILE_COUNT; ci=ci+1)
+                if (tile_result_valid[ci]) push_count = push_count + 1'b1;
+        end else begin
+            // Two-level collection: count completions locally within each group,
+            // then combine the group counts for shared-FIFO reservation accounting.
+            for (group_index_tmp=0; group_index_tmp<GROUP_COUNT; group_index_tmp=group_index_tmp+1) begin
+                group_count_tmp=0;
+                for (lane_index_tmp=0; lane_index_tmp<GROUP_SIZE; lane_index_tmp=lane_index_tmp+1) begin
+                    tile_index_tmp=group_index_tmp*GROUP_SIZE+lane_index_tmp;
+                    if (tile_index_tmp<TILE_COUNT && tile_result_valid[tile_index_tmp])
+                        group_count_tmp=group_count_tmp+1;
+                end
+                push_count=push_count+group_count_tmp;
+            end
         end
     end
 
@@ -145,7 +163,7 @@ module orcus_tile_array #(
 
     assign irq = irq_enable_reg && (fifo_count!=0);
 
-    integer i, push_offset, write_index;
+    integer i, push_offset, write_index, group_i, lane_i, grouped_tile_i;
     reg [WORD_WIDTH-1:0] packed_word;
     always @(posedge clk) begin
         if(reset) begin
@@ -224,11 +242,28 @@ module orcus_tile_array #(
             if(s_rvalid && s_rready) s_rvalid<=0;
 
             push_offset=0;
-            for(i=0;i<TILE_COUNT;i=i+1) if(tile_result_valid[i]) begin
-                write_index=(fifo_wr_ptr+push_offset)%FIFO_DEPTH;
-                result_fifo[write_index]<={i[TILE_ID_WIDTH-1:0],tile_tag[i],tile_result_data[i*20 +: 20]};
-                push_offset=push_offset+1;
-                done_sticky[i]<=1;
+            if (ARBITRATION_MODE==0) begin
+                // Centralized priority order: ascending tile ID.
+                for(i=0;i<TILE_COUNT;i=i+1) if(tile_result_valid[i]) begin
+                    write_index=(fifo_wr_ptr+push_offset)%FIFO_DEPTH;
+                    result_fifo[write_index]<={i[TILE_ID_WIDTH-1:0],tile_tag[i],tile_result_data[i*20 +: 20]};
+                    push_offset=push_offset+1;
+                    done_sticky[i]<=1;
+                end
+            end else begin
+                // Hierarchical/grouped order: arbitrate within each four-tile
+                // group, then concatenate groups in row-major order.
+                for(group_i=0;group_i<GROUP_COUNT;group_i=group_i+1) begin
+                    for(lane_i=0;lane_i<GROUP_SIZE;lane_i=lane_i+1) begin
+                        grouped_tile_i=group_i*GROUP_SIZE+lane_i;
+                        if(grouped_tile_i<TILE_COUNT && tile_result_valid[grouped_tile_i]) begin
+                            write_index=(fifo_wr_ptr+push_offset)%FIFO_DEPTH;
+                            result_fifo[write_index]<={grouped_tile_i[TILE_ID_WIDTH-1:0],tile_tag[grouped_tile_i],tile_result_data[grouped_tile_i*20 +: 20]};
+                            push_offset=push_offset+1;
+                            done_sticky[grouped_tile_i]<=1;
+                        end
+                    end
+                end
             end
             if(push_count!=0) fifo_wr_ptr<=fifo_wr_ptr+push_count;
             if(pop_fire) fifo_rd_ptr<=fifo_rd_ptr+1'b1;
@@ -246,6 +281,8 @@ module orcus_tile_array #(
 \`ifndef SYNTHESIS
     initial begin
         if (!(LANES==8)) $fatal(1,"M5.3 tile fabric currently requires 8 lanes per tile");
+        if (!(ARBITRATION_MODE==0 || ARBITRATION_MODE==1)) $fatal(1,"ARBITRATION_MODE must be 0 or 1");
+        if (GROUP_SIZE<1) $fatal(1,"GROUP_SIZE must be positive");
         if (!(TILE_COUNT==1 || TILE_COUNT==2 || TILE_COUNT==4 || TILE_COUNT==16))
             $fatal(1,"M5.3 TILE_COUNT must be 1, 2, 4, or 16");
         if (FIFO_DEPTH<TILE_COUNT || (FIFO_DEPTH & (FIFO_DEPTH-1))!=0)

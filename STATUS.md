@@ -4083,3 +4083,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0041 RUN #17 POLL 30 (2026-11-29 UTC):** Run-level status remains IN_PROGRESS (updated_at 21:30:18Z). Simulation and small ECP5 are SUCCESS. Both 16-tile jobs remain active in bounded P&R with artifact uploads pending. No 16-tile timing data available. This is not yet a timeout; workflow configured 40-minute job timeout and 1800-second nextpnr command timeout. Continue polling and preserve current experimental commit until exact reports are available. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.
+
+
+> **EGS-0041 RUN #17 POLL 31 (2026-11-29 UTC):** Re-polled the two remaining 16-tile jobs. Grouped 141501826408 and centralized 141501826439 are still IN_PROGRESS in bounded P&R; simulation and small partition remain SUCCESS. No grouped or centralized artifact is available yet. Continue polling. Do not apply further RTL changes without the exact post-cut critical-path reports. M5.3 remains IN PROGRESS; Ceres untouched; NEM isolated; PR #50 Draft/unmerged; Issue #49 open; M6 blocked.

@@ -27,7 +27,7 @@
 
 > **PERMANENT MANDATORY HANDOFF RULE — EVERY ACTION, EVERY SESSION:** "Read `STATUS.md` on `main` first, never fabricate numbers, keep Ceres untouched, and update and commit `STATUS.md` on `main` after EVERY single action, experiment, diagnostic, failure, timeout, or milestone—permanently across every session—so a future AI session with zero chat history can recover the exact state immediately."
 
-**Last updated:** 2026-11-29T21:58:00Z
+**Last updated:** 2026-11-29T22:03:00Z
 **Repository:** `bio-ctrl/EGS`  
 **Status scope:** Parent-company mission, project boundaries, verified engineering evidence, and active research queue.
 
@@ -4120,3 +4120,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0041 RUN #21 EXACT-HEAD CI STARTED (2026-11-29 UTC):** Push-triggered workflow Run #21 ID `46314191629` started on exact branch head `fef0bbd14f346e32998ff85c39c5b00840b4b6a0` (branch `research/orcus-m5-3-scaling-bottleneck-audit`), confirming the branch push triggered the dedicated `.github/workflows/orcus-m5-3.yml` workflow. Jobs: RTL/Python simulation 141507179918; grouped ECP5 141507180064; centralized ECP5 141507180139; small ECP5 141507180182. At first poll, all jobs were IN_PROGRESS; simulation was installing Icarus, ECP5 jobs installing pinned Yosys/nextpnr toolchain; no artifacts had uploaded. Exact-head regression and P&R results are pending. PR #50 remains open Draft/unmerged. M5.3 remains IN PROGRESS; Issue #49 open; M6 blocked; Ceres untouched; NEM isolated.
+
+
+> **EGS-0041 RUN #21 RTL/PYTHON GOLDEN REGRESSION PASS / ARTIFACT VERIFIED (2026-11-29 UTC):** Exact-head Run #21 ID 46314191629 on `fef0bbd14f346e32998ff85c39c5b00840b4b6a0` produced simulation artifact 15331386200 (`orcus-m5-3-tile-scaling-simulation`). Independently downloaded ZIP SHA-256 `6f3c6da2936b1db9065abcd63c1b7ec132180ee7bd2464e538e16eeb6255a89f` exactly matches GitHub artifact metadata. `simulation.json` status PASS; full M5.3 RTL/Python golden test suite and Python compile step completed sufficiently to publish artifact. All five 1/2/4/16-centralized/16-grouped configurations match the deterministic Python-golden raw accumulators and quantized outputs. 1/2/4 cycle baseline unchanged: load/compute/drain/MLP-total = 840/228/144/1212; 570/120/150/840; 435/66/153/654. Opt-in 16-centralized and 16-grouped pipeline configurations both report 418/48/154/620 (load increased from prior 390 by 28 cycles due to the new delayed MEM_COMMIT response path; compute and drain remain 48 and 154). The regression asserts no BVALID while write response is pending, AW/W backpressure during the pipeline, pending-state drain before commit response completion, reset flush, and successful 16-way result equivalence. This validates RTL functional/handshake behavior in simulation only; physical P&R and exact 32 DP16KD/timing evidence remain pending. Run #21 jobs: simulation 141507179918; grouped ECP5 141507180064; centralized ECP5 141507180139; small ECP5 141507180182. At checkpoint, ECP5 partitions remained in bounded P&R; no physical artifacts yet. M5.3 remains IN PROGRESS; Issue #49 open; PR #50 Draft/unmerged; M6 blocked.

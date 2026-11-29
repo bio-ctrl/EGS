@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from orcus.dadda_pipeline import generate_dadda_pipelined
+from orcus.quantized_mlp import run_int4_mlp
 from test_host_tile_rtl import workload
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,15 +48,15 @@ module tb;
  integer timeout, i;
  reg [31:0] rv, rv2;
  integer result_cycle[0:15];
+ localparam integer TILE_COUNT=@TILE_COUNT@;
  always @(posedge clk) begin
    cycle_count<=cycle_count+1;
    if(measure_load) load_cycles<=load_cycles+1;
    if(measure_compute) compute_cycles<=compute_cycles+1;
    if(measure_drain) drain_cycles<=drain_cycles+1;
-   for(i=0;i<16;i=i+1)
-     if(i<TILE_COUNT && dut.tile_result_valid[i]) result_cycle[i]<=cycle_count;
+   for(i=0;i<TILE_COUNT;i=i+1)
+     if(dut.tile_result_valid[i]) result_cycle[i]<=cycle_count;
  end
- localparam integer TILE_COUNT=@TILE_COUNT@;
  orcus_tile_array #(.LANES(8),.TILE_COUNT(TILE_COUNT),.FIFO_DEPTH(64)) dut(
   .clk(clk),.reset(reset),
   .s_awaddr(awaddr),.s_awvalid(awvalid),.s_awready(awready),
@@ -105,7 +106,7 @@ module tb;
  task automatic wait_fifo(input integer expected);
  begin
   timeout=0;
-  while(dut.fifo_count<expected && timeout<200) begin
+  while(dut.fifo_count<expected && timeout<300) begin
    timeout=timeout+1; @(posedge clk);
   end
   if(dut.fifo_count<expected)
@@ -121,33 +122,42 @@ module tb;
  end endtask
 
  initial begin
-  for(i=0;i<16;i=i+1) result_cycle[i]=0;
+  for(i=0;i<TILE_COUNT;i=i+1) result_cycle[i]=0;
   repeat(3) @(posedge clk); @(negedge clk); reset=0;
   if(dut.tile_mask_reg!==0 || dut.fifo_count!==0) $fatal(1,"reset state mismatch");
   measure_load=1;
   @WORKLOAD_GROUPS@
   measure_load=0;
-  measure_compute=1;
-  configure_dispatch(32'h@RESET_MASK@,16'h7f00);
-  wr(32'h00,1);
-  // A same-cycle equal-K dispatch must produce an aligned completion burst.
-  wait_fifo(@RESET_COUNT@);
-  measure_compute=0;
-  if(@RESET_COUNT@>1) begin
-    for(i=1;i<@RESET_COUNT@;i=i+1)
-      if(result_cycle[i]!==result_cycle[0])
-        $fatal(1,"completion alignment mismatch tile0=%0d tile%0d=%0d",result_cycle[0],i,result_cycle[i]);
-  end
-  // Hold the completed burst under host backpressure and verify stable FIFO head.
+
+  // A one-tile partial-mask command checks sparse dispatch and tag routing.
+  load_a(0,32'h00000000);
+  load_b(32'h00000001,32'h00000000);
+  configure_dispatch(32'h00000001,16'h7e00);
+  measure_compute=1; wr(32'h00,1); wait_fifo(1); measure_compute=0;
+  measure_drain=1; pop_check(0,16'h7e00,32'h00000000); measure_drain=0;
+
+  // Load 16 independent A memories and broadcast B to all 16 tiles.
+  // Equal K=1 work must create a 16-result completion burst on one edge.
+  @STRESS_LOAD@
+  configure_dispatch(32'h@FULL_MASK@,16'h7f00);
+  measure_load=0; measure_compute=1; wr(32'h00,1);
+  // Reject a write to busy tiles while the completion pipeline is active.
+  wr(32'h28,1);
+  rd(32'h08,rv); if(rv[7:0]!==1) $fatal(1,"busy write was not rejected: %h",rv);
+  wait_fifo(TILE_COUNT); measure_compute=0;
+  for(i=1;i<TILE_COUNT;i=i+1)
+    if(result_cycle[i]!==result_cycle[0])
+      $fatal(1,"16-way completion alignment mismatch tile0=%0d tile%0d=%0d",result_cycle[0],i,result_cycle[i]);
   rd(32'h30,rv); rv2=rv; repeat(4) @(posedge clk); rd(32'h30,rv);
-  if(rv!==rv2) $fatal(1,"FIFO head changed under backpressure");
+  if(rv!==rv2) $fatal(1,"FIFO head changed under host backpressure");
+  wr(32'h04,4); // Clear the expected busy-write error.
   measure_drain=1;
-  @DRAIN_RESET_GROUP@
+  @STRESS_DRAIN@
   measure_drain=0;
   rd(32'h2c,rv); if(rv!==0) $fatal(1,"FIFO did not drain");
 
-  // Reset an active set of tiles; no stale result or reservation may escape.
-  configure_dispatch(32'h@RESET_MASK@,16'h7f01);
+  // Reset while a fresh all-tile command is in flight.
+  configure_dispatch(32'h@FULL_MASK@,16'h7f01);
   wr(32'h00,1);
   @(negedge clk); reset=1; repeat(2) @(negedge clk); reset=0;
   repeat(12) @(posedge clk);
@@ -161,13 +171,10 @@ module tb;
 endmodule
 """
     groups = []
-    drains = []
     tag = 0x1000
-    # First layer, then second layer. Each group uses the same deterministic
-    # input/weight tensors and dispatches up to TILE_COUNT output neurons.
     for layer_index, layer in enumerate(layers):
         layer_inputs = inputs if layer_index == 0 else golden.layer_results[layer_index - 1].activations
-        for group_index, first in enumerate(range(0, len(layer), tile_count)):
+        for first in range(0, len(layer), tile_count):
             active = min(tile_count, len(layer) - first)
             mask = (1 << active) - 1
             lines = []
@@ -175,30 +182,30 @@ endmodule
                 lines.append(f"  load_a({tile},{hex32(pack_int4(layer[first+tile]))});")
             lines.append(f"  load_b(32'h{mask:08x},{hex32(pack_int4(layer_inputs))});")
             lines.append(f"  configure_dispatch(32'h{mask:08x},16'h{tag:04x});")
+            lines.append("  measure_load=0; measure_compute=1;")
             lines.append("  wr(32'h00,1);")
             lines.append(f"  wait_fifo({active});")
-            lines.append("  measure_drain=1;")
+            lines.append("  measure_compute=0; measure_drain=1;")
             for tile in range(active):
                 neuron = first + tile
-                lines.append(
-                    f"  pop_check({tile},16'h{tag:04x},{hex32(golden.layer_results[layer_index].raw_accumulators[neuron])});"
-                )
-            lines.append("  measure_drain=0;")
+                expected = golden.layer_results[layer_index].raw_accumulators[neuron]
+                lines.append(f"  pop_check({tile},16'h{tag:04x},{hex32(expected)});")
+            lines.append("  measure_drain=0; measure_load=1;")
             groups.extend(lines)
             tag += 1
-    # The reset test uses all configured tiles and does not require valid data.
-    reset_mask = (1 << tile_count) - 1
-    reset_drain = []
+
+    stress_load = []
+    stress_drain = []
     for tile in range(tile_count):
-        reset_drain.append(f"  pop_check({tile},16'h7f00,32'h00000000);")
-    # The workload block above already verifies every raw accumulator and final
-    # output. Keep the dedicated reset exercise separate from result draining.
+        stress_load.append(f"  load_a({tile},32'h00000000);")
+        stress_drain.append(f"  pop_check({tile},16'h7f00,32'h00000000);")
+    stress_load.append(f"  load_b(32'h{(1 << tile_count)-1:08x},32'h00000000);")
+
     prelude = prelude.replace("@TILE_COUNT@", str(tile_count))
     prelude = prelude.replace("@WORKLOAD_GROUPS@", "\n".join(groups))
-    prelude = prelude.replace("@RESET_MASK@", f"{reset_mask:08x}")
-    prelude = prelude.replace("@RESET_COUNT@", str(tile_count))
-    prelude = prelude.replace("@DRAIN_RESET_GROUP@", "  // Results were drained by each workload group.")
-    # The workload itself is the same quantized 8->8->4 MLP across all scales.
+    prelude = prelude.replace("@FULL_MASK@", f"{(1 << tile_count)-1:08x}")
+    prelude = prelude.replace("@STRESS_LOAD@", "\n".join(stress_load))
+    prelude = prelude.replace("@STRESS_DRAIN@", "\n".join(stress_drain))
     return prelude
 
 
@@ -228,8 +235,6 @@ def run_iverilog(testbench_text, rtl, generated_core, temp_dir):
 class TileArrayScalingRTLTests(unittest.TestCase):
     def test_same_mlp_and_edge_contract_at_all_scales(self):
         inputs, layers, quantization, _ = workload()
-        # The independent Python MLP oracle is the authority for every raw dot.
-        from orcus.quantized_mlp import run_int4_mlp
         golden = run_int4_mlp(layers, inputs, quantization)
         design = generate_dadda_pipelined(8)
         reports = []
@@ -267,6 +272,8 @@ class TileArrayScalingRTLTests(unittest.TestCase):
             "status": "PASS",
             "workload": "same deterministic signed-INT4 8->8->4 MLP",
             "oracle": "orcus.quantized_mlp.run_int4_mlp",
+            "golden_raw_accumulators": [list(x.raw_accumulators) for x in golden.layer_results],
+            "golden_final_outputs": list(golden.final_activations),
             "results": reports,
         }, indent=2) + "\n")
 

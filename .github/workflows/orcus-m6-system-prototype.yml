@@ -52,5 +52,5 @@ jobs:
           name: orcus-m6-compiler-test-report
           path: |
             /tmp/orcus-m6-compiler
-          /tmp/orcus-m6-benchmark
+            /tmp/orcus-m6-benchmark
           if-no-files-found: ignore

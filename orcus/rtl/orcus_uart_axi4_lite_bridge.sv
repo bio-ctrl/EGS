@@ -1,5 +1,5 @@
 // ORCUS M9 — 8N1 UART packet bridge to the M5.2 AXI4-Lite-style array register port.
-// Packet: A5, opcode(01=write/02=read), addr_lo, addr_hi, data[7:0..31:24], XOR.
+// Packet: A5, opcode(01=write+reply/02=read/81=write-no-reply), address, data, XOR.
 // Reply: 5A, AXI_RESP/status, data[7:0..31:24], XOR. One request is outstanding.
 module orcus_uart_axi4_lite_bridge #(
     parameter integer CLOCK_HZ = 25000000,
@@ -24,6 +24,7 @@ module orcus_uart_axi4_lite_bridge #(
     reg [3:0] frame_index;
     reg [7:0] frame [0:8];
     reg [31:0] awaddr_reg, wdata_reg, araddr_reg;
+    reg write_no_reply_reg;
     reg awvalid_reg, wvalid_reg, bready_reg, arvalid_reg, rready_reg;
     reg [7:0] reply [0:6];
     reg [2:0] reply_index;
@@ -58,6 +59,7 @@ module orcus_uart_axi4_lite_bridge #(
             state<=ST_RX; frame_index<=0;
             awaddr_reg<=0; wdata_reg<=0; araddr_reg<=0;
             awvalid_reg<=0; wvalid_reg<=0; bready_reg<=0;
+            write_no_reply_reg<=0;
             arvalid_reg<=0; rready_reg<=0;
             reply_index<=0; reply_delay_count<=0; tx_data<=8'h00; tx_start<=0;
             error_sticky<=0;
@@ -79,7 +81,8 @@ module orcus_uart_axi4_lite_bridge #(
                             frame_index<=0;
                             if((frame[0]^frame[1]^frame[2]^frame[3]^frame[4]^
                                 frame[5]^frame[6]^frame[7]^rx_data)==8'h00) begin
-                                if(frame[1]==8'h01) begin
+                                if(frame[1]==8'h01 || frame[1]==8'h81) begin
+                                    write_no_reply_reg<=(frame[1]==8'h81);
                                     awaddr_reg<={16'd0,frame[3],frame[2]};
                                     wdata_reg<={frame[7],frame[6],frame[5],frame[4]};
                                     awvalid_reg<=1; wvalid_reg<=1;
@@ -103,6 +106,10 @@ module orcus_uart_axi4_lite_bridge #(
                 end
                 ST_WRITE_RESP: if(m_bvalid && bready_reg) begin
                     bready_reg<=0;
+                    if(m_bresp!=2'b00) error_sticky<=1'b1;
+                    if(write_no_reply_reg) begin
+                        state<=ST_RX;
+                    end else begin
                     reply[0]<=8'h5A;
                     reply[1]<={6'd0,m_bresp};
                     reply[2]<=0; reply[3]<=0; reply[4]<=0; reply[5]<=0;
@@ -110,6 +117,7 @@ module orcus_uart_axi4_lite_bridge #(
                     reply_index<=0;
                     reply_delay_count<=HALF_BIT;
                     state<=ST_REPLY_DELAY;
+                    end
                 end
                 ST_READ_ADDR: if(arvalid_reg && m_arready) begin
                     arvalid_reg<=0; rready_reg<=1;

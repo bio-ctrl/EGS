@@ -178,16 +178,13 @@ module tb;
   endtask
 
   task automatic wait_fifo(input integer expected);
-    integer tries;
     begin
-      tries=0;
+      // Dispatch completion is asynchronous; allow the 2x2 tile array to
+      // finish before spending another full UART round-trip on the count.
+      repeat(2000) @(posedge clk);
       send_read(16'h002C,rv);
-      while(rv<expected && tries<100) begin
-        tries=tries+1;
-        repeat(50) @(posedge clk);
-        send_read(16'h002C,rv);
-      end
-      if(rv<expected) $fatal(1,"UART FIFO timeout expected=%0d got=%0d",expected,rv);
+      if(rv<expected)
+        $fatal(1,"UART FIFO short after dispatch expected=%0d got=%0d",expected,rv);
     end
   endtask
 

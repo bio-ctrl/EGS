@@ -45,7 +45,6 @@ jobs:
   board-bitstream:
     name: ULX3S-85F Yosys + board-constrained nextpnr + ecppack
     runs-on: ubuntu-24.04
-    needs: uart-e2e
     timeout-minutes: 90
     steps:
       - name: Check out repository

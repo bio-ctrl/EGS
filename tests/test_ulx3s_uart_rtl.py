@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -309,7 +310,7 @@ def run_regression() -> dict:
         return report
 
 
-@unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"), "Icarus required")
+@unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp") and os.environ.get("ORCUS_M9_E2E") == "1", "Run via dedicated M9 workflow")
 class ULX3SUARTEndToEndTests(unittest.TestCase):
     def test_uart_serial_frames_drive_2x2_mlp_inference(self):
         report = run_regression()

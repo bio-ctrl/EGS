@@ -42,7 +42,15 @@ module tb;
   reg [31:0] rv, meta;
   reg [7:0] reply[0:6];
   integer i;
-  always @(posedge clk) cycle_count<=cycle_count+1;
+  always @(posedge clk) begin
+    cycle_count<=cycle_count+1;
+    if(dut.u_uart_bridge.tx_start)
+      $display("DBG TX_REQUEST t=%0t data=%02h reply0=%02h index=%0d state=%0d",$time,
+        dut.u_uart_bridge.tx_data,dut.u_uart_bridge.reply[0],
+        dut.u_uart_bridge.reply_index,dut.u_uart_bridge.state);
+    if(dut.u_uart_bridge.u_tx.done)
+      $display("DBG TX_DONE t=%0t index=%0d",$time,dut.u_uart_bridge.reply_index);
+  end
 
   orcus_ulx3s_top dut(
     .clk_25mhz(clk),.reset_button(reset_button),
@@ -109,7 +117,10 @@ module tb;
     integer n;
     reg [7:0] check;
     begin
-      for(n=0;n<7;n=n+1) uart_recv_byte(reply[n]);
+      for(n=0;n<7;n=n+1) begin
+        uart_recv_byte(reply[n]);
+        $display("DBG RX_REPLY_BYTE n=%0d value=%02h t=%0t",n,reply[n],$time);
+      end
       check=reply[0]^reply[1]^reply[2]^reply[3]^reply[4]^reply[5];
       if(reply[0]!==8'h5A) $fatal(1,"bad reply sync %h",reply[0]);
       if(reply[6]!==check) $fatal(1,"bad reply checksum got=%h expected=%h",reply[6],check);

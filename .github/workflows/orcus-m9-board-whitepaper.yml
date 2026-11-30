@@ -31,6 +31,8 @@ jobs:
       - name: Compile Python modules
         run: python -m compileall -q orcus tests benchmarks
       - name: Run UART serial-frame to 2x2 MLP inference
+        env:
+          ORCUS_M9_E2E: "1"
         run: python -m unittest discover -s tests -p 'test_ulx3s_uart_rtl.py' -v
       - name: Upload UART end-to-end evidence
         if: always()

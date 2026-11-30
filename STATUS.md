@@ -4483,3 +4483,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0049 / M8 SECOND RUNTIME IMPORT FIX COMMITTED — RETEST PENDING (2026-11-30 UTC):** Branch commit `52e0b0b3c891fb570a5d0ee592ba677906426c48` adds the missing `integer_softmax_int4` import next to `round_shift_away` in `orcus/rtl_runtime.py`. This resolves the NameError identified in Run #46352517320; no score arithmetic or RTL changes were made. A new exact-head CI run is required.
+
+
+> **EGS-0049 / M8 EXACT-HEAD RETEST 2 STARTED (2026-11-30 UTC):** Dedicated [Run #46352676057](https://github.com/bio-ctrl/EGS/actions/runs/46352676057) triggered at exact source SHA `52e0b0b3c891fb570a5d0ee592ba677906426c48`, initial state `in_progress`. This run verifies both runtime imports and reruns all M8 Icarus/golden/benchmark/artifact-manifest gates. Previous failed runs remain preserved.

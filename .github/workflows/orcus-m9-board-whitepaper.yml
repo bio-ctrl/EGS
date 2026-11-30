@@ -1,0 +1,74 @@
+name: ORCUS M9 — ULX3S Board Bring-Up & Whitepaper Evidence
+
+on:
+  push:
+    branches: [research/orcus-m9-board-and-whitepaper]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  uart-e2e:
+    name: UART 115200 -> AXI4-Lite -> 2x2 MLP Icarus regression
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+          iverilog -V
+      - name: Compile Python modules
+        run: python -m compileall -q orcus tests benchmarks
+      - name: Run UART serial-frame to 2x2 MLP inference
+        run: python -m unittest discover -s tests -p 'test_ulx3s_uart_rtl.py' -v
+      - name: Upload UART end-to-end evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m9-ulx3s-uart-e2e
+          path: /tmp/orcus-m9-ulx3s-uart
+          if-no-files-found: warn
+
+  board-bitstream:
+    name: ULX3S-85F Yosys + board-constrained nextpnr + ecppack
+    runs-on: ubuntu-24.04
+    needs: uart-e2e
+    timeout-minutes: 90
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pinned ECP5 toolchain and Project Trellis packer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yosys=0.33-5build2 nextpnr-ecp5=0.6-3build5 nextpnr-ecp5-chipdb=0.6-3build5 fpga-trellis iverilog
+          yosys -V
+          nextpnr-ecp5 --version
+          ecppack --help | head -n 20
+      - name: Run physical-pin-constrained ULX3S implementation and bitstream package
+        run: |
+          python -u benchmarks/fpga_ecp5_ulx3s.py \
+            --source-commit "${GITHUB_SHA}" \
+            --freq 25 --seed 1 \
+            --outdir /tmp/orcus-m9-ulx3s
+      - name: Upload board implementation, bitstream and SHA-256 manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m9-ulx3s-board-bitstream
+          path: /tmp/orcus-m9-ulx3s
+          if-no-files-found: warn

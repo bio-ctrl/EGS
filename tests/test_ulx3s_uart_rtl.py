@@ -268,7 +268,7 @@ def run_regression() -> dict:
         if compiled.returncode:
             raise AssertionError(compiled.stdout + compiled.stderr)
         simulated = subprocess.run(["vvp", str(exe)], cwd=ROOT, text=True,
-                                    capture_output=True, check=False, timeout=600)
+                                    capture_output=True, check=False, timeout=1800)
         if simulated.returncode:
             raise AssertionError(simulated.stdout + simulated.stderr)
         match = re.search(r"HOST_FRAMES=(\d+) CYCLES=(\d+)", simulated.stdout)

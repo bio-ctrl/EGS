@@ -22,6 +22,17 @@ The validated progression is:
 - **M9:** add a ULX3S-85F board wrapper, pin constraints, baud-accurate UART packet bridge, serial-to-RTL inference regression, and compressed ECP5 bitstream package.
 
 The project is an FPGA-oriented prototype, not an ASIC, commercial accelerator, or silicon-validated product.
+## Plain-English architecture — the founder and investor view
+
+**Big picture.** EGS is the parent semiconductor company. ORCUS is its custom AI-accelerator architecture and research platform. It is designed to perform the repeated signed multiply-and-accumulate math used in AI models in parallel, while reducing logic area, estimated power, and avoidable data movement against explicit baselines. Today it is an FPGA-oriented prototype and software/RTL system—not an ASIC or silicon-validated commercial accelerator.
+
+1. **The calculator (M1–M3):** a custom signed-INT4 arithmetic engine based on fused Baugh–Wooley/Dadda reduction. In the 32-lane Nangate45 research comparison it reduced mapped area 36.10% and estimated total power 37.57% versus the direct-expression baseline. The pipelined ECP5 4/8/16/32-lane implementations reached 313.283–335.909 MHz. Yosys SAT equivalence and deterministic simulation validate the documented arithmetic behavior. Area/power are pre-layout research estimates, not chip measurements.
+2. **The mini-warehouse and traffic cop (M4):** A/B scratchpads hold operands close to the calculator, exact ECP5 DP16KD mapping is 2/2/4/8 blocks for 4/8/16/32 lanes, and the K-loop controller sequences rows and aligns valid/first/last tags. Yosys SAT proves the documented signed 20-bit accumulator bound. The final integrated-tile FPGA matrix reached 101.688/109.325/114.745/115.727 MHz for 4/8/16/32 lanes.
+3. **Four tiles and weight reuse (M5):** four 8-lane tiles form a 2×2 array with a host AXI4-Lite interface. The four-tile ECP5 implementation reached 102.827759 MHz with 8 DP16KD. Weight-stationary reuse cut weight-load writes 75% (240→60), total host writes 44.12% (408→228), and simulated cycles 34.19% (2,632→1,732), or a 1.5196× cycle-throughput ratio in the same four-sample testbench.
+4. **The translator software (M6–M8):** a Python-to-ORCUS compiler, deterministic memory planner, and closed-loop RTL runtime turn quantized models into hardware command/memory schedules and compare outputs with Python golden models. M7 adds bounded integer self-attention; M8 adds multi-head attention, integer RMSNorm, a two-layer FFN, residual paths, and incremental host-managed KV-cache reuse. The accepted M8 profile is d_model=10, 2 heads, head_dim=5, sequence=10, FFN=12; cached probabilities/context matched independent full-prefix recomputation, with 4,950 fewer host writes versus the documented analytical baseline.
+5. **The physical-board blueprint (M9):** a ULX3S-85F / LFE5U-85F-6BG381C board wrapper, reference LPF pin constraints, and 115200-baud USB-UART-to-AXI4-Lite bridge let a laptop issue commands to the 2×2 array. Icarus serial-frame simulation drives real RTL inference and matches the Python MLP oracle. Yosys/nextpnr/ecppack produces a compressed ECP5 bitstream and SHA-256 manifest. This is a board-targeted package; actual board programming and live hardware tests remain unperformed.
+
+These five steps describe the engineering progression, not a claim that all Transformer operations run autonomously in silicon. The quantitative receipts and boundaries below govern every investor-facing claim.
 
 ## 1. Architecture overview
 
@@ -60,19 +71,19 @@ These stages established the signed low-precision arithmetic and software/refere
 
 ### M3 — pipelined Dadda arithmetic
 
-Implemented generated pipelined Dadda reduction cores for 4, 8, 16, and 32 lanes, with streaming/valid-tag alignment and Yosys formal/synthesis validation. The consolidated ORCUS v1.0 exact-head general CI receipt is Run #359 (Actions ID `46344968208`, source `537c962db2e5ed31f155702e676431a926fe7c30`), which passed the Dadda formal/streaming/ECP5 chain alongside the later tile and system checks.
+Implemented generated pipelined Dadda reduction cores for 4, 8, 16, and 32 lanes, with streaming/valid-tag alignment and Yosys formal/synthesis validation. The consolidated ORCUS v1.0 exact-head general CI receipt is Run #359 (Actions ID `46344968208`, source `537c962db2e5ed31f155702e676431a926fe7c30`), which passed the Dadda formal/streaming/ECP5 chain alongside the later tile and system checks. The accepted 32-lane Nangate45 comparison measured mapped area 3,595.522 versus 5,626.698 for direct expression (**−36.10%**) and VCD-annotated total-power estimate 643.7901 versus 1,031.2530 µW (**−37.57%**); the Dadda critical-path delay was 1.57 ns. These are pre-layout standard-cell-library estimates, not silicon measurements. The ECP5 post-route Fmax values for 4/8/16/32 lanes were **335.9086 / 313.2832 / 313.6763 / 324.1491 MHz**. Yosys SAT equivalence, streaming/reset/valid-tag checks, and deterministic 512-vector simulations passed in the accepted regression chain.
 
 ### M4 — inference tile, scratchpads, K-loop, accumulator
 
 M4 introduced the operand scratchpads, K-loop controller, inference tile integration, and accumulator-bound proof. The documented full-depth 20-bit accumulator bound is **[-229,376, +262,144]**, inside signed 20-bit range **[-524,288, +524,287]**. M4.4 uses Yosys SAT to prove accumulator bounds; M4.5 performs integrated inference-tile ECP5 implementation across 4/8/16/32 lanes. The consolidated exact-head Run #359 passed the M4.4 SAT and M4.5 ECP5 regression chain.
 
-An earlier M4.5 accepted report recorded (lanes: LUT4 / FF / DP16KD / Fmax):
+The final accepted M4.5 integrated-tile ECP5 report recorded (lanes: LUT4 / FF / DP16KD / Fmax):
 - 4: 297 / 364 / 2 / 101.688026 MHz
-- 8: 485 / 706 / 2 / 111.756821 MHz
+- 8: 485 / 706 / 2 / 109.325455 MHz
 - 16: 896 / 1,396 / 4 / 114.744690 MHz
-- 32: 1,674 / 2,342 / 8 / 89.944237 MHz
+- 32: 1,648 / 2,601 / 8 / 115.727348 MHz
 
-These are integrated-tile FPGA implementation results from the documented benchmark harness, not physical-board measurements.
+All four integrated configurations met the 100 MHz target in this final accepted report. These are FPGA implementation results from the documented architecture-level harness, not physical-board measurements.
 
 ### M5 — host inference, 2×2 array, scaling
 
@@ -90,6 +101,8 @@ M5.2 ECP5 on LFE5U-85F-6BG381C / CABGA381 / speed grade 6 mapped exactly 8 DP16K
 - 16 grouped: 390 / 48 / 154 = 592
 
 At 16 tiles, compute-only speedup was 4.75× at 128 lanes (29.6875% parallel efficiency); total MLP workload speedup versus one tile was 2.0473×. These are RTL simulation cycles, not physical throughput. The small ECP5 partition passed 1/2/4 tile configurations with DP16KD 2/4/8 and post-route Fmax 130.958618 / 127.048660 / 118.680283 MHz. The 16-tile reports and critical-path/resource diagnostics are recorded in `STATUS.md`; do not generalize a single profile's timing to a different placement or workload.
+
+**M5.3 weight-stationary reuse (four 8-lane tiles).** Across four consecutive 8→8→4 samples, the Icarus/Python-golden regression compared naive weight reload against weights retained in A scratchpads. The naive path used 2,632 cycles and 408 host-write transactions; weight-stationary used 1,732 cycles and 228 host writes. This is **1.5196305×** cycle-throughput ratio (**34.1945% fewer cycles**), **44.1176% fewer total host writes**, and **75% fewer weight-load writes** (240→60). Activation writes remained 60 in both modes; weight commits fell 48→12. All four samples' raw accumulators, final outputs, tile tags, retained A weights, and B-bank activation broadcasts matched the golden model. These are simulated RTL/interface counts, not physical bandwidth measurements.
 
 ### M6 — compiler, planner, RTL runtime, system package
 
@@ -123,7 +136,7 @@ M9 implementation adds:
 
 Board P&R metrics: Yosys mapped 5,520 LUT4, 4,911 TRELLIS_FF, 8 DP16KD; post-route 6,222 TRELLIS_COMB, 4,911 FF, 8 DP16KD. nextpnr achieved Fmax **78.003120 MHz** against the board 25 MHz clock constraint (12.82 ns routed period); timing_met=true. Build tools: Yosys 0.33, nextpnr-ecp5 0.6-3build5, Project Trellis ecppack 1.4-2build4; deterministic seed 1. This result has substantial frequency margin over the 25 MHz clock constraint in the reported implementation, but it is not a measured physical-board clock or external-interface timing result.
 
-**Exact-head status qualification.** Run #41 tested PR source head `f116f34...`; both jobs completed SUCCESS. The board artifact's embedded build metadata records `source_commit=0d2b82c59e1bd3d86a007cfbd618229d67978d41`, the GitHub pull-request merge ref used by the workflow checkout, while the workflow run itself records PR head `f116f34...`. The whitepaper commit itself is a later documentation-only change and is being revalidated by the current exact-head PR workflow; no source/RTL changes were made after Run #41.
+**Exact-head status qualification.** Run #41 tested PR source head `f116f34c5e5cd647abc1460c0693cee556fd0f4a`; both jobs completed SUCCESS. The board artifact's embedded build metadata records `source_commit=0d2b82c59e1bd3d86a007cfbd618229d67978d41`, the GitHub pull-request merge ref used by the workflow checkout, while the workflow run itself records PR head `f116f34...`. The subsequent whitepaper and STATUS founder-guide changes are documentation-only; the final exact-head M9/general/stacked PR workflows must still complete on the resulting documentation head before PR #59 is marked ready or merged.
 
 ## 3. Reproducibility and artifact receipts
 
@@ -133,9 +146,11 @@ Board P&R metrics: Yosys mapped 5,520 LUT4, 4,911 TRELLIS_FF, 8 DP16KD; post-rou
 | M7 attention | 15344844356 | `b75aeb2d0ba7d50587ef70731ac864e16833c5a828ecfd5cc8134f19ae3a465b` |
 | M8 transformer block | 15346524466 | `4d769192e097a32ce9b5cc473cc39f6b3b94cffe63c643b902b81ba8e4dbddaa` |
 | M9 UART E2E (Run #41) | 15351345647 | `eb6a5835258febdc730e5a8b41632f3293e7982708dcf6d16aa4d2eedfa19723` |
+| M9 UART E2E predecessor (Run #32) | 15350561157 | `deccced5bcd435bc6393921e439f6c7d916b987d9c9828d00340edbf1567a860` |
+| M9 ULX3S bitstream predecessor (Run #32) | 15349968099 | `e2ff781f90e31833239ddd3dbd7d1bd80f753e2c6df01117c2eec01701116072` |
 | M9 ULX3S bitstream package (Run #41) | 15350134866 | `6b1cc9be32ac0ecd1f254086001e5d233320bf2f1fc37021315e4b8f7a2d4c74` |
 
-For the M9 board package, the ZIP and every internal manifest entry were independently checked. The UART ZIP was independently checked against GitHub metadata and its result payload inspected. M7/M8 internal-manifest audit receipts are preserved above and in `STATUS.md`. Earlier milestone artifacts and formal/P&R logs are indexed in the execution ledger and the dedicated milestone documents.
+For the M9 board packages from Runs #32 and #41, the ZIP digests matched GitHub metadata, each 17-entry internal file manifest was independently checked for size and SHA-256, and each manifest-file SHA-256 matched the actual manifest bytes. The UART ZIPs from Runs #32 and #41 were independently hashed against GitHub metadata and their result payloads inspected. Run #32's board bitstream SHA-256 is `876f55bc83d26da4cc49ba014b0879df5808aaf78e28567acae77139be8c372a` (421,008 bytes); Run #41's bitstream SHA-256 is `c2ffa6d8d92fa5f8e3b477538abe18225343e36e9677fff81e5a6101125c5073` (399,369 bytes). M7/M8 internal-manifest audit receipts are preserved above and in `STATUS.md`. Earlier milestone artifacts and formal/P&R logs are indexed in the execution ledger and the dedicated milestone documents.
 
 ## 4. Hardware boundary, risks, and next validation
 

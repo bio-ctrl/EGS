@@ -4492,3 +4492,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0049 / M8 THIRD RUNTIME IMPORT FIX COMMITTED — RETEST PENDING (2026-11-30 UTC):** Branch commit `63365f53ba92189017b8594d304c048b27805950` adds the missing `round_divide_away` helper import in the M8 RTL runtime. The M8 runtime now imports the three M7 integer helpers it invokes: `integer_softmax_int4`, `round_shift_away`, and `round_divide_away`. No datapath or fixed-point contract changed. Exact-head CI remains required.
+
+
+> **EGS-0049 / M8 EXACT-HEAD RETEST 3 STARTED (2026-11-30 UTC):** [Run #46352837789](https://github.com/bio-ctrl/EGS/actions/runs/46352837789) triggered at exact source SHA `63365f53ba92189017b8594d304c048b27805950`; initial state `in_progress`. The three missing M7 helper imports are now present. This run repeats the complete M8 golden/compiler/Icarus/benchmark/manifest workflow. Earlier failed attempts remain in the ledger.

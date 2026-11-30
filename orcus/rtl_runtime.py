@@ -338,7 +338,7 @@ module tb;
  wire [1:0] bresp,rresp;
  wire [31:0] rdata;
  integer measured_cycles=0, measuring=0, host_write_transactions=0;
- integer weight_words=0, activation_words=0, dispatches=0, results=0, timeout;
+ integer a_weight_words=0, b_activation_words=0, dispatches=0, results=0, timeout;
  reg [31:0] rv,rv2;
  always @(posedge clk) if(measuring) measured_cycles<=measured_cycles+1;
  orcus_tile_array_2x2 #(.LANES(8),.FIFO_DEPTH(16)) dut(
@@ -373,13 +373,13 @@ module tb;
  task automatic load_a(input integer tile,input integer row,input [31:0] word);
  begin
   wr(32'h0c,(1<<tile)); wr(32'h20,0); wr(32'h1c,row);
-  wr(32'h24,word); wr(32'h28,1); weight_words=weight_words+1;
+  wr(32'h24,word); wr(32'h28,1); a_weight_words=a_weight_words+1;
  end endtask
 
  task automatic load_b(input integer row,input [31:0] word);
  begin
   wr(32'h0c,4'hf); wr(32'h20,1); wr(32'h1c,row);
-  wr(32'h24,word); wr(32'h28,1); activation_words=activation_words+1;
+  wr(32'h24,word); wr(32'h28,1); b_activation_words=b_activation_words+1;
  end endtask
 
  task automatic dispatch(input integer mask,input [15:0] tag,input integer k);
@@ -411,7 +411,7 @@ module tb;
   measuring=0;
   rd(32'h2c,rv); if(rv!==0) $fatal(1,"M7 result FIFO not empty");
   $display("M7_METRICS cycles=%0d host_writes=%0d a_weight_words=%0d b_activation_words=%0d dispatches=%0d results=%0d",
-    measured_cycles,host_write_transactions,weight_words,activation_words,dispatches,results);
+    measured_cycles,host_write_transactions,a_weight_words,b_activation_words,dispatches,results);
   $display("PASS M7 attention RTL stage");
   $finish;
  end

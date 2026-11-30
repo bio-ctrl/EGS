@@ -159,7 +159,7 @@ def run_attention_golden(block: AttentionBlock, tokens: Sequence[Sequence[int]])
         raw_row, score_row = [], []
         allowed = [not block.causal or key <= query for key in range(sequence)]
         for key in range(sequence):
-            raw = _dot(projected["q"][query], projected["k"][key])
+            raw = _dot(projected["q"][query], projected["k"][key]) if allowed[key] else 0
             raw_row.append(raw)
             score_row.append(round_shift_away(raw, block.score_shift) if allowed[key] else 0)
         score_raw.append(tuple(raw_row))

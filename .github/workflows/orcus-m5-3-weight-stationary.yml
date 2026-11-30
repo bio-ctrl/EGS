@@ -4,7 +4,7 @@ on:
   push:
     branches: [research/orcus-m5-3-weight-stationary-reuse]
   pull_request:
-    branches: [research/orcus-m5-2-validated-base]
+    branches: [main, research/orcus-m5-2-validated-base]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 

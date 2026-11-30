@@ -4480,3 +4480,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0049 / M8 EXACT-HEAD RUN #46352517320 FAILED — SECOND IMPORT DEFECT (2026-11-30 UTC):** Run [#46352517320](https://github.com/bio-ctrl/EGS/actions/runs/46352517320) completed FAILURE at exact source SHA `e31337a2b82f309774b436ee38f1a924f0c7bbdb`. Compileall and four of five Python/compiler/golden tests passed. The closed-loop test advanced beyond the prior rounding-helper NameError, then failed at `orcus/rtl_runtime.py` because `integer_softmax_int4` was also referenced but not imported (`NameError`). Benchmark and artifact generation were skipped; no artifact exists. This is a second missing runtime import, not an RTL arithmetic mismatch. Inspected job log 141629047072. Next: add the softmax helper import alongside the rounding helper and rerun exact-head CI.
+
+
+> **EGS-0049 / M8 SECOND RUNTIME IMPORT FIX COMMITTED — RETEST PENDING (2026-11-30 UTC):** Branch commit `52e0b0b3c891fb570a5d0ee592ba677906426c48` adds the missing `integer_softmax_int4` import next to `round_shift_away` in `orcus/rtl_runtime.py`. This resolves the NameError identified in Run #46352517320; no score arithmetic or RTL changes were made. A new exact-head CI run is required.

@@ -4409,3 +4409,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0048 M7 BRANCH CREATED (2026-11-29 UTC):** Created `research/orcus-m7-transformer-attention` directly from latest `main` at `b244f83ecd745702a24a244f0635590974beb6c2` (the EGS-0048 tracking-issue STATUS commit). Branch creation succeeded and branch head initially equals main. PR #50 was checked before branch creation and remains OPEN/unmerged at historical head `6da6d40ae35f138d7a37f18722efb8e3c00d7c68`. No historical branch was changed. Ceres was not accessed; NEM remains isolated. **Status: M7 branch established; source inspection/design next.**
+
+
+> **EGS-0048 M7 BRANCH SYNCHRONIZED TO CURRENT MAIN (2026-11-29 UTC):** The dedicated branch was fast-forwarded without force from `b244f83ecd745702a24a244f0635590974beb6c2` to latest `main` `73290da729c3268a915756f8086d883909b13e5d`, incorporating the branch-creation handoff record. Branch and main now share the same starting SHA. This is a clean M7 branch from the current documented baseline; implementation commits will be isolated here. No historical branch/PR #50 was modified. Next: inspect compiler, planner, runtime, 2×2 RTL interface, tests and CI before specifying exact fixed-point and scheduling contracts.

@@ -37,7 +37,7 @@
 - **Evidence boundary:** these are same-testbench simulated cycles and host-interface transaction counts, not measured physical bandwidth or application throughput.
 
 **Step 4 — The Translator Software (M6–M8)**
-- Built the software path that turns a quantized Python model into instructions and memory layouts the ORCUS hardware can execute: model validation/packing, compiler command generation, memory planning, and a closed-loop RTL runtime checked against Python golden results.
+- Built the software path that turns quantized Python models into instructions and memory layouts ORCUS can execute: model validation/packing, compiler command generation, memory planning, and a closed-loop RTL runtime that executes multi-layer MLPs and checks outputs bit-for-bit against Python golden results.
 - M7 added a bounded integer self-attention path. M8 expanded this to a complete quantized Transformer block: multi-head attention, integer RMSNorm, a two-layer feed-forward network, residual paths, and incremental key/value-cache reuse.
 - The accepted M8 profile was d_model=10, 2 heads, head_dim=5, sequence length 10, and FFN width 12. Cached execution matched an independent full-prefix recomputation exactly for the tested probabilities and context. Host-managed KV-cache reuse avoided **4,950 host-write transactions** versus the documented analytical full-prefix traffic baseline.
 - **Evidence boundary:** the compiler/runtime and Transformer control/orchestration are software plus RTL simulation; the KV cache is host-managed, not a claim of a fully autonomous on-chip Transformer engine. The 4,950-write comparison is analytical, not a separately timed baseline.

@@ -1,0 +1,67 @@
+name: ORCUS M8 Full Quantized Transformer Block
+
+on:
+  push:
+    branches: [research/orcus-m8-transformer-block]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  transformer:
+    name: M8 tiled multi-head Transformer golden + Icarus runtime + benchmark
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+          iverilog -V
+      - name: Compile all ORCUS Python modules
+        run: python -m compileall -q orcus tests
+      - name: Run deterministic M8 golden and closed-loop Icarus regression
+        run: python -m unittest discover -s tests -p 'test_m8_transformer_block.py' -v
+      - name: Run M8 system benchmark and package evidence
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from orcus.transformer_benchmark import run_transformer_benchmark
+          report = run_transformer_benchmark('/tmp/orcus-m8-transformer-evidence', source_commit=os.environ['GITHUB_SHA'])
+          if report['status'] != 'PASS' or not report['exact_numerical_equivalence']:
+              raise SystemExit('M8 benchmark failed exact numerical equivalence')
+          print(json.dumps(report, indent=2, sort_keys=True))
+          PY
+      - name: Verify internal SHA-256 manifest
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('/tmp/orcus-m8-transformer-evidence')
+          manifest = json.loads((root / 'manifest.json').read_text())
+          for rel, expected in manifest['files_sha256'].items():
+              actual = hashlib.sha256((root / rel).read_bytes()).hexdigest()
+              if actual != expected:
+                  raise SystemExit(f'SHA-256 mismatch: {rel}')
+          if manifest['source_commit'] != '${{ github.sha }}':
+              raise SystemExit('manifest source SHA mismatch')
+          print(json.dumps(manifest, indent=2, sort_keys=True))
+          PY
+      - name: Upload M8 Transformer and KV-cache evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m8-transformer-block-evidence
+          path: /tmp/orcus-m8-transformer-evidence
+          if-no-files-found: warn

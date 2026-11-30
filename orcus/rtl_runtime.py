@@ -610,3 +610,158 @@ def run_attention_package(package: dict, output_dir: str | Path | None = None) -
     finally:
         if temp_context is not None:
             temp_context.cleanup()
+
+def run_transformer_package(package: dict, output_dir: str | Path | None = None) -> dict:
+    """Execute tiled M8 QKV, per-head scores/context and FFN on the existing RTL."""
+    import math
+    import tempfile
+    from orcus.transformer_block import (
+        TransformerBlock, compile_transformer_block, rms_norm_int4,
+        saturate_int4, _scaled_score,
+    )
+    from orcus.model_compiler import DenseLayer, Network, compile_network
+    from orcus.attention_kernel import integer_softmax_int4, round_divide_away, round_shift_away
+
+    if package.get("schema") != "orcus-m8-transformer-block-v1":
+        raise ValueError("unsupported M8 package schema")
+    c = package["config"]
+    block = TransformerBlock(
+        name=c["name"], num_heads=c["num_heads"],
+        q_weights=tuple(tuple(x) for x in c["q_weights"]),
+        k_weights=tuple(tuple(x) for x in c["k_weights"]),
+        v_weights=tuple(tuple(x) for x in c["v_weights"]),
+        ffn1_weights=tuple(tuple(x) for x in c["ffn1_weights"]),
+        ffn2_weights=tuple(tuple(x) for x in c["ffn2_weights"]),
+        projection_shift=c["projection_shift"], score_shift=c["score_shift"],
+        ffn1_shift=c["ffn1_shift"], ffn2_shift=c["ffn2_shift"],
+        gamma_attn=tuple(c["gamma_attn"]), gamma_ffn=tuple(c["gamma_ffn"]), causal=c["causal"])
+    tokens = tuple(tuple(x) for x in package["input_tokens"])
+    canonical = compile_transformer_block(block, tokens, package.get("source_commit", ""))
+    if canonical["golden"] != package.get("golden") or canonical["memory_plan"] != package.get("memory_plan"):
+        raise ValueError("M8 package differs from canonical golden or memory plan")
+    seq, width = len(tokens), len(tokens[0])
+    hd = width // block.num_heads
+    temp = None
+    if output_dir is None:
+        temp = tempfile.TemporaryDirectory(prefix="orcus-m8-runtime-")
+        root = Path(temp.name)
+    else:
+        root = Path(output_dir)
+        root.mkdir(parents=True, exist_ok=True)
+    reports = {}
+    totals = {"cycles": 0, "host_writes": 0, "weight_words": 0,
+              "activation_words": 0, "dispatches": 0, "results": 0}
+
+    def execute(name, sub):
+        rep = run_compiled_package(sub, output_dir=root / name)
+        if rep["status"] != "PASS":
+            raise RuntimeError(f"M8 subpackage {name} did not pass")
+        for key in totals:
+            totals[key] += rep["metrics"][key]
+        reports[name] = rep
+        return rep
+
+    try:
+        actual = {}
+        for stage in ("q", "k", "v"):
+            rep = execute("projection_" + stage, package["subpackages"]["projection_" + stage])
+            actual[stage] = rep["layers"][0]["requantized_activations"]
+        qrows, krows, vrows = actual["q"], actual["k"], actual["v"]
+        # Append each K/V token once; later score/context packages consume this cache.
+        cache_k, cache_v, trace = [], [], []
+        for t in range(seq):
+            cache_k.append(tuple(krows[t]))
+            cache_v.append(tuple(vrows[t]))
+            trace.append({"token": t, "cache_length": t + 1,
+                          "appended_k_features": width, "appended_v_features": width,
+                          "read_k_features": (t + 1) * width, "read_v_features": (t + 1) * width})
+        scores = [[[0] * seq for _ in range(seq)] for _ in range(block.num_heads)]
+        probabilities = [[[0] * seq for _ in range(seq)] for _ in range(block.num_heads)]
+        contexts = [[0] * width for _ in range(seq)]
+        for head in range(block.num_heads):
+            lo, hi = head * hd, (head + 1) * hd
+            score_net = Network(f"{block.name}-score-h{head}", (
+                DenseLayer("score", tuple(tuple(r[lo:hi]) for r in cache_k), 1, 0, False),))
+            score_pkg = compile_network(score_net, [tuple(r[lo:hi]) for r in qrows],
+                                        source_commit=package.get("source_commit", ""))
+            score_rep = execute(f"score_head_{head}", score_pkg)
+            raw_scores = score_rep["layers"][0]["raw_results"]
+            for query in range(seq):
+                allowed = [not block.causal or key <= query for key in range(seq)]
+                scaled = [0] * seq
+                for key in range(seq):
+                    if allowed[key]:
+                        scaled[key] = round_shift_away(_scaled_score(raw_scores[query][key], hd),
+                                                       block.score_shift)
+                probabilities[head][query] = list(integer_softmax_int4(scaled, allowed))
+                scores[head][query] = scaled
+            vhead = [tuple(r[lo:hi]) for r in cache_v]
+            context_weights = tuple(tuple(vhead[t][f] for t in range(seq)) for f in range(hd))
+            context_net = Network(f"{block.name}-context-h{head}", (
+                DenseLayer("context", context_weights, 1, 0, False),))
+            context_pkg = compile_network(context_net, probabilities[head],
+                                          source_commit=package.get("source_commit", ""))
+            context_rep = execute(f"context_head_{head}", context_pkg)
+            raw_context = context_rep["layers"][0]["raw_results"]
+            for query in range(seq):
+                for f in range(hd):
+                    contexts[query][lo + f] = saturate_int4(round_divide_away(raw_context[query][f], 7))
+
+        residual1 = [[saturate_int4(x + y) for x, y in zip(t, ctx)] for t, ctx in zip(tokens, contexts)]
+        norm1 = [tuple(rms_norm_int4(row, block.gamma_attn)) for row in residual1]
+        ffn_net = Network(block.name + "-FFN", (
+            DenseLayer("ffn_expand_relu", block.ffn1_weights, 1, block.ffn1_shift, True),
+            DenseLayer("ffn_contract", block.ffn2_weights, 1, block.ffn2_shift, False)))
+        ffn_pkg = compile_network(ffn_net, norm1, source_commit=package.get("source_commit", ""))
+        ffn_rep = execute("ffn", ffn_pkg)
+        ffn_hidden = ffn_rep["layers"][0]["requantized_activations"]
+        ffn_output = ffn_rep["layers"][-1]["requantized_activations"]
+        residual2 = [[saturate_int4(x + y) for x, y in zip(a, b)] for a, b in zip(norm1, ffn_output)]
+        output = [list(rms_norm_int4(row, block.gamma_ffn)) for row in residual2]
+        g = package["golden"]
+        checks = {
+            "q_projection": actual["q"] == g["q"], "k_projection": actual["k"] == g["k"],
+            "v_projection": actual["v"] == g["v"], "scores": scores == g["scores"],
+            "probabilities": probabilities == g["probabilities"], "context": contexts == g["context"], "full_prefix_recompute": g["full_prefix_recompute_match"],
+            "residual1": residual1 == g["residual1"], "norm1": [list(x) for x in norm1] == g["norm1"],
+            "ffn_hidden": ffn_hidden == g["ffn_hidden"], "ffn_output": ffn_output == g["ffn_output"],
+            "residual2": residual2 == g["residual2"], "output": output == g["output"],
+        }
+        if not all(checks.values()):
+            raise RuntimeError("M8 closed-loop RTL/golden mismatch: " + repr(checks))
+        triangular = seq * (seq + 1) // 2
+        groups, kwords = math.ceil(width / 4), math.ceil(width / 8)
+        a_words = width * kwords
+        writes_for_prefix = lambda n: a_words * 5 + n * kwords * 5 + n * groups * 5 + n * width
+        cached_kv_writes = 2 * writes_for_prefix(seq)
+        baseline_kv_writes = 2 * sum(writes_for_prefix(n) for n in range(1, seq + 1))
+        report = {
+            "schema": "orcus-m8-transformer-runtime-v1", "status": "PASS",
+            "source_commit": package.get("source_commit", ""), "shape": g["shape"],
+            "checks": checks, "simulated_cycles": totals["cycles"],
+            "host_write_transactions": totals["host_writes"], "metrics": totals,
+            "q": actual["q"], "k": actual["k"], "v": actual["v"],
+            "scores": scores, "probabilities": probabilities, "context": contexts,
+            "residual1": residual1, "norm1": [list(x) for x in norm1],
+            "ffn_hidden": ffn_hidden, "ffn_output": ffn_output,
+            "residual2": residual2, "output": output,
+            "kv_cache": {
+                "placement": "host-managed reference cache; not on-chip SRAM",
+                "append_elements": 2 * seq * width,
+                "read_elements": sum(2 * width * (i + 1 if block.causal else seq) for i in range(seq)),
+                "tokens_projected_once": seq, "baseline_full_prefix_tokens_projected": triangular,
+                "kv_projection_host_writes_cached": cached_kv_writes,
+                "kv_projection_host_writes_full_prefix_baseline": baseline_kv_writes,
+                "host_write_transactions_saved": baseline_kv_writes - cached_kv_writes,
+                "cache_trace": trace,
+            },
+            "subpackages": {n: {"metrics": r["metrics"], "layers": len(r["layers"])} for n, r in reports.items()},
+            "golden_match": True,
+        }
+        if output_dir is not None:
+            (root / "runtime_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+        return report
+    finally:
+        if temp is not None:
+            temp.cleanup()
+

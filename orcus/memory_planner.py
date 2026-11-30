@@ -265,3 +265,46 @@ def analyze_attention_package(package: dict) -> dict:
         "weight_stationary_reuse": True,
         "schedule_valid": True,
     }
+
+def analyze_transformer_package(package: dict) -> dict:
+    """Validate all M8 M6 subpackages and derive tiled host-managed KV-cache metrics."""
+    from math import ceil
+    config, tokens, subs = package.get("config"), package.get("input_tokens"), package.get("subpackages")
+    if not isinstance(config, dict) or not isinstance(tokens, list) or not isinstance(subs, dict):
+        raise ValueError("M8 package requires config, input_tokens, and subpackages")
+    seq, width = len(tokens), len(config.get("q_weights", []))
+    heads, hidden = config.get("num_heads"), len(config.get("ffn1_weights", []))
+    if not 1 <= width <= 256 or not 1 <= seq <= 256 or not 1 <= hidden <= 256:
+        raise ValueError("M8 dimensions must be in [1,256]")
+    if type(heads) is not int or heads < 1 or width % heads:
+        raise ValueError("M8 head count must divide d_model")
+    if any(len(row) != width for row in tokens):
+        raise ValueError("M8 token width mismatch")
+    required = {"projection_q", "projection_k", "projection_v", "ffn"}
+    required.update(f"score_head_{h}" for h in range(heads))
+    required.update(f"context_head_{h}" for h in range(heads))
+    if set(subs) != required:
+        raise ValueError("M8 subpackage set does not match QKV, heads and FFN")
+    for name, sub in subs.items():
+        if sub.get("memory_plan", {}).get("schedule_valid") is not True:
+            raise ValueError(f"M8 subpackage {name} has no valid M6 schedule")
+    hd = width // heads
+    plans = {name: sub["memory_plan"] for name, sub in subs.items()}
+    totals = {key: sum(p.get(key, 0) for p in plans.values()) for key in
+              ("host_write_transactions", "dispatches", "result_pops", "a_weight_words", "b_activation_broadcast_words")}
+    return {
+        "schedule_valid": True, "tile_count": 4, "lanes_per_tile": 8, "scratchpad_rows": 512,
+        "sequence_length": seq, "d_model": width, "num_heads": heads, "head_dim": hd,
+        "ffn_hidden": hidden, "feature_output_groups": ceil(width / 4),
+        "input_k_rows": ceil(width / 8),
+        "kv_cache": {
+            "placement": "host-managed reference cache",
+            "layout": "head-major / token-page / 8-feature-word tiles",
+            "tile_count": 2 * heads * ceil(hd / 8) * ceil(seq / 512),
+            "sequence_pages": ceil(seq / 512),
+            "append_elements": 2 * seq * width,
+            "read_elements": sum(2 * width * (i + 1 if config.get("causal") else seq) for i in range(seq)),
+        },
+        "subpackages": plans, "totals": totals,
+    }
+

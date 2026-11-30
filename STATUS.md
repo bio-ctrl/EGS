@@ -4489,3 +4489,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0049 / M8 EXACT-HEAD RUN #46352676057 FAILED — THIRD RUNTIME IMPORT DEFECT (2026-11-30 UTC):** Run [#46352676057](https://github.com/bio-ctrl/EGS/actions/runs/46352676057) completed FAILURE at exact source SHA `52e0b0b3c891fb570a5d0ee592ba677906426c48`. Compileall and four non-runtime tests passed; closed-loop execution advanced through the prior missing imports and then failed when context requantization referenced `round_divide_away` without importing it. Benchmark and artifact checks were skipped; no evidence artifact exists. Log inspected from job 141629533358. Next: import `round_divide_away` together with the existing M7 integer helpers and rerun. Preserve both prior failures and this diagnostic.
+
+
+> **EGS-0049 / M8 THIRD RUNTIME IMPORT FIX COMMITTED — RETEST PENDING (2026-11-30 UTC):** Branch commit `63365f53ba92189017b8594d304c048b27805950` adds the missing `round_divide_away` helper import in the M8 RTL runtime. The M8 runtime now imports the three M7 integer helpers it invokes: `integer_softmax_int4`, `round_shift_away`, and `round_divide_away`. No datapath or fixed-point contract changed. Exact-head CI remains required.

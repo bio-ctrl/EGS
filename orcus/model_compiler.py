@@ -348,3 +348,9 @@ def compile_attention_block(block, tokens, source_commit: str = "") -> dict:
     """Compile an M7 quantized self-attention block using the ORCUS attention compiler."""
     from orcus.attention_kernel import compile_attention_block as compile_attention
     return compile_attention(block, tokens, source_commit=source_commit)
+
+def compile_transformer_block(block, tokens, source_commit: str = "") -> dict:
+    """Compile an M8 tiled multi-head quantized Transformer block."""
+    from orcus.transformer_block import compile_transformer_block as compile_block
+    return compile_block(block, tokens, source_commit=source_commit)
+

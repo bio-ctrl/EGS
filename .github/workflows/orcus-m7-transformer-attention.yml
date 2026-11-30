@@ -1,0 +1,63 @@
+name: ORCUS M7 Transformer Self-Attention
+
+on:
+  push:
+    branches: [research/orcus-m7-transformer-attention]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  attention:
+    name: M7 integer attention golden + Icarus runtime + benchmark
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+          iverilog -V
+      - name: Compile all ORCUS Python modules
+        run: python -m compileall -q orcus tests
+      - name: Run deterministic M7 golden and Icarus regression
+        run: python -m unittest discover -s tests -p 'test_m7_transformer_attention.py' -v
+      - name: Run M7 benchmark and package evidence
+        run: |
+          python - <<'PY'
+          import json, os
+          from orcus.attention_benchmark import run_attention_benchmark
+          report = run_attention_benchmark('/tmp/orcus-m7-attention-package', source_commit=os.environ['GITHUB_SHA'])
+          if report['status'] != 'PASS' or not report['exact_numerical_equivalence']:
+              raise SystemExit('M7 benchmark did not pass exact numerical equivalence')
+          print(json.dumps(report, indent=2, sort_keys=True))
+          PY
+      - name: Verify internal artifact manifest digests
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib
+          root = pathlib.Path('/tmp/orcus-m7-attention-package')
+          manifest = json.loads((root / 'manifest.json').read_text())
+          for rel, expected in manifest['files_sha256'].items():
+              actual = hashlib.sha256((root / rel).read_bytes()).hexdigest()
+              if actual != expected:
+                  raise SystemExit(f'SHA-256 mismatch: {rel}')
+          print(json.dumps(manifest, indent=2, sort_keys=True))
+          PY
+      - name: Upload M7 attention benchmark and runtime evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m7-transformer-attention-evidence
+          path: /tmp/orcus-m7-attention-package
+          if-no-files-found: warn

@@ -4474,3 +4474,6 @@ Run #262 is the immutable **combinational** Fused Dadda baseline; Run #267 is th
 
 
 > **EGS-0049 / M8 RUNTIME IMPORT FIX COMMITTED — RETEST PENDING (2026-11-30 UTC):** M8 branch commit `e31337a2b82f309774b436ee38f1a924f0c7bbdb` imports the existing `round_shift_away` integer helper from `orcus.attention_kernel` in the M8 closed-loop runtime. This resolves the exact NameError recorded for Run #46352347834; no arithmetic or RTL behavior was changed. A fresh exact-head run is required before claiming the Icarus integration passes.
+
+
+> **EGS-0049 / M8 EXACT-HEAD RETEST STARTED (2026-11-30 UTC):** Dedicated [Run #46352517320](https://github.com/bio-ctrl/EGS/actions/runs/46352517320) triggered at corrected runtime head `e31337a2b82f309774b436ee38f1a924f0c7bbdb`; initial state `in_progress`. This run re-executes the full M8 deterministic regression, closed-loop Icarus stages, benchmark, internal SHA-256 verification and artifact upload. Prior failed Run #46352347834 remains preserved.

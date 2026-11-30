@@ -18,7 +18,8 @@ module orcus_uart_axi4_lite_bridge #(
     output wire busy, output reg error_sticky
 );
     localparam [2:0] ST_RX=3'd0, ST_WRITE=3'd1, ST_WRITE_RESP=3'd2,
-                     ST_READ_ADDR=3'd3, ST_READ_RESP=3'd4, ST_REPLY=3'd5;
+                     ST_READ_ADDR=3'd3, ST_READ_RESP=3'd4, ST_REPLY_DELAY=3'd5, ST_REPLY=3'd6;
+    localparam integer HALF_BIT=CLKS_PER_BIT/2;
     reg [2:0] state;
     reg [3:0] frame_index;
     reg [7:0] frame [0:8];
@@ -26,6 +27,7 @@ module orcus_uart_axi4_lite_bridge #(
     reg awvalid_reg, wvalid_reg, bready_reg, arvalid_reg, rready_reg;
     reg [7:0] reply [0:6];
     reg [2:0] reply_index;
+    reg [15:0] reply_delay_count;
     reg [7:0] tx_data;
     reg tx_start;
     wire tx_busy, tx_done;
@@ -57,7 +59,7 @@ module orcus_uart_axi4_lite_bridge #(
             awaddr_reg<=0; wdata_reg<=0; araddr_reg<=0;
             awvalid_reg<=0; wvalid_reg<=0; bready_reg<=0;
             arvalid_reg<=0; rready_reg<=0;
-            reply_index<=0; tx_data<=8'h00; tx_start<=0;
+            reply_index<=0; reply_delay_count<=0; tx_data<=8'h00; tx_start<=0;
             error_sticky<=0;
             for(n=0;n<9;n=n+1) frame[n]<=0;
             for(n=0;n<7;n=n+1) reply[n]<=0;
@@ -106,7 +108,8 @@ module orcus_uart_axi4_lite_bridge #(
                     reply[2]<=0; reply[3]<=0; reply[4]<=0; reply[5]<=0;
                     reply[6]<=8'h5A ^ {6'd0,m_bresp};
                     reply_index<=0;
-                    state<=ST_REPLY;
+                    reply_delay_count<=HALF_BIT;
+                    state<=ST_REPLY_DELAY;
                 end
                 ST_READ_ADDR: if(arvalid_reg && m_arready) begin
                     arvalid_reg<=0; rready_reg<=1;
@@ -121,7 +124,12 @@ module orcus_uart_axi4_lite_bridge #(
                     reply[6]<=8'h5A ^ {6'd0,m_rresp} ^ m_rdata[7:0] ^
                               m_rdata[15:8] ^ m_rdata[23:16] ^ m_rdata[31:24];
                     reply_index<=0;
-                    state<=ST_REPLY;
+                    reply_delay_count<=HALF_BIT;
+                    state<=ST_REPLY_DELAY;
+                end
+                ST_REPLY_DELAY: begin
+                    if(reply_delay_count!=0) reply_delay_count<=reply_delay_count-1'b1;
+                    else state<=ST_REPLY;
                 end
                 ST_REPLY: begin
                     if(tx_done) begin

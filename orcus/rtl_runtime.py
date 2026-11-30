@@ -620,6 +620,7 @@ def run_transformer_package(package: dict, output_dir: str | Path | None = None)
         saturate_int4, _scaled_score,
     )
     from orcus.model_compiler import DenseLayer, Network, compile_network
+    from orcus.attention_kernel import round_shift_away
 
     if package.get("schema") != "orcus-m8-transformer-block-v1":
         raise ValueError("unsupported M8 package schema")

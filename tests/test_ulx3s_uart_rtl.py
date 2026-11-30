@@ -67,25 +67,23 @@ module tb;
     end
   endtask
 
-  task automatic uart_recv_byte(input integer byte_index);
-    reg [7:0] sampled;
+  task automatic uart_recv_byte(output reg [7:0] value);
     integer bitn, waited;
     begin
-      sampled=0;
+      value=0;
       waited=0;
       while(uart_tx!==1'b0 && waited<30000) begin
-        @(posedge clk); waited=waited+1;
+        @(negedge clk); waited=waited+1;
       end
       if(waited>=30000) $fatal(1,"UART reply timeout");
-      repeat(108) @(posedge clk);
-      if(uart_tx!==1'b0) $fatal(1,"UART start bit malformed");
+      repeat(108) @(negedge clk);
+      if(uart_tx!==1'b0) $fatal(1,"UART start bit malformed %b",uart_tx);
       for(bitn=0;bitn<8;bitn=bitn+1) begin
-        repeat(217) @(posedge clk);
-        sampled[bitn]=uart_tx;
+        repeat(217) @(negedge clk);
+        value[bitn]=uart_tx;
       end
-      repeat(217) @(posedge clk);
-      if(uart_tx!==1'b1) $fatal(1,"UART stop bit malformed");
-      reply[byte_index]=sampled;
+      repeat(217) @(negedge clk);
+      if(uart_tx!==1'b1) $fatal(1,"UART stop bit malformed %b",uart_tx);
     end
   endtask
 
@@ -121,8 +119,8 @@ module tb;
     reg [7:0] check;
     begin
       for(n=0;n<7;n=n+1) begin
-        uart_recv_byte(n);
-        $display("DBG RX_REPLY_BYTE n=%0d value=%02h t=%0t",n,reply[n],$time);
+        uart_recv_byte(reply[n]);
+        $display("UART_REPLY_BYTE n=%0d value=%02h t=%0t",n,reply[n],$time);
       end
       check=reply[0]^reply[1]^reply[2]^reply[3]^reply[4]^reply[5];
       if(reply[0]!==8'h5A) $fatal(1,"bad reply sync %h",reply[0]);

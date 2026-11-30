@@ -46,12 +46,6 @@ module tb;
   integer i;
   always @(posedge clk) begin
     cycle_count<=cycle_count+1;
-    if(dut.u_uart_bridge.tx_start)
-      $display("DBG TX_REQUEST t=%0t data=%02h reply0=%02h index=%0d state=%0d",$time,
-        dut.u_uart_bridge.tx_data,dut.u_uart_bridge.reply[0],
-        dut.u_uart_bridge.reply_index,dut.u_uart_bridge.state);
-    if(dut.u_uart_bridge.u_tx.done)
-      $display("DBG TX_DONE t=%0t index=%0d",$time,dut.u_uart_bridge.reply_index);
   end
 
   orcus_ulx3s_top dut(
@@ -83,7 +77,6 @@ module tb;
       for(bitn=0;bitn<8;bitn=bitn+1) begin
         repeat(217) @(negedge clk);
         sampled_byte[bitn]=uart_tx;
-        $display("UART_SAMPLE bit=%0d value=%b t=%0t",bitn,uart_tx,$time);
       end
       repeat(217) @(negedge clk);
       if(uart_tx!==1'b1) $fatal(1,"UART stop bit malformed %b",uart_tx);
@@ -124,7 +117,6 @@ module tb;
       for(n=0;n<7;n=n+1) begin
         uart_recv_byte();
         reply[n]=sampled_byte;
-        $display("UART_REPLY_BYTE n=%0d value=%02h t=%0t",n,reply[n],$time);
       end
       check=reply[0]^reply[1]^reply[2]^reply[3]^reply[4]^reply[5];
       if(reply[0]!==8'h5A) $fatal(1,"bad reply sync %h",reply[0]);
@@ -140,6 +132,20 @@ module tb;
     end
   endtask
 
+  task automatic send_write_no_reply(input [15:0] address,input [31:0] data);
+    integer waited;
+    begin
+      send_frame(8'h81,address,data);
+      waited=0;
+      while(dut.u_uart_bridge.busy && waited<1000) begin
+        @(posedge clk); waited=waited+1;
+      end
+      if(waited>=1000) $fatal(1,"UART no-reply write did not complete");
+      if(dut.u_uart_bridge.error_sticky)
+        $fatal(1,"UART no-reply AXI write reported an error");
+    end
+  endtask
+
   task automatic send_read(input [15:0] address,output [31:0] data);
     begin
       send_frame(8'h02,address,0);
@@ -150,21 +156,21 @@ module tb;
 
   task automatic load_a(input integer tile,input [31:0] word);
     begin
-      send_write(16'h000C,(1<<tile));
-      send_write(16'h0020,0);
-      send_write(16'h001C,0);
-      send_write(16'h0024,word);
-      send_write(16'h0028,1);
+      send_write_no_reply(16'h000C,(1<<tile));
+      send_write_no_reply(16'h0020,0);
+      send_write_no_reply(16'h001C,0);
+      send_write_no_reply(16'h0024,word);
+      send_write_no_reply(16'h0028,1);
     end
   endtask
 
   task automatic load_b(input [3:0] mask,input [31:0] word);
     begin
-      send_write(16'h000C,mask);
-      send_write(16'h0020,1);
-      send_write(16'h001C,0);
-      send_write(16'h0024,word);
-      send_write(16'h0028,1);
+      send_write_no_reply(16'h000C,mask);
+      send_write_no_reply(16'h0020,1);
+      send_write_no_reply(16'h001C,0);
+      send_write_no_reply(16'h0024,word);
+      send_write_no_reply(16'h0028,1);
     end
   endtask
 
@@ -196,7 +202,7 @@ module tb;
       send_read(16'h0034,meta);
       if(meta!==((tile<<16)|tag))
         $fatal(1,"UART result metadata tile=%0d got=%h expected=%h",tile,meta,((tile<<16)|tag));
-      send_write(16'h0038,1);
+      send_write_no_reply(16'h0038,1);
     end
   endtask
 

@@ -137,7 +137,7 @@ def _attention(q_rows, k_rows, v_rows, heads, score_shift, causal):
             p = integer_softmax_int4(score_row, allowed)
             scores[head][query], probs[head][query] = score_row, list(p)
             for feature in range(hd):
-                values = [cache_v[key][lo + feature] for key in range(seq)]
+                values = [cache_v[key][lo + feature] if key < len(cache_v) else 0 for key in range(seq)]
                 contexts[query][lo + feature] = saturate_int4(round_divide_away(_dot(values, p), PROBABILITY_SUM))
         trace.append({"token": query, "cache_length": query + 1 if causal else seq,
                       "appended_k_features": width if causal else 0,

@@ -304,3 +304,309 @@ def run_compiled_package(package: dict, output_dir: str | Path | None = None) ->
     finally:
         if temp_context is not None:
             temp_context.cleanup()
+
+
+def _build_attention_stage_testbench(operations: list[dict]) -> str:
+    """Build one isolated Icarus phase using the existing four-tile AXI-style RTL."""
+    commands = []
+    stage_ids = {"projection_q": 1, "projection_k": 2, "projection_v": 3, "score": 4, "context": 5}
+    for item in operations:
+        op = item["op"]
+        if op == "LOAD_A":
+            commands.append(f"  load_a({item['tile']},{item['row']},32'h{item['word']:08x});")
+        elif op == "BROADCAST_B":
+            commands.append(f"  load_b({item['row']},32'h{item['word']:08x});")
+        elif op == "DISPATCH":
+            commands.append(f"  dispatch({item['tile_mask']},{item['command_tag']},{item['k_length']});")
+            commands.append(f"  wait_fifo({item['tile_mask'].bit_count()});")
+        elif op == "COLLECT":
+            stage_id = stage_ids[item["stage"]]
+            for tile in item["expected_tiles"]:
+                commands.append(
+                    f"  pop_capture({stage_id},{item['query']},{item['token']},{tile},{item['command_tag']});"
+                )
+        else:
+            raise ValueError(f"unsupported M7 runtime operation {op!r}")
+    template = r"""
+module tb;
+ reg clk=0; always #5 clk=~clk;
+ reg reset=1;
+ reg [31:0] awaddr=0,wdata=0,araddr=0;
+ reg [3:0] wstrb=15;
+ reg awvalid=0,wvalid=0,bready=0,arvalid=0,rready=0;
+ wire awready,wready,bvalid,arready,rvalid,irq;
+ wire [1:0] bresp,rresp;
+ wire [31:0] rdata;
+ integer measured_cycles=0, measuring=0, host_write_transactions=0;
+ integer weight_words=0, activation_words=0, dispatches=0, results=0, timeout;
+ reg [31:0] rv,rv2;
+ always @(posedge clk) if(measuring) measured_cycles<=measured_cycles+1;
+ orcus_tile_array_2x2 #(.LANES(8),.FIFO_DEPTH(16)) dut(
+  .clk(clk),.reset(reset),
+  .s_awaddr(awaddr),.s_awvalid(awvalid),.s_awready(awready),
+  .s_wdata(wdata),.s_wstrb(wstrb),.s_wvalid(wvalid),.s_wready(wready),
+  .s_bresp(bresp),.s_bvalid(bvalid),.s_bready(bready),
+  .s_araddr(araddr),.s_arvalid(arvalid),.s_arready(arready),
+  .s_rdata(rdata),.s_rresp(rresp),.s_rvalid(rvalid),.s_rready(rready),.irq(irq));
+
+ task automatic wr(input [31:0] a,input [31:0] d);
+ begin
+  @(negedge clk); awaddr=a; wdata=d; awvalid=1; wvalid=1;
+  while(!(awready&&wready)) @(negedge clk);
+  @(posedge clk); @(negedge clk); awvalid=0; wvalid=0;
+  while(!bvalid) @(posedge clk);
+  if(bresp!=0) $fatal(1,"BRESP addr=%h",a);
+  @(negedge clk); bready=1; @(posedge clk); @(negedge clk); bready=0;
+  host_write_transactions=host_write_transactions+1;
+ end endtask
+
+ task automatic rd(input [31:0] a,output [31:0] d);
+ begin
+  @(negedge clk); araddr=a; arvalid=1;
+  while(!arready) @(negedge clk);
+  @(posedge clk); @(negedge clk); arvalid=0;
+  while(!rvalid) @(posedge clk);
+  d=rdata; if(rresp!=0) $fatal(1,"RRESP addr=%h",a);
+  @(negedge clk); rready=1; @(posedge clk); @(negedge clk); rready=0;
+ end endtask
+
+ task automatic load_a(input integer tile,input integer row,input [31:0] word);
+ begin
+  wr(32'h0c,(1<<tile)); wr(32'h20,0); wr(32'h1c,row);
+  wr(32'h24,word); wr(32'h28,1); weight_words=weight_words+1;
+ end endtask
+
+ task automatic load_b(input integer row,input [31:0] word);
+ begin
+  wr(32'h0c,4'hf); wr(32'h20,1); wr(32'h1c,row);
+  wr(32'h24,word); wr(32'h28,1); activation_words=activation_words+1;
+ end endtask
+
+ task automatic dispatch(input integer mask,input [15:0] tag,input integer k);
+ begin
+  wr(32'h0c,mask); wr(32'h10,{16'd0,tag});
+  wr(32'h14,0); wr(32'h18,k); wr(32'h00,1); dispatches=dispatches+1;
+ end endtask
+
+ task automatic wait_fifo(input integer expected);
+ begin
+  timeout=0; rd(32'h2c,rv);
+  while(rv<expected && timeout<500) begin timeout=timeout+1; rd(32'h2c,rv); end
+  if(rv<expected) $fatal(1,"FIFO timeout expected=%0d got=%0d",expected,rv);
+ end endtask
+
+ task automatic pop_capture(input integer stage,input integer query,input integer token,
+                            input integer tile,input [15:0] tag);
+ begin
+  rd(32'h30,rv); rd(32'h34,rv2);
+  if(rv2!==((tile<<16)|tag)) $fatal(1,"M7 result metadata mismatch");
+  $display("M7_RAW stage=%0d query=%0d token=%0d tile=%0d value=%0d",
+           stage,query,token,tile,$signed(rv));
+  wr(32'h38,1); results=results+1;
+ end endtask
+
+ initial begin
+  repeat(3) @(posedge clk); @(negedge clk); reset=0; measuring=1;
+  @COMMANDS@
+  measuring=0;
+  rd(32'h2c,rv); if(rv!==0) $fatal(1,"M7 result FIFO not empty");
+  $display("M7_METRICS cycles=%0d host_writes=%0d a_weight_words=%0d b_activation_words=%0d dispatches=%0d results=%0d",
+    measured_cycles,host_write_transactions,weight_words,activation_words,dispatches,results);
+  $display("PASS M7 attention RTL stage");
+  $finish;
+ end
+endmodule
+"""
+    return template.replace("@COMMANDS@", "\n".join(commands))
+
+
+def _run_attention_stage(operations: list[dict], workdir: Path, stage_name: str) -> tuple[str, dict, dict]:
+    tb_path = workdir / f"m7_{stage_name}.sv"
+    core_path = workdir / "m7_dadda_8.sv"
+    exe_path = workdir / f"m7_{stage_name}.sim"
+    tb_path.write_text(_build_attention_stage_testbench(operations), encoding="utf-8")
+    if not core_path.exists():
+        core_path.write_text(generate_dadda_pipelined(8).source, encoding="utf-8")
+    compile_result = subprocess.run(
+        ["iverilog", "-g2012", "-s", "tb", "-o", str(exe_path),
+         *map(str, RTL), str(core_path), str(tb_path)],
+        cwd=ROOT, text=True, capture_output=True, check=False, timeout=120,
+    )
+    if compile_result.returncode:
+        raise RuntimeError("M7 Icarus compile failed:\n" + compile_result.stdout + compile_result.stderr)
+    result = subprocess.run(
+        ["vvp", str(exe_path)], cwd=ROOT, text=True, capture_output=True,
+        check=False, timeout=180,
+    )
+    if result.returncode or "PASS M7 attention RTL stage" not in result.stdout:
+        raise RuntimeError("M7 Icarus runtime failed:\n" + result.stdout + result.stderr)
+    match = re.search(r"M7_METRICS (.+)", result.stdout)
+    if not match:
+        raise RuntimeError("M7 runtime metrics are missing")
+    metrics = {key: int(value) for key, value in re.findall(r"(\w+)=(\d+)", match.group(1))}
+    stage_ids = {"projection_q": 1, "projection_k": 2, "projection_v": 3, "score": 4, "context": 5}
+    raw = {}
+    for found in re.finditer(r"M7_RAW stage=(\d+) query=(\d+) token=(\d+) tile=(\d+) value=(-?\d+)", result.stdout):
+        stage, query, token, tile, value = map(int, found.groups())
+        raw[(stage, query, token, tile)] = value
+    return result.stdout, metrics, raw
+
+
+def run_attention_package(package: dict, output_dir: str | Path | None = None) -> dict:
+    """Run Q/K/V, score, and context phases on the 2x2 RTL with closed-loop host stages."""
+    if not shutil.which("iverilog") or not shutil.which("vvp"):
+        raise RuntimeError("Icarus Verilog (iverilog and vvp) is required for M7 attention runtime")
+    from orcus.attention_kernel import (
+        AttentionBlock, integer_softmax_int4, requantize_projection,
+        round_divide_away, round_shift_away, run_attention_golden,
+    )
+    from orcus.model_compiler import INT4_MAX, INT4_MIN, pack_int4
+
+    model = package["attention"]
+    block = AttentionBlock(
+        name=model["name"], q_weights=tuple(tuple(x) for x in model["q_weights"]),
+        k_weights=tuple(tuple(x) for x in model["k_weights"]),
+        v_weights=tuple(tuple(x) for x in model["v_weights"]),
+        projection_shift=model["projection_shift"], score_shift=model["score_shift"],
+        causal=model["causal"],
+    )
+    tokens = tuple(tuple(row) for row in package["input_tokens"])
+    golden = run_attention_golden(block, tokens)
+    if golden != package.get("golden"):
+        raise ValueError("M7 package golden oracle does not match its canonical attention configuration")
+    sequence, width = len(tokens), len(tokens[0])
+
+    temp_context = None
+    if output_dir is None:
+        temp_context = tempfile.TemporaryDirectory(prefix="orcus-m7-attention-")
+        workdir = Path(temp_context.name)
+    else:
+        workdir = Path(output_dir)
+        workdir.mkdir(parents=True, exist_ok=True)
+    try:
+        combined = {"cycles": 0, "host_writes": 0, "a_weight_words": 0,
+                    "b_activation_words": 0, "dispatches": 0, "results": 0}
+        stdout_all = []
+        raw_stage = {}
+
+        def run_stage(name: str, ops: list[dict]) -> dict:
+            stdout, metrics, raw = _run_attention_stage(ops, workdir, name)
+            stdout_all.append(stdout.strip())
+            for key in combined:
+                combined[key] += metrics[{
+                    "cycles": "cycles", "host_writes": "host_writes",
+                    "a_weight_words": "a_weight_words", "b_activation_words": "b_activation_words",
+                    "dispatches": "dispatches", "results": "results"
+                }[key]]
+            raw_stage[name] = raw
+            return raw
+
+        tag = 1
+        projected = {}
+        matrices = {"q": block.q_weights, "k": block.k_weights, "v": block.v_weights}
+        for name, matrix in matrices.items():
+            stage = f"projection_{name}"
+            ops = []
+            for feature, row in enumerate(matrix):
+                ops.append({"op": "LOAD_A", "tile": feature, "row": 0, "word": pack_int4(row)})
+            for token_index, token in enumerate(tokens):
+                ops.append({"op": "BROADCAST_B", "row": 0, "word": pack_int4(token)})
+                ops.append({"op": "DISPATCH", "tile_mask": (1 << width) - 1, "command_tag": tag, "k_length": 1})
+                ops.append({"op": "COLLECT", "stage": stage, "query": token_index, "token": token_index,
+                            "command_tag": tag, "expected_tiles": list(range(width))})
+                tag += 1
+            raw = run_stage(stage, ops)
+            actual_raw = [[raw[( {"projection_q":1,"projection_k":2,"projection_v":3}[stage],
+                                  token_index, token_index, feature)] for feature in range(width)]
+                          for token_index in range(sequence)]
+            if actual_raw != golden["projected_raw"][name]:
+                raise RuntimeError(f"M7 {name.upper()} projection RTL mismatch: {actual_raw}")
+            projected[name] = [[requantize_projection(value, block.projection_shift) for value in row]
+                               for row in actual_raw]
+            if projected[name] != golden[name]:
+                raise RuntimeError(f"M7 {name.upper()} projection requantization mismatch")
+
+        score_ops = []
+        allowed_by_query = []
+        for query in range(sequence):
+            score_ops.append({"op": "LOAD_A", "tile": 0, "row": 0, "word": pack_int4(projected["q"][query])})
+            allowed = [not block.causal or key <= query for key in range(sequence)]
+            allowed_by_query.append(allowed)
+            for key in range(sequence):
+                if not allowed[key]:
+                    continue
+                score_ops.append({"op": "BROADCAST_B", "row": 0, "word": pack_int4(projected["k"][key])})
+                score_ops.append({"op": "DISPATCH", "tile_mask": 1, "command_tag": tag, "k_length": 1})
+                score_ops.append({"op": "COLLECT", "stage": "score", "query": query, "token": key,
+                                  "command_tag": tag, "expected_tiles": [0]})
+                tag += 1
+        score_raw_map = run_stage("score", score_ops)
+        score_raw, scores, probabilities = [], [], []
+        for query in range(sequence):
+            raw_row = [0] * sequence
+            score_row = [0] * sequence
+            for key, allowed in enumerate(allowed_by_query[query]):
+                if allowed:
+                    raw_value = score_raw_map[(4, query, key, 0)]
+                    raw_row[key] = raw_value
+                    score_row[key] = round_shift_away(raw_value, block.score_shift)
+            if raw_row != golden["score_raw"][query]:
+                raise RuntimeError(f"M7 QK score RTL mismatch for query {query}")
+            probs = integer_softmax_int4(score_row, allowed_by_query[query])
+            if probs != tuple(golden["probabilities_int4"][query]):
+                raise RuntimeError(f"M7 integer softmax mismatch for query {query}")
+            score_raw.append(raw_row)
+            scores.append(score_row)
+            probabilities.append(list(probs))
+
+        context_ops = []
+        for feature in range(width):
+            values = [projected["v"][token][feature] for token in range(sequence)]
+            context_ops.append({"op": "LOAD_A", "tile": feature, "row": 0, "word": pack_int4(values)})
+        for query in range(sequence):
+            context_ops.append({"op": "BROADCAST_B", "row": 0, "word": pack_int4(probabilities[query])})
+            context_ops.append({"op": "DISPATCH", "tile_mask": (1 << width) - 1,
+                                "command_tag": tag, "k_length": 1})
+            context_ops.append({"op": "COLLECT", "stage": "context", "query": query, "token": query,
+                                "command_tag": tag, "expected_tiles": list(range(width))})
+            tag += 1
+        context_raw_map = run_stage("context", context_ops)
+        context_raw, context = [], []
+        for query in range(sequence):
+            raw_row = [context_raw_map[(5, query, query, feature)] for feature in range(width)]
+            output_row = [max(INT4_MIN, min(INT4_MAX, round_divide_away(value, 7))) for value in raw_row]
+            if raw_row != golden["context_raw"][query] or output_row != golden["context_int4"][query]:
+                raise RuntimeError(f"M7 Attn×V context mismatch for query {query}")
+            context_raw.append(raw_row)
+            context.append(output_row)
+
+        plan = package["memory_plan"]
+        naive_a = plan["naive_a_weight_words"]
+        actual_a = combined["a_weight_words"]
+        naive_host_writes = combined["host_writes"] + (naive_a - actual_a) * 5
+        report = {
+            "schema": "orcus-m7-attention-runtime-v1", "status": "PASS",
+            "source_commit": package.get("source_commit", ""),
+            "attention": model, "simulated_cycles": combined["cycles"],
+            "host_write_transactions": combined["host_writes"],
+            "stationary_a_weight_words": actual_a, "naive_a_weight_words": naive_a,
+            "naive_host_write_transactions": naive_host_writes,
+            "host_write_transactions_saved": naive_host_writes - combined["host_writes"],
+            "metrics": combined,
+            "projected_q": projected["q"], "projected_k": projected["k"], "projected_v": projected["v"],
+            "score_raw": score_raw, "scores": scores, "probabilities_int4": probabilities,
+            "context_raw": context_raw, "context_int4": context,
+            "golden_match": True, "stage_stdout": "\n".join(stdout_all),
+            "weight_stationary_reuse": {
+                "projection_weights_loaded_once_per_projection_across_tokens": True,
+                "query_vector_reused_across_allowed_keys": True,
+                "value_rows_reused_across_queries": True,
+                "a_weight_words_saved": naive_a - actual_a,
+            },
+        }
+        if output_dir is not None:
+            (workdir / "runtime_report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+        return report
+    finally:
+        if temp_context is not None:
+            temp_context.cleanup()

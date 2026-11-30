@@ -342,3 +342,9 @@ def write_package(package: dict, output_dir: str | Path) -> dict:
     (root / "manifest.json").write_text(manifest_payload, encoding="utf-8")
     manifest["manifest_sha256"] = hashlib.sha256(manifest_payload.encode("utf-8")).hexdigest()
     return manifest
+
+
+def compile_attention_block(block, tokens, source_commit: str = "") -> dict:
+    """Compile an M7 quantized self-attention block using the ORCUS attention compiler."""
+    from orcus.attention_kernel import compile_attention_block as compile_attention
+    return compile_attention(block, tokens, source_commit=source_commit)

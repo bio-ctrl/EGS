@@ -158,3 +158,110 @@ def analyze_package(package: dict) -> dict:
         "per_layer": per_layer,
         "schedule_valid": True,
     }
+
+
+def analyze_attention_package(package: dict) -> dict:
+    """Validate the M7 stage schedule and derive A/B traffic and reuse accounting."""
+    attention = package.get("attention")
+    tokens = package.get("input_tokens")
+    schedule = package.get("schedule")
+    if not isinstance(attention, dict) or not isinstance(tokens, list) or not isinstance(schedule, list):
+        raise ValueError("attention package is missing attention metadata, tokens, or schedule")
+    sequence = len(tokens)
+    width = len(attention.get("q_weights", []))
+    if not 1 <= sequence <= 8 or not 1 <= width <= TILES:
+        raise ValueError("M7 attention profile exceeds sequence/model-width capacity")
+    if any(len(row) != width for row in tokens):
+        raise ValueError("M7 input token width mismatch")
+    allowed_pairs = sum(1 for q in range(sequence) for k in range(sequence)
+                        if not attention.get("causal") or k <= q)
+    a_words = b_words = dispatches = result_pops = 0
+    stage_a = {}
+    tags = set()
+    pending = None
+    for index, item in enumerate(schedule):
+        op = item.get("op")
+        stage = item.get("stage")
+        if stage not in {"projection_q", "projection_k", "projection_v", "score", "context"}:
+            raise ValueError(f"schedule[{index}] has unsupported attention stage")
+        if op == "LOAD_A":
+            tile, row, word = item.get("tile"), item.get("row"), item.get("word")
+            if type(tile) is not int or not 0 <= tile < TILES or row != 0:
+                raise ValueError(f"schedule[{index}] invalid A tile/row")
+            if type(word) is not int or not 0 <= word <= 0xFFFFFFFF:
+                raise ValueError(f"schedule[{index}] invalid packed A word")
+            if item.get("tile_mask") != 1 << tile or item.get("memory") != "A":
+                raise ValueError(f"schedule[{index}] A load must target exactly one tile")
+            a_words += 1
+            stage_a[stage] = stage_a.get(stage, 0) + 1
+        elif op == "BROADCAST_B":
+            word = item.get("word")
+            if item.get("memory") != "B" or item.get("tile_mask") != 0xF or item.get("row") != 0:
+                raise ValueError(f"schedule[{index}] B write must broadcast row zero to all tiles")
+            if type(word) is not int or not 0 <= word <= 0xFFFFFFFF:
+                raise ValueError(f"schedule[{index}] invalid packed B word")
+            b_words += 1
+        elif op == "DISPATCH":
+            tag, mask = item.get("command_tag"), item.get("tile_mask")
+            if type(tag) is not int or not 1 <= tag <= 65535 or tag in tags:
+                raise ValueError("attention dispatch tags must be unique 16-bit nonzero integers")
+            if type(mask) is not int or not 1 <= mask <= 0xF:
+                raise ValueError("attention dispatch requires a nonempty four-bit tile mask")
+            if item.get("base_addr") != 0 or item.get("k_length") != 1:
+                raise ValueError("M7 profile uses base address zero and exactly one K row")
+            tags.add(tag)
+            pending = (tag, mask, stage)
+            dispatches += 1
+        elif op == "COLLECT":
+            if pending is None:
+                raise ValueError(f"schedule[{index}] collection has no preceding dispatch")
+            tag, mask, dispatch_stage = pending
+            expected_tiles = list(range(mask.bit_count()))
+            if (item.get("command_tag"), item.get("stage"), item.get("expected_tiles")) != (
+                tag, dispatch_stage, expected_tiles
+            ):
+                raise ValueError(f"schedule[{index}] result collection does not match dispatch")
+            if len(item.get("expected_raw_accumulators", [])) != len(expected_tiles):
+                raise ValueError(f"schedule[{index}] expected result count mismatch")
+            result_pops += len(expected_tiles)
+            pending = None
+        else:
+            raise ValueError(f"schedule[{index}] unsupported attention operation {op!r}")
+    if pending is not None:
+        raise ValueError("attention schedule ends with an uncollected dispatch")
+
+    expected_a = 4 * width + sequence
+    expected_b = 3 * sequence + allowed_pairs + sequence
+    expected_dispatches = 3 * sequence + allowed_pairs + sequence
+    expected_results = 3 * sequence * width + allowed_pairs + sequence * width
+    if a_words != expected_a or b_words != expected_b:
+        raise ValueError("attention schedule memory traffic does not match the stage contract")
+    if dispatches != expected_dispatches or result_pops != expected_results:
+        raise ValueError("attention schedule dispatch/result totals do not match the stage contract")
+    naive_a = 3 * width * sequence + sequence * sequence + width * sequence
+    host_writes = (a_words + b_words) * WRITES_PER_MEMORY_WORD + dispatches * WRITES_PER_DISPATCH + result_pops
+    naive_host_writes = host_writes + (naive_a - a_words) * WRITES_PER_MEMORY_WORD
+    return {
+        "tile_count": TILES,
+        "lanes_per_tile": LANES,
+        "scratchpad_rows_per_memory": SCRATCHPAD_ROWS,
+        "sequence_length": sequence,
+        "model_width": width,
+        "max_a_rows_used": 1,
+        "max_b_rows_used": 1,
+        "max_scratchpad_row_utilization": 1 / SCRATCHPAD_ROWS,
+        "a_weight_words": a_words,
+        "b_activation_words": b_words,
+        "dispatches": dispatches,
+        "result_pops": result_pops,
+        "host_write_transactions": host_writes,
+        "naive_a_weight_words": naive_a,
+        "naive_host_write_transactions": naive_host_writes,
+        "host_write_transactions_saved": naive_host_writes - host_writes,
+        "projection_weight_words": stage_a.get("projection_q", 0)
+            + stage_a.get("projection_k", 0) + stage_a.get("projection_v", 0),
+        "score_query_words": stage_a.get("score", 0),
+        "context_value_words": stage_a.get("context", 0),
+        "weight_stationary_reuse": True,
+        "schedule_valid": True,
+    }

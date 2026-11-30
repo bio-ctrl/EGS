@@ -146,6 +146,27 @@ def _attention(q_rows, k_rows, v_rows, heads, score_shift, causal):
                       "read_v_features": (query + 1 if causal else seq) * width})
     return scores, probs, contexts, trace
 
+def _full_prefix_recompute(block, tokens, q_rows):
+    """Independent decode reference: re-project every prefix K/V at each token."""
+    seq, width = len(tokens), len(tokens[0])
+    hd = width // block.num_heads
+    all_probs = [[[0] * seq for _ in range(seq)] for _ in range(block.num_heads)]
+    all_context = [[0] * width for _ in range(seq)]
+    for query in range(seq):
+        prefix_tokens = tokens[:query + 1] if block.causal else tokens
+        _, kp = _project(block.k_weights, prefix_tokens, block.projection_shift)
+        _, vp = _project(block.v_weights, prefix_tokens, block.projection_shift)
+        for head in range(block.num_heads):
+            lo, hi = head * hd, (head + 1) * hd
+            scores = [round_shift_away(_scaled_score(_dot(q_rows[query][lo:hi], row[lo:hi]), hd),
+                                       block.score_shift) for row in kp]
+            probs = integer_softmax_int4(scores)
+            all_probs[head][query][:len(probs)] = list(probs)
+            for feature in range(hd):
+                raw = _dot([row[lo + feature] for row in vp], probs)
+                all_context[query][lo + feature] = saturate_int4(round_divide_away(raw, PROBABILITY_SUM))
+    return all_probs, all_context
+
 def _ffn_golden(block, values):
     hraw, hidden = [], []
     for token in values:
@@ -166,6 +187,8 @@ def run_transformer_golden(block: TransformerBlock, tokens: Sequence[Sequence[in
     kraw, k = _project(block.k_weights, rows, block.projection_shift)
     vraw, v = _project(block.v_weights, rows, block.projection_shift)
     scores, probs, context, trace = _attention(q, k, v, block.num_heads, block.score_shift, block.causal)
+    recomputed_probs, recomputed_context = _full_prefix_recompute(block, rows, q)
+    full_prefix_match = recomputed_probs == probs and recomputed_context == context
     ga, gf = _vector(block.gamma_attn, width, "gamma_attn"), _vector(block.gamma_ffn, width, "gamma_ffn")
     residual1 = [[saturate_int4(x + y) for x, y in zip(t, c)] for t, c in zip(rows, context)]
     norm1 = [list(rms_norm_int4(x, ga)) for x in residual1]
@@ -176,6 +199,9 @@ def run_transformer_golden(block: TransformerBlock, tokens: Sequence[Sequence[in
     return {
         "q_raw": qraw, "k_raw": kraw, "v_raw": vraw, "q": q, "k": k, "v": v,
         "scores": scores, "probabilities": probs, "context": context,
+        "full_prefix_recompute_probabilities": recomputed_probs,
+        "full_prefix_recompute_context": recomputed_context,
+        "full_prefix_recompute_match": full_prefix_match,
         "residual1": residual1, "norm1": norm1,
         "ffn1_raw": hraw, "ffn_hidden": h, "ffn2_raw": oraw, "ffn_output": ffn,
         "residual2": residual2, "output": output, "cache_trace": trace,

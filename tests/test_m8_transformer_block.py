@@ -40,6 +40,14 @@ class M8TransformerGoldenTests(unittest.TestCase):
         self.assertEqual([x["cache_length"] for x in result["cache_trace"]], list(range(1, 11)))
         self.assertEqual(result["kv_cache"]["append_elements"], 200)
 
+    def test_incremental_kv_cache_matches_full_prefix_recomputation(self):
+        block, tokens = workload()
+        golden = run_transformer_golden(block, tokens)
+        self.assertTrue(golden["full_prefix_recompute_match"])
+        self.assertEqual(golden["probabilities"], golden["full_prefix_recompute_probabilities"])
+        self.assertEqual(golden["context"], golden["full_prefix_recompute_context"])
+        self.assertEqual(golden["kv_cache"]["read_elements"], 1100)
+
     def test_compiler_tiles_dimensions_beyond_m7(self):
         block, tokens = workload()
         package = compile_transformer_block(block, tokens, source_commit="unit-test")

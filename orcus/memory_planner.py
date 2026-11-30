@@ -300,7 +300,7 @@ def analyze_transformer_package(package: dict) -> dict:
         "kv_cache": {
             "placement": "host-managed reference cache",
             "layout": "head-major / token-page / 8-feature-word tiles",
-            "tile_count": heads * ceil(hd / 8) * ceil(seq / 512),
+            "tile_count": 2 * heads * ceil(hd / 8) * ceil(seq / 512),
             "sequence_pages": ceil(seq / 512),
             "append_elements": 2 * seq * width,
             "read_elements": sum(2 * width * (i + 1 if config.get("causal") else seq) for i in range(seq)),

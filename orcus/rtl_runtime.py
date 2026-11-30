@@ -681,7 +681,7 @@ def run_transformer_package(package: dict, output_dir: str | Path | None = None)
         for head in range(block.num_heads):
             lo, hi = head * hd, (head + 1) * hd
             score_net = Network(f"{block.name}-score-h{head}", (
-                DenseLayer("score", tuple(tuple(r[lo:hi]) for r in krows), 1, 0, False),))
+                DenseLayer("score", tuple(tuple(r[lo:hi]) for r in cache_k), 1, 0, False),))
             score_pkg = compile_network(score_net, [tuple(r[lo:hi]) for r in qrows],
                                         source_commit=package.get("source_commit", ""))
             score_rep = execute(f"score_head_{head}", score_pkg)
@@ -695,7 +695,7 @@ def run_transformer_package(package: dict, output_dir: str | Path | None = None)
                                                        block.score_shift)
                 probabilities[head][query] = list(integer_softmax_int4(scaled, allowed))
                 scores[head][query] = scaled
-            vhead = [tuple(r[lo:hi]) for r in vrows]
+            vhead = [tuple(r[lo:hi]) for r in cache_v]
             context_weights = tuple(tuple(vhead[t][f] for t in range(seq)) for f in range(hd))
             context_net = Network(f"{block.name}-context-h{head}", (
                 DenseLayer("context", context_weights, 1, 0, False),))
@@ -722,7 +722,7 @@ def run_transformer_package(package: dict, output_dir: str | Path | None = None)
         checks = {
             "q_projection": actual["q"] == g["q"], "k_projection": actual["k"] == g["k"],
             "v_projection": actual["v"] == g["v"], "scores": scores == g["scores"],
-            "probabilities": probabilities == g["probabilities"], "context": contexts == g["context"],
+            "probabilities": probabilities == g["probabilities"], "context": contexts == g["context"], "full_prefix_recompute": g["full_prefix_recompute_match"],
             "residual1": residual1 == g["residual1"], "norm1": [list(x) for x in norm1] == g["norm1"],
             "ffn_hidden": ffn_hidden == g["ffn_hidden"], "ffn_output": ffn_output == g["ffn_output"],
             "residual2": residual2 == g["residual2"], "output": output == g["output"],

@@ -41,6 +41,7 @@ module tb;
   integer timeout;
   reg [31:0] rv, meta;
   reg [7:0] reply[0:6];
+  reg [7:0] sampled_byte;
   integer i;
   always @(posedge clk) begin
     cycle_count<=cycle_count+1;
@@ -67,10 +68,10 @@ module tb;
     end
   endtask
 
-  task automatic uart_recv_byte(output reg [7:0] value);
+  task automatic uart_recv_byte;
     integer bitn, waited;
     begin
-      value=0;
+      sampled_byte=0;
       waited=0;
       while(uart_tx!==1'b0 && waited<30000) begin
         @(negedge clk); waited=waited+1;
@@ -80,7 +81,8 @@ module tb;
       if(uart_tx!==1'b0) $fatal(1,"UART start bit malformed %b",uart_tx);
       for(bitn=0;bitn<8;bitn=bitn+1) begin
         repeat(217) @(negedge clk);
-        value[bitn]=uart_tx;
+        sampled_byte[bitn]=uart_tx;
+        $display("UART_SAMPLE bit=%0d value=%b t=%0t",bitn,uart_tx,$time);
       end
       repeat(217) @(negedge clk);
       if(uart_tx!==1'b1) $fatal(1,"UART stop bit malformed %b",uart_tx);
@@ -119,7 +121,8 @@ module tb;
     reg [7:0] check;
     begin
       for(n=0;n<7;n=n+1) begin
-        uart_recv_byte(reply[n]);
+        uart_recv_byte();
+        reply[n]=sampled_byte;
         $display("UART_REPLY_BYTE n=%0d value=%02h t=%0t",n,reply[n],$time);
       end
       check=reply[0]^reply[1]^reply[2]^reply[3]^reply[4]^reply[5];

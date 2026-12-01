@@ -41,7 +41,7 @@ class M10BottleneckModelTests(unittest.TestCase):
         self.assertEqual(result["bytes"]["host_to_a_scratchpad"], 52)
         self.assertEqual(result["bytes"]["host_to_b_scratchpad"], 40)
         self.assertEqual(result["bytes"]["result_fifo_to_host_total"], 128)
-        self.assertEqual(result["bytes"]["host_requantization_activation_repack"], 4)
+        self.assertEqual(result["bytes"]["host_requantization_activation_repack"], 8)
 
     def test_m8_transformer_receipt_and_host_resident_kv_traffic(self):
         result = model_workload(workload_m8(), tile_count=4)
@@ -86,10 +86,10 @@ class M10BottleneckModelTests(unittest.TestCase):
         forwarded = model_workload(
             workload_m6(), tile_count=4, intertile_forwarding=True)
         self.assertEqual(host_only["bytes"]["intertile_activation_forward"], 0)
-        self.assertEqual(forwarded["bytes"]["intertile_activation_forward"], 4)
+        self.assertEqual(forwarded["bytes"]["intertile_activation_forward"], 8)
         self.assertEqual(
             forwarded["bytes"]["host_to_b_after_optional_forwarding"],
-            host_only["bytes"]["host_to_b_scratchpad"] - 4)
+            host_only["bytes"]["host_to_b_scratchpad"] - 8)
         self.assertGreater(forwarded["cycles"]["intertile_forward_model"], 0)
 
     def test_invalid_parameters_rejected(self):

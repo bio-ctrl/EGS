@@ -196,13 +196,19 @@ def _simulate_row(label: str, architecture: str, capacity: int,
         kwargs["weight_payload"] = export_m53_weight_image()
         kwargs["weights_compressed"] = architecture != "baseline"
     result = simulate(architecture, workload, sequence=sequence, **kwargs)
+    is_receipt_anchor = architecture == "baseline" and workload == "M8" and sequence == 10
+    receipt_cycles = sum(M8_SUBPACKAGE_RECEIPTS.values()) if is_receipt_anchor else None
     return {
         "configuration": label,
         "architecture": architecture,
         "sram_capacity_bytes": capacity,
         "workload": workload,
         "sequence": sequence if workload == "M8" else None,
+        "reported_cycles": receipt_cycles if is_receipt_anchor else result["total_cycles"],
+        "cycle_basis": "sum of eight recorded RTL subpackage receipts" if is_receipt_anchor else "architectural model",
         "modeled_cycles": result["total_cycles"],
+        "rtl_receipt_cycles": receipt_cycles,
+        "receipt_error_cycles": (receipt_cycles - M8_RTL_RECEIPT_CYCLES) if is_receipt_anchor else None,
         "arithmetic_intensity_ops_per_external_byte": result["arithmetic_intensity_ops_per_external_byte"],
         "external_bytes": result["bytes"]["total_external_including_spill"],
         "kv_external_bytes": result["bytes"]["kv_external"],

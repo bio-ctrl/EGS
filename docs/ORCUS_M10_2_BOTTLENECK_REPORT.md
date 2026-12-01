@@ -51,7 +51,7 @@ A_{\mathrm{words}}=\sum_l O_l W(I_l)
 B_{\mathrm{words}}=\sum_l N_l\left\lceil O_l/T\right\rceil W(I_l)
 \]
 
-The B expression reflects the compiler schedule: each sample's activation K-row set is broadcast once for each output group. A words are loaded once for each output row in the compiled package and retained across samples where the schedule allows.
+The B expression reflects the compiler schedule: each sample's activation K-row set is broadcast once for each output group. This output-group replication is essential to matching the observed M8 write count. A words are loaded once for each output row in the compiled package and retained across samples where the schedule allows.
 
 \[
 R=\sum_l N_lO_l,\qquad MAC=\sum_l N_lI_lO_l
@@ -90,7 +90,7 @@ Host requantization is reported as a **subset** of these flows, not added a seco
 - raw accumulator read: \(4R\) bytes;
 - intermediate activation repack: four bytes per packed B word for intermediate layer outputs.
 
-The activation repack bytes are included in host-to-B; raw result bytes are included in FIFO-to-host. Do not sum the subtotal again when calculating total traffic.
+The activation repack bytes are included in host-to-B; raw result bytes are included in FIFO-to-host. For M8, Q/K/V projection inputs are marked as external inputs; score, context and FFN stage inputs are counted as host-mediated intermediate repacks. Do not sum the subtotal again when calculating total traffic.
 
 ### 3.3 Arithmetic intensity
 
@@ -197,18 +197,18 @@ The dense packages are Q/K/V projections, two per-head score packages, two per-h
 | Quantity | Model/accounting result |
 |---|---:|
 | A words / packed bytes | 144 / 576 B |
-| B words / packed bytes | 160 / 640 B |
+| B words / packed bytes | 440 / 1,760 B |
 | Dense result values | 820 |
 | FIFO data + metadata drain | 3,280 B + 3,280 B = 6,560 B |
 | MACs / operations | 25,400 / 50,800 |
-| Host-to-array arithmetic intensity | 41.78 ops/B |
-| Host-to-array + FIFO drain intensity | 6.53 ops/B |
+| Host-to-array arithmetic intensity | 21.75 ops/B |
+| Host-to-array + FIFO drain intensity | 5.71 ops/B |
 | Existing RTL receipt cycles | 35,510 |
 | Existing host-write receipt | 4,990 transactions |
-| Dense-package transaction formula | 3,590 transactions |
-| Unattributed receipt residual | 1,400 transactions |
+| Dense-package transaction formula | 4,990 transactions |
+| Unattributed receipt residual | 0 transactions |
 
-The 1,400-transaction difference is deliberately left unattributed. The simple dense-package equation does not account for every host write in the complete M8 orchestration path. It is a reconciliation gap to investigate, not a license to assign traffic to a guessed source.
+Including output-group replication in B-scratchpad broadcasts makes the dense-package transaction equation reconcile the 4,990-write receipt exactly: 720 A-word writes + 2,200 B-word writes + 1,250 dispatch writes + 820 result-pop writes = 4,990. No residual remains in this accounting model. This is a strong internal consistency check against the receipt, not an independent physical byte-counter measurement.
 
 **Host-managed KV cache:**
 
@@ -260,7 +260,7 @@ The 2× M5.3 cycle target and percentage reductions are research gates, not pred
 ## 7. Limitations and next work
 
 - No prior M5.3/M6/M8 receipt contains complete per-boundary byte counters. This model reconstructs exact packed payload from the published package layout and preserves receipt counters separately.
-- M8 has a 1,400-host-write reconciliation gap between dense-package accounting and the full receipt. M10.2 follow-up should instrument/report each stage's host writes and classify the residual.
+- M8's dense-package write equation reconciles the 4,990-write receipt exactly after counting per-output-group B broadcasts. Future instrumentation should still confirm the model's per-stage breakdown against raw runtime logs.
 - M5.3 fixed phase terms and compute scaling are calibrated/interpolated from existing simulation endpoints; they are not a substitute for a new cycle-accurate RTL run with explicit counters.
 - Inter-tile forwarding is a hypothetical candidate mode only.
 - No energy-per-access, physical bandwidth, power, thermal, ASIC PPA, board programming, or silicon metric is produced.

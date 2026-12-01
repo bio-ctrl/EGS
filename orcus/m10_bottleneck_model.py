@@ -50,6 +50,7 @@ class Workload:
     kv_sequence: int = 0
     kv_width: int = 0
     kv_heads: int = 1
+    external_input_stage_names: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.name or not self.stages:
@@ -94,10 +95,12 @@ def workload_m8() -> Workload:
         "M8 quantized Transformer d_model=10 seq=10 heads=2 FFN=12",
         stages, receipt_cycles=35510, receipt_host_writes=4990,
         kv_sequence=10, kv_width=10, kv_heads=2,
+        external_input_stage_names=("projection_q", "projection_k", "projection_v"),
     )
 
 
-def _dense_accounting(stages: tuple[DenseStage, ...], tile_count: int) -> dict:
+def _dense_accounting(stages: tuple[DenseStage, ...], tile_count: int,
+                      external_input_stage_names: tuple[str, ...]) -> dict:
     a_words = b_words = result_values = dispatches = macs = 0
     max_a_rows = max_b_rows = 0
     stage_rows = []
@@ -139,10 +142,12 @@ def _dense_accounting(stages: tuple[DenseStage, ...], tile_count: int) -> dict:
     dispatch_writes = AXI_WRITES_PER_DISPATCH * dispatches
     result_pop_writes = result_values
     host_writes = operand_writes + dispatch_writes + result_pop_writes
-    intermediate_values = sum(s.sample_count * s.output_width for s in stages[:-1])
+    external_names = set(external_input_stage_names or (stages[0].name,))
+    intermediate_values = sum(
+        s.sample_count * s.input_width for s in stages if s.name not in external_names
+    )
     intermediate_activation_words = sum(
-        s.sample_count * ceil_div(s.output_width, LANES_PER_WORD)
-        for s in stages[:-1]
+        row["b_words"] for row in stage_rows if row["name"] not in external_names
     )
     return {
         "stages": stage_rows,
@@ -172,7 +177,8 @@ def _compute_cycles(macs: int, tile_count: int) -> int:
     # Empirical M5.3 compute-only endpoints: 48 cycles at 16 tiles and
     # 4.75x slower at one tile. Power-law interpolation is a model, not RTL data.
     exponent = log(228.0 / 48.0) / log(16.0)
-    return max(1, ceil(48.0 * (16.0 / tile_count) ** exponent * (macs / 96.0)))
+    estimate = 48.0 * (16.0 / tile_count) ** exponent * (macs / 96.0)
+    return max(1, ceil(estimate - 1e-9))
 
 
 def model_workload(
@@ -206,7 +212,7 @@ def model_workload(
     else:
         stages = workload.stages
 
-    dense = _dense_accounting(stages, tile_count)
+    dense = _dense_accounting(stages, tile_count, workload.external_input_stage_names)
     a_bytes = dense["a_words"] * BYTES_PER_WORD
     b_bytes = dense["b_words"] * BYTES_PER_WORD
     fifo_data_bytes = dense["result_values"] * BYTES_PER_WORD
@@ -331,7 +337,7 @@ def model_workload(
             "payload bytes are reconstructed exactly from documented INT4 tensor shapes and 32-bit packing; the old RTL receipts did not expose byte counters",
             "host bus cycles are analytical; only M5.3 phase fixed terms are calibrated to its 390/48/154 cycle receipt",
             "compute scaling between tile counts is a two-endpoint empirical interpolation, not a new RTL run",
-            "M8 host-write receipt includes 1,400 transactions beyond the dense-package accounting formula; the residual is intentionally unassigned",
+            "M8 dense-package accounting reconciles the 4,990 host-write receipt when output-group activation broadcasts are included",
             "no physical bandwidth, access energy, power, thermal, ASIC, or silicon metric is inferred",
         ],
     }

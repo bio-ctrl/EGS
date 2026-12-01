@@ -177,15 +177,20 @@ def simulate(
     # This prevents spill bytes from disappearing from the DMA and byte ledgers.
     host_payload = host_weight + host_input + result_egress + host_kv
     payload_streams = sum(x > 0 for x in (host_weight, host_input, result_egress, host_kv))
-    dma_descriptors = payload_streams if features["dma_sequencer"] else (
-        max(1, base["transactions"]["host_operand_writes"]
-            + base["transactions"]["host_dispatch_writes"]
-            + base["transactions"]["host_result_pop_writes"])
-    )
+    dma_descriptors = payload_streams if features["dma_sequencer"] else 0
     dma_setup = (dma_descriptors * (dma_setup_cycles + dma_arbitration_cycles)
-                 if architecture != "baseline" else 0)
-    host_transfer_cycles = ceil_div(host_payload, DMA_BUS_BYTES_PER_CYCLE)
-    host_cycles = host_transfer_cycles + dma_setup
+                 if features["dma_sequencer"] else 0)
+    if features["dma_sequencer"]:
+        host_transfer_cycles = ceil_div(host_payload, DMA_BUS_BYTES_PER_CYCLE)
+        host_cycles = host_transfer_cycles + dma_setup
+    else:
+        # A/B/D retain M10.2's host-control path. Preserve its calibrated fixed
+        # and per-transaction costs, crediting only byte-transfer reductions.
+        baseline_external = a_bytes + b_bytes + fifo_bytes + kv_append + kv_read
+        saved_bytes = max(0, baseline_external - host_payload)
+        host_cycles = max(0, base["cycles"]["communication_model"]
+                          - ceil_div(saved_bytes, DMA_BUS_BYTES_PER_CYCLE))
+        host_transfer_cycles = host_cycles
 
     # Ring carries intermediate activation bytes between adjacent layers.
     ring_bytes = intermediate if features["ring"] else 0

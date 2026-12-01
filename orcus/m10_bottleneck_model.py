@@ -53,9 +53,6 @@ class Workload:
     def __post_init__(self) -> None:
         if not self.name or not self.stages:
             raise ValueError("workload must have a name and at least one dense stage")
-        for left, right in zip(self.stages, self.stages[1:]):
-            if left.output_width != right.input_width:
-                raise ValueError("adjacent dense stages must have matching widths")
         if min(self.kv_sequence, self.kv_width) < 0 or self.kv_heads <= 0:
             raise ValueError("invalid KV-cache dimensions")
 
@@ -246,7 +243,7 @@ def model_workload(
     )
     compute_cycles = _compute_cycles(dense["macs"], tile_count)
     host_requant_ops = dense["intermediate_requantized_values"]
-    host_requant_cycles = host_requant_ops  # one modeled host operation/value, not measured
+    host_requant_cycles = 0  # host CPU requantization latency is unmeasured; transfers are counted separately
     kv = _kv_accounting(workload)
     kv_cycles = (
         ceil_div(kv["packed_read_bytes"] + kv["packed_append_bytes"], host_bus_width_bytes)

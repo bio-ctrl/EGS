@@ -209,7 +209,7 @@ M6 and M8 use the shared host-write equations: 41 writes for M6 and 480 for M8, 
 ### A.3 Trade-offs
 
 - **Logic/LUT:** moderate increase for the ring routers, valid/ready control, local requantization, bypass muxes, and command state.
-- **BRAM:** a 16-tile ring with 16 entries × 32 bits per tile needs 1,024 B of FIFO storage before pointers/tags. Centralized capacity fits within one 18-Kbit ECP5 DP16KD block, but distributed banking and dual-port requirements may require 1–2 blocks. M8's 160-B KV image is additional capacity unless banked with an existing scratchpad.
+- **BRAM:** a 16-tile ring with 16 entries × 32 bits per tile needs 1,024 B of FIFO storage before pointers/tags. The aggregate raw capacity is below one 18-Kbit ECP5 DP16KD block; a centralized/time-multiplexed implementation has a one-block capacity lower bound, while fully independent per-tile FIFOs could require up to 16 banks/blocks. The actual count depends on port concurrency and banking, and must be measured in synthesis. M8's 160-B KV image is additional capacity unless banked with an existing scratchpad.
 - **Control:** deadlock-free credit/backpressure and deterministic layer-completion semantics are mandatory.
 - **Compiler:** emit layer dependency edges, tile routes, requantization parameters, SRAM lifetime intervals, and a final-output-only drain schedule.
 

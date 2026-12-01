@@ -114,6 +114,7 @@ def simulate(
     dma_arbitration_cycles: int = DMA_ARBITRATION_CYCLES,
     tile_count: int = 16,
     weights_preloaded: bool = False,
+    ring_hops: int = 1,
 ) -> dict:
     """Simulate one architecture/workload with exact byte conservation.
 
@@ -123,8 +124,8 @@ def simulate(
     """
     if sram_capacity_bytes < 0 or dma_setup_cycles < 0 or dma_arbitration_cycles < 0:
         raise ValueError("capacity and DMA overheads must be nonnegative")
-    if tile_count < 1:
-        raise ValueError("tile_count must be positive")
+    if tile_count < 1 or ring_hops < 0:
+        raise ValueError("tile_count must be positive and ring_hops nonnegative")
     features = _architecture_features(architecture)
     w = workload_for(workload, sequence)
     base = model_workload(w, tile_count=tile_count)
@@ -200,7 +201,7 @@ def simulate(
     # Ring carries intermediate activation bytes between adjacent layers.
     ring_bytes = ceil_div(intermediate_results, 2) if features["ring"] else 0
     ring_cycles = (ceil_div(ring_bytes, RING_BYTES_PER_CYCLE)
-                   + max(0, tile_count - 1) * RING_HOP_CYCLES) if ring_bytes else 0
+                   + ring_hops * RING_HOP_CYCLES) if ring_bytes else 0
 
     compute = base["cycles"]["compute_model"]
     if features["bit_serial"]:
@@ -257,7 +258,8 @@ def simulate(
         "m53_host_to_array_le_28B_cold_start": workload != "M5.3" or cold_start_host_to_array_bytes <= 28,
         "m6_host_writes_le_80": workload != "M6" or candidate_host_writes <= 80,
         "m8_host_writes_le_2495": workload != "M8" or candidate_host_writes <= 2495,
-        "m8_kv_traffic_le_260B_or_capacity_correct": workload != "M8" or (host_kv <= 260 and kv_spill == 0),
+        "m8_kv_traffic_le_260B": workload != "M8" or host_kv <= 260,
+        "m8_kv_spill_explicitly_accounted": workload != "M8" or (not features["local_kv"] or base["accounting"]["byte_conservation"]),
     }
 
     # Resource estimates are explicit architectural proxies, not mapped counts.

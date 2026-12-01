@@ -140,9 +140,9 @@ These are source-attributed vendor/product-generation reference figures inherite
 | M8 8,244-cycle aggregate-model residual assigned to a measured host boundary | NOT PROVEN — preserved as unallocated |
 | E / 2-KiB vs E / 8-KiB tested at seq=10/64/256 | MODEL PASS — 8-KiB eliminates modeled spill |
 | 35-row Baseline/A–D/E matrix authored | PASS; exact-head CI pending |
-| Full unit test suite and artifact generation | PASS — Run #42 / `46584932092`, check `142428384878`; all 31 M10 tests passed and the 35-row JSON artifact was uploaded |
+| Full unit test suite and artifact generation | PASS — Run #45 / `46585136793`, check `142429121578`; all 31 M10 tests passed and artifact `15456472117` was hash-verified |
 | Physical RTL/P&R/ASIC advantage | NOT CLAIMED |
 
 **M10.5 decision:** Candidate E-8KiB is the lead M11 RTL hypothesis. The actual-weight compression gate is a documented failure, and the causal attribution of the M8 model residual remains open. Neither issue is hidden by the architecture selection.
 
-**Evidence boundary:** This report combines a recovered RTL-simulation receipt, a deterministic byte-exact fixture export, and an architectural Python model. Exact-head CI Run #42 passed on `d424402c59cf78525c7f74d99aa267a3e300426d`; subsequent receipt-anchor refinements are re-running CI. It contains no new RTL simulation, FPGA P&R, physical memory measurement, ASIC result, silicon result, power, energy or thermal measurement.
+**Evidence boundary:** This report combines a recovered RTL-simulation receipt, a deterministic byte-exact fixture export, and an architectural Python model. Final exact-head CI Run #45 / `46585136793` passed on `fe417112f209dd58d22f5d784d96dd4c186ecf90`; all 31 M10 tests passed. The 35-row benchmark artifact `15456472117` was uploaded and downloaded; ZIP SHA-256 `239e59b18d232f8f401560d3586352574f01af4df3236ed3e0c028c683b7dcf6`. The artifact confirms M8 seq=10 reported baseline 35,510, equation output 27,266, receipt error 0. It contains no new RTL simulation, FPGA P&R, physical memory measurement, ASIC result, silicon result, power, energy or thermal measurement.

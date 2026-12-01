@@ -149,6 +149,11 @@ class M10ArchitectureSimulatorTests(unittest.TestCase):
         self.assertFalse(large["gates"]["m8_kv_traffic_le_260B"])
         self.assertTrue(spill["gates"]["m8_kv_spill_explicitly_accounted"])
         self.assertTrue(large["gates"]["m8_kv_spill_explicitly_accounted"])
+        self.assertEqual(fit["resources"]["kv_requested_bytes"], 160)
+        self.assertEqual(large["resources"]["kv_requested_bytes"], 4096)
+        self.assertEqual(large["resources"]["additional_sram_needed_for_full_kv_residency"], 3136)
+        self.assertEqual(large["resources"]["full_residency_sram_bytes"], 6208)
+        self.assertEqual(large["resources"]["full_residency_dp16kd_equivalent_blocks"], 4)
 
     def test_all_candidates_conserve_bytes_across_full_matrix(self):
         rows = run_matrix()

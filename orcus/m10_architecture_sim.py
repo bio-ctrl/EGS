@@ -158,18 +158,6 @@ def simulate(
     host_kv = 0 if features["local_kv"] else kv_append + kv_read
     # A/B/C/D retain result egress; E/A ring localizes intermediate layer edges.
     result_egress = max(0, fifo_bytes - intermediate) if features["ring"] else fifo_bytes
-    payload_streams = sum(x > 0 for x in (host_weight, host_input, result_egress, host_kv))
-    dma_descriptors = payload_streams if features["dma_sequencer"] else (
-        max(1, base["transactions"]["host_operand_writes"]
-            + base["transactions"]["host_dispatch_writes"]
-            + base["transactions"]["host_result_pop_writes"])
-    )
-    dma_setup = (dma_descriptors * (dma_setup_cycles + dma_arbitration_cycles)
-                 if architecture != "baseline" else 0)
-    host_payload = host_weight + host_input + result_egress + host_kv
-    host_transfer_cycles = ceil_div(host_payload, DMA_BUS_BYTES_PER_CYCLE)
-    host_cycles = host_transfer_cycles + dma_setup
-
     # KV cache + layer/weight residency compete for finite local SRAM.
     weight_resident = external_weight_bytes if weights_preloaded and architecture != "baseline" else min(external_weight_bytes, sram_capacity_bytes)
     activation_resident = min(512, max(0, sram_capacity_bytes - weight_resident))
@@ -184,6 +172,20 @@ def simulate(
         host_kv = spill_refill_bytes
     spill_cycles = ceil_div(spill_refill_bytes, DMA_BUS_BYTES_PER_CYCLE) if spill_refill_bytes else 0
     local_kv_bytes = kv_resident
+
+    # Recompute aggregate traffic and descriptor count after capacity/spill resolution.
+    # This prevents spill bytes from disappearing from the DMA and byte ledgers.
+    host_payload = host_weight + host_input + result_egress + host_kv
+    payload_streams = sum(x > 0 for x in (host_weight, host_input, result_egress, host_kv))
+    dma_descriptors = payload_streams if features["dma_sequencer"] else (
+        max(1, base["transactions"]["host_operand_writes"]
+            + base["transactions"]["host_dispatch_writes"]
+            + base["transactions"]["host_result_pop_writes"])
+    )
+    dma_setup = (dma_descriptors * (dma_setup_cycles + dma_arbitration_cycles)
+                 if architecture != "baseline" else 0)
+    host_transfer_cycles = ceil_div(host_payload, DMA_BUS_BYTES_PER_CYCLE)
+    host_cycles = host_transfer_cycles + dma_setup
 
     # Ring carries intermediate activation bytes between adjacent layers.
     ring_bytes = intermediate if features["ring"] else 0

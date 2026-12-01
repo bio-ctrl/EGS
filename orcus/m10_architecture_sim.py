@@ -259,7 +259,7 @@ def simulate(
         "m6_host_writes_le_80": workload != "M6" or candidate_host_writes <= 80,
         "m8_host_writes_le_2495": workload != "M8" or candidate_host_writes <= 2495,
         "m8_kv_traffic_le_260B": workload != "M8" or host_kv <= 260,
-        "m8_kv_spill_explicitly_accounted": workload != "M8" or (not features["local_kv"] or base["accounting"]["byte_conservation"]),
+        "m8_kv_spill_explicitly_accounted": workload != "M8" or (features["local_kv"] and host_kv == spill_refill_bytes and host_payload == host_weight + host_input + result_egress + host_kv),
     }
 
     # Resource estimates are explicit architectural proxies, not mapped counts.

@@ -229,6 +229,37 @@ def simulate(
     all_external_bytes = host_payload
     ops_per_byte = dense_ops / all_external_bytes if all_external_bytes else float("inf")
 
+    if architecture == "baseline":
+        candidate_host_writes = base["transactions"]["modelled_host_writes_total"]
+    else:
+        stage_count = len(base["dense"]["stages"])
+        a_words = base["dense"]["a_words"]
+        if workload == "M5.3":
+            external_b_words = ceil_div(host_input, 4)
+            final_pop = final_results
+        elif workload == "M6":
+            external_b_words = 4 if features["broadcast"] else 8
+            final_pop = 6
+        else:
+            external_b_words = 20 if features["broadcast"] else 180
+            final_pop = 100
+        candidate_host_writes = a_words + external_b_words + 6 * stage_count + 2 + final_pop
+    compute_total = compute + vector_cycles
+    communication_cycles_total = host_cycles + spill_cycles + ring_cycles
+    communication_share = (communication_cycles_total / (compute_total + communication_cycles_total)
+                            if compute_total + communication_cycles_total else 0.0)
+    host_to_array_bytes = host_weight + host_input
+    cold_start_host_to_array_bytes = external_weight_bytes + host_input
+    gates = {
+        "m53_cycles_le_296": workload != "M5.3" or total_cycles <= 296,
+        "m53_communication_share_le_50pct": workload != "M5.3" or communication_share <= 0.50,
+        "m53_host_to_array_le_28B_steady_state": workload != "M5.3" or host_to_array_bytes <= 28,
+        "m53_host_to_array_le_28B_cold_start": workload != "M5.3" or cold_start_host_to_array_bytes <= 28,
+        "m6_host_writes_le_80": workload != "M6" or candidate_host_writes <= 80,
+        "m8_host_writes_le_2495": workload != "M8" or candidate_host_writes <= 2495,
+        "m8_kv_traffic_le_260B_or_capacity_correct": workload != "M8" or (host_kv <= 260 and kv_spill == 0),
+    }
+
     # Resource estimates are explicit architectural proxies, not mapped counts.
     extra_sram_bytes = (weight_resident + activation_resident
         + (512 if features["ring"] else 0)
@@ -276,6 +307,11 @@ def simulate(
             "resource_metric_is_physical": False,
         },
         "arithmetic_intensity_ops_per_external_byte": ops_per_byte,
+        "host_write_transactions": candidate_host_writes,
+        "communication_share": communication_share,
+        "host_to_array_bytes_steady_state": host_to_array_bytes,
+        "host_to_array_bytes_cold_start": cold_start_host_to_array_bytes,
+        "gates": gates,
         "accounting": {
             "dense_ops": dense_ops, "host_payload_bytes": host_payload,
             "spill_refill_bytes": spill_refill_bytes,

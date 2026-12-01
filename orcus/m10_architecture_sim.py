@@ -165,7 +165,7 @@ def simulate(
             + base["transactions"]["host_result_pop_writes"])
     )
     dma_setup = (dma_descriptors * (dma_setup_cycles + dma_arbitration_cycles)
-                 if features["dma_sequencer"] else 0)
+                 if architecture != "baseline" else 0)
     host_payload = host_weight + host_input + result_egress + host_kv
     host_transfer_cycles = ceil_div(host_payload, DMA_BUS_BYTES_PER_CYCLE)
     host_cycles = host_transfer_cycles + dma_setup
@@ -218,8 +218,10 @@ def simulate(
     ops_per_byte = dense_ops / all_external_bytes if all_external_bytes else float("inf")
 
     # Resource estimates are explicit architectural proxies, not mapped counts.
-    extra_sram_bytes = (512 if features["ring"] else 0) + (
-        2 * 256 if features["vector"] else 0) + (kv_resident if features["local_kv"] else 0)
+    extra_sram_bytes = (weight_resident + activation_resident
+        + (512 if features["ring"] else 0)
+        + (2 * 256 if features["vector"] else 0)
+        + (kv_resident if features["local_kv"] else 0))
     extra_bram_blocks = ceil_div(extra_sram_bytes, SRAM_BLOCK_BYTES)
     estimated_lut_overhead = (
         (1200 if features["ring"] else 0)
@@ -254,6 +256,8 @@ def simulate(
             "activation_resident_bytes": activation_resident,
             "kv_capacity_bytes": kv_capacity, "kv_resident_bytes": kv_resident,
             "extra_sram_bytes": extra_sram_bytes,
+            "onchip_resident_weight_bytes": weight_resident,
+            "onchip_activation_buffer_bytes": activation_resident,
             "extra_dp16kd_equivalent_blocks": extra_bram_blocks,
             "estimated_lut_overhead_proxy": estimated_lut_overhead,
             "resource_metric_is_physical": False,

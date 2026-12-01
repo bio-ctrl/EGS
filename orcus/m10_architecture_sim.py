@@ -180,14 +180,15 @@ def simulate(
     dma_descriptors = payload_streams if features["dma_sequencer"] else 0
     dma_setup = (dma_descriptors * (dma_setup_cycles + dma_arbitration_cycles)
                  if features["dma_sequencer"] else 0)
+    nonspill_host_payload = host_payload - spill_refill_bytes
     if features["dma_sequencer"]:
-        host_transfer_cycles = ceil_div(host_payload, DMA_BUS_BYTES_PER_CYCLE)
+        host_transfer_cycles = ceil_div(nonspill_host_payload, DMA_BUS_BYTES_PER_CYCLE)
         host_cycles = host_transfer_cycles + dma_setup
     else:
         # A/B/D retain M10.2's host-control path. Preserve its calibrated fixed
         # and per-transaction costs, crediting only byte-transfer reductions.
         baseline_external = a_bytes + b_bytes + fifo_bytes + kv_append + kv_read
-        saved_bytes = max(0, baseline_external - host_payload)
+        saved_bytes = max(0, baseline_external - nonspill_host_payload)
         host_cycles = max(0, base["cycles"]["communication_model"]
                           - ceil_div(saved_bytes, DMA_BUS_BYTES_PER_CYCLE))
         host_transfer_cycles = host_cycles

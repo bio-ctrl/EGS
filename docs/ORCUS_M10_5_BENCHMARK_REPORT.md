@@ -94,7 +94,7 @@ The modeled arithmetic intensity is:
 | 64 | 12.898 ops/B | 18.215 ops/B |
 | 256 | 0.888 ops/B | 18.428 ops/B |
 
-The 8-KiB configuration removes modeled KV spill/refill at all three tested sequence lengths and retains higher arithmetic intensity at long context. This is conditional on the capacity and access assumptions in the simulator. It does not prove simultaneous SRAM port availability, conflict-free banking, or achievable clock frequency.
+The 8-KiB configuration removes modeled KV spill/refill at all three tested sequence lengths and retains higher arithmetic intensity at long context. Its modeled cycle outputs are 8,429 / 53,716 / 214,736 cycles for seq=10/64/256, versus 8,429 / 54,262 / 316,274 for E / 2-KiB. These are software-model outputs, not RTL measurements. This is conditional on the capacity and access assumptions in the simulator. It does not prove simultaneous SRAM port availability, conflict-free banking, or achievable clock frequency.
 
 ## 5. Reproducible benchmark matrix
 
@@ -140,9 +140,9 @@ These are source-attributed vendor/product-generation reference figures inherite
 | M8 8,244-cycle aggregate-model residual assigned to a measured host boundary | NOT PROVEN — preserved as unallocated |
 | E / 2-KiB vs E / 8-KiB tested at seq=10/64/256 | MODEL PASS — 8-KiB eliminates modeled spill |
 | 35-row Baseline/A–D/E matrix authored | PASS; exact-head CI pending |
-| Full unit test suite and artifact generation | PENDING exact-head CI |
+| Full unit test suite and artifact generation | PASS — Run #42 / `46584932092`, check `142428384878`; all 31 M10 tests passed and the 35-row JSON artifact was uploaded |
 | Physical RTL/P&R/ASIC advantage | NOT CLAIMED |
 
 **M10.5 decision:** Candidate E-8KiB is the lead M11 RTL hypothesis. The actual-weight compression gate is a documented failure, and the causal attribution of the M8 model residual remains open. Neither issue is hidden by the architecture selection.
 
-**Evidence boundary:** This report combines a recovered RTL-simulation receipt, a deterministic byte-exact fixture export, and an architectural Python model. It contains no new RTL simulation, FPGA P&R, physical memory measurement, ASIC result, silicon result, power, energy or thermal measurement.
+**Evidence boundary:** This report combines a recovered RTL-simulation receipt, a deterministic byte-exact fixture export, and an architectural Python model. Exact-head CI Run #42 passed on `d424402c59cf78525c7f74d99aa267a3e300426d`; subsequent receipt-anchor refinements are re-running CI. It contains no new RTL simulation, FPGA P&R, physical memory measurement, ASIC result, silicon result, power, energy or thermal measurement.

@@ -119,6 +119,37 @@ class M10ArchitectureSimulatorTests(unittest.TestCase):
             self.assertEqual(row["bytes"]["total_external_including_spill"], expected_external)
             self.assertEqual(row["accounting"]["spill_refill_bytes"], row["bytes"]["kv_external"])
 
+    def test_candidate_host_write_gates_and_m53_cold_start_falsification(self):
+        for architecture, expected_m6, expected_m8 in (
+            ("A", 41, 480), ("B", 41, 480), ("C", 37, 320),
+            ("D", 41, 480), ("E", 37, 320),
+        ):
+            m6 = simulate(architecture, "M6", weights_preloaded=True)
+            m8 = simulate(architecture, "M8", sequence=10, weights_preloaded=True)
+            self.assertEqual(m6["host_write_transactions"], expected_m6)
+            self.assertEqual(m8["host_write_transactions"], expected_m8)
+            self.assertTrue(m6["gates"]["m6_host_writes_le_80"])
+            self.assertTrue(m8["gates"]["m8_host_writes_le_2495"])
+
+        cold = simulate("E", "M5.3", weights_preloaded=False)
+        warm = simulate("E", "M5.3", weights_preloaded=True)
+        self.assertEqual(cold["host_to_array_bytes_cold_start"], 52)
+        self.assertFalse(cold["gates"]["m53_host_to_array_le_28B_cold_start"])
+        self.assertEqual(warm["host_to_array_bytes_steady_state"], 4)
+        self.assertTrue(warm["gates"]["m53_host_to_array_le_28B_steady_state"])
+        self.assertTrue(warm["gates"]["m53_cycles_le_296"])
+        self.assertTrue(warm["gates"]["m53_communication_share_le_50pct"])
+
+    def test_m8_kv_gate_separates_small_cache_pass_from_spill_accounting(self):
+        fit = simulate("E", "M8", sequence=10, weights_preloaded=True)
+        spill = simulate("E", "M8", sequence=64, weights_preloaded=True)
+        large = simulate("E", "M8", sequence=256, weights_preloaded=True)
+        self.assertTrue(fit["gates"]["m8_kv_traffic_le_260B"])
+        self.assertFalse(spill["gates"]["m8_kv_traffic_le_260B"])
+        self.assertFalse(large["gates"]["m8_kv_traffic_le_260B"])
+        self.assertTrue(spill["gates"]["m8_kv_spill_explicitly_accounted"])
+        self.assertTrue(large["gates"]["m8_kv_spill_explicitly_accounted"])
+
     def test_all_candidates_conserve_bytes_across_full_matrix(self):
         rows = run_matrix()
         self.assertEqual(len(rows), 30)

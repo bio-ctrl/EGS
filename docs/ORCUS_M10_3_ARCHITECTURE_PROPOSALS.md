@@ -1,9 +1,9 @@
 # ORCUS M10.3 — Four Original Architecture Proposals
 
 **Execution:** EGS-0052 / Issue #60  
-**Branch:** \`research/orcus-m10-architecture-discovery\`  
+**Branch:** `research/orcus-m10-architecture-discovery`  
 **Status:** Four falsifiable architecture hypotheses; no candidate RTL or PPA claim yet.  
-**M10.2 gate:** Validated on exact PR #61 head \`f38080d5ea5f65bbfddb258f6ab7166beb69dfa2\`; dedicated workflow Run #1 / \`46577496827\` completed SUCCESS, including every M10 unit test and \`compileall\`.  
+**M10.2 gate:** Validated on exact PR #61 head `f38080d5ea5f65bbfddb258f6ab7166beb69dfa2`; dedicated workflow Run #1 / `46577496827` completed SUCCESS, including every M10 unit test and `compileall`. The proposal report is rerun through the same workflow on each relevant branch update.  
 **Decision:** Research candidates only. M10.4 must implement and compare the candidates against the same workload and evidence boundary before selecting one.
 
 ## 1. Design objective and non-negotiable comparison rules

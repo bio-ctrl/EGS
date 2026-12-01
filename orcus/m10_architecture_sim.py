@@ -125,7 +125,7 @@ def simulate(
     if sram_capacity_bytes < 0 or dma_setup_cycles < 0 or dma_arbitration_cycles < 0:
         raise ValueError("capacity and DMA overheads must be nonnegative")
     if tile_count is None:
-        tile_count = 4 if workload == "M8" else 16
+        tile_count = 16 if workload == "M5.3" else 4
     if tile_count < 1 or ring_hops < 0:
         raise ValueError("tile_count must be positive and ring_hops nonnegative")
     features = _architecture_features(architecture)

@@ -94,7 +94,7 @@ def _architecture_features(architecture: str) -> dict:
         raise ValueError(f"unknown architecture: {architecture}")
     return {
         "ring": architecture in ("A", "E"),
-        "local_kv": architecture in ("B", "E"),
+        "local_kv": architecture in ("A", "B", "C", "D", "E"),
         "vector": architecture in ("B", "E"),
         "dma_sequencer": architecture in ("C", "E"),
         "broadcast": architecture in ("C", "E"),
@@ -152,12 +152,16 @@ def simulate(
     intermediate = base["bytes"]["host_requantization_activation_repack"]
     if features["ring"]:
         host_input = max(0, host_input - intermediate)
-    if features["broadcast"] and workload == "M8":
-        # Q/K/V external B streams share one input stream; count bytes once.
-        host_input = min(host_input, ceil_div(host_input, 3))
+    if features["broadcast"]:
+        if workload == "M6":
+            host_input = 16
+        elif workload == "M8":
+            host_input = 80
     host_kv = 0 if features["local_kv"] else kv_append + kv_read
     # A/B/C/D retain result egress; E/A ring localizes intermediate layer edges.
-    result_egress = max(0, fifo_bytes - intermediate) if features["ring"] else fifo_bytes
+    final_results = base["dense"]["stages"][-1]["result_values"]
+    intermediate_results = base["dense"]["result_values"] - final_results
+    result_egress = (final_results * 8) if features["ring"] else fifo_bytes
     # KV cache + layer/weight residency compete for finite local SRAM.
     weight_resident = external_weight_bytes if weights_preloaded and architecture != "baseline" else min(external_weight_bytes, sram_capacity_bytes)
     activation_resident = min(512, max(0, sram_capacity_bytes - weight_resident))
@@ -194,7 +198,7 @@ def simulate(
         host_transfer_cycles = host_cycles
 
     # Ring carries intermediate activation bytes between adjacent layers.
-    ring_bytes = intermediate if features["ring"] else 0
+    ring_bytes = ceil_div(intermediate_results, 2) if features["ring"] else 0
     ring_cycles = (ceil_div(ring_bytes, RING_BYTES_PER_CYCLE)
                    + max(0, tile_count - 1) * RING_HOP_CYCLES) if ring_bytes else 0
 

@@ -297,10 +297,13 @@ def run_matrix() -> list[dict]:
     rows = []
     for workload in ("M5.3", "M6"):
         for architecture in ARCHITECTURES:
-            rows.append(simulate(architecture, workload))
+            rows.append(simulate(
+                architecture, workload, weights_preloaded=(architecture != "baseline")))
     for sequence in (10, 64, 256):
         for architecture in ARCHITECTURES:
-            rows.append(simulate(architecture, "M8", sequence=sequence))
+            rows.append(simulate(
+                architecture, "M8", sequence=sequence,
+                weights_preloaded=(architecture != "baseline")))
     return rows
 
 

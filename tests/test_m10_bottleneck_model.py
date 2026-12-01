@@ -48,10 +48,9 @@ class M10BottleneckModelTests(unittest.TestCase):
         self.assertEqual(result["receipt"]["cycles"], 35510)
         self.assertEqual(result["receipt"]["host_write_transactions"], 4990)
         self.assertEqual(result["dense"]["a_words"], 144)
-        self.assertEqual(result["dense"]["b_words"], 160)
+        self.assertEqual(result["dense"]["b_words"], 440)
         self.assertEqual(result["dense"]["result_values"], 820)
-        self.assertEqual(result["dense"]["host_write_transactions_modelled"], 3590)
-        self.assertEqual(4990 - 3590, 1400)  # kept explicitly unattributed
+        self.assertEqual(result["dense"]["host_write_transactions_modelled"], 4990)
         kv = result["kv_cache"]
         self.assertEqual(kv["append_elements"], 200)
         self.assertEqual(kv["read_elements"], 1100)
@@ -59,6 +58,8 @@ class M10BottleneckModelTests(unittest.TestCase):
         self.assertEqual(kv["logical_read_bytes"], 550)
         self.assertEqual(kv["packed_append_bytes"], 160)
         self.assertEqual(kv["packed_read_bytes"], 880)
+        self.assertEqual(result["bytes"]["host_to_b_scratchpad"], 1760)
+        self.assertEqual(result["bytes"]["host_requantization_activation_repack"], 1040)
         self.assertEqual(result["bytes"]["result_fifo_to_host_total"], 6560)
 
     def test_bus_width_and_latency_sensitivity_are_monotonic(self):

@@ -112,7 +112,7 @@ def simulate(
     weight_payload: bytes | None = None,
     dma_setup_cycles: int = DMA_SETUP_CYCLES,
     dma_arbitration_cycles: int = DMA_ARBITRATION_CYCLES,
-    tile_count: int = 16,
+    tile_count: int | None = None,
     weights_preloaded: bool = False,
     ring_hops: int = 1,
 ) -> dict:
@@ -124,6 +124,8 @@ def simulate(
     """
     if sram_capacity_bytes < 0 or dma_setup_cycles < 0 or dma_arbitration_cycles < 0:
         raise ValueError("capacity and DMA overheads must be nonnegative")
+    if tile_count is None:
+        tile_count = 16 if workload == "M5.3" else 4
     if tile_count < 1 or ring_hops < 0:
         raise ValueError("tile_count must be positive and ring_hops nonnegative")
     features = _architecture_features(architecture)

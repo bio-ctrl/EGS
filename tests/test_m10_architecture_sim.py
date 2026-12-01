@@ -50,6 +50,8 @@ class M10ArchitectureSimulatorTests(unittest.TestCase):
             self.assertEqual(actual["bytes"]["baseline_fifo"],
                              expected["bytes"]["result_fifo_to_host_total"])
             self.assertTrue(actual["accounting"]["byte_conservation"])
+            if workload.receipt_host_writes is not None:
+                self.assertEqual(actual["host_write_transactions"], workload.receipt_host_writes)
 
     def test_m53_uncompressed_weight_gate_is_not_hidden(self):
         result = simulate("E", "M5.3", weights_preloaded=False)

@@ -122,6 +122,9 @@ class M10BenchmarkV2Tests(unittest.TestCase):
             and row["workload"] == "M8" and row["sequence"] == 10
         )
         self.assertEqual(m8_baseline["modeled_cycles"], 27_266)
+        self.assertEqual(m8_baseline["reported_cycles"], 35_510)
+        self.assertEqual(m8_baseline["receipt_error_cycles"], 0)
+        self.assertEqual(m8_baseline["cycle_basis"], "sum of eight recorded RTL subpackage receipts")
         self.assertEqual(first["m8_receipt_reconciliation"]["rtl_receipt_cycles"], 35_510)
         self.assertIn("architectural model", m8_baseline["evidence_class"])
 

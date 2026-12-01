@@ -7,7 +7,8 @@ bandwidth, energy, power, or silicon behavior.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
+import json
 from math import ceil, log
 
 
@@ -376,3 +377,7 @@ def model_all(tile_count: int = 4, host_bus_width_bytes: int = 4,
                        host_bus_latency_cycles=host_bus_latency_cycles)
         for w in standard_workloads()
     ]
+
+
+if __name__ == "__main__":
+    print(json.dumps(model_all(), indent=2, sort_keys=True))

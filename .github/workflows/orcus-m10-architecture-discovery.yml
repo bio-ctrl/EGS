@@ -42,6 +42,8 @@ jobs:
         run: python --version
       - name: Compile ORCUS and tests
         run: python -m compileall -q orcus tests
+      - name: Emit deterministic architecture comparison matrix
+        run: python -m orcus.m10_architecture_sim
       - name: Run all M10 unit tests
         run: python -m unittest discover -s tests -p 'test_m10*.py' -v
       - name: Check patch whitespace

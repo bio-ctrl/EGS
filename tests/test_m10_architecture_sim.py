@@ -110,6 +110,14 @@ class M10ArchitectureSimulatorTests(unittest.TestCase):
         self.assertGreater(seq64["bytes"]["kv_external"], 0)
         self.assertGreater(seq256["bytes"]["kv_external"],
                            seq64["bytes"]["kv_external"])
+        for row in (seq10, seq64, seq256):
+            expected_external = (
+                row["bytes"]["weight_external"] + row["bytes"]["input_external"]
+                + row["bytes"]["result_egress"] + row["bytes"]["kv_external"]
+            )
+            self.assertEqual(row["accounting"]["host_payload_bytes"], expected_external)
+            self.assertEqual(row["bytes"]["total_external_including_spill"], expected_external)
+            self.assertEqual(row["accounting"]["spill_refill_bytes"], row["bytes"]["kv_external"])
 
     def test_all_candidates_conserve_bytes_across_full_matrix(self):
         rows = run_matrix()

@@ -245,8 +245,9 @@ def simulate(
         "cycle_reduction_vs_m10_2": (1 - total_cycles / base["cycles"]["total_model"])
             if base["cycles"]["total_model"] else 0.0,
         "bytes": {
-            "weight_original": len(raw_weight), "weight_external": external_weight_bytes,
-            "weight_codec_delta": compressed_savings, "input_external": host_input,
+            "weight_original": len(raw_weight), "weight_encoded_image": external_weight_bytes,
+            "weight_external": host_weight, "weight_codec_delta": compressed_savings,
+            "input_external": host_input,
             "result_egress": result_egress, "kv_external": host_kv,
             "kv_local_resident": local_kv_bytes, "kv_spill_each_way": kv_spill,
             "spill_refill_total": spill_refill_bytes, "ring_forwarded": ring_bytes,

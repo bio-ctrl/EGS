@@ -2,7 +2,7 @@
 
 **Execution:** EGS-0052 / Issue #60  
 **Branch:** \`research/orcus-m10-architecture-discovery\`  
-**Status:** Executable analytical model and deterministic tests added; exact-head CI pending.  
+**Status:** Executable analytical model and deterministic tests passed on exact PR #61 head `f38080d5ea5f65bbfddb258f6ab7166beb69dfa2` (dedicated workflow Run #1 / `46577496827`; all steps SUCCESS). M10.2 validated.  
 **M10.1:** CI-validated at source head \`ba1655496b7f7fd93906bd78e21a2a2d331a7e3c\`. All six PR-triggered workflow runs completed successfully on that exact SHA. PR #61 remains Draft and unmerged.
 
 ## 1. Executive result

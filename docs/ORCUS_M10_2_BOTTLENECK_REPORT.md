@@ -1,9 +1,9 @@
 # ORCUS M10.2 — Mathematical & Byte-Level Communication Bottleneck Model
 
 **Execution:** EGS-0052 / Issue #60  
-**Branch:** \`research/orcus-m10-architecture-discovery\`  
+**Branch:** `research/orcus-m10-architecture-discovery`  
 **Status:** Executable analytical model and deterministic tests passed on exact PR #61 head `f38080d5ea5f65bbfddb258f6ab7166beb69dfa2` (dedicated workflow Run #1 / `46577496827`; all steps SUCCESS). M10.2 validated.  
-**M10.1:** CI-validated at source head \`ba1655496b7f7fd93906bd78e21a2a2d331a7e3c\`. All six PR-triggered workflow runs completed successfully on that exact SHA. PR #61 remains Draft and unmerged.
+**M10.1:** CI-validated at source head `ba1655496b7f7fd93906bd78e21a2a2d331a7e3c`. All six PR-triggered workflow runs completed successfully on that exact SHA. PR #61 remains Draft and unmerged.
 
 ## 1. Executive result
 
@@ -19,15 +19,15 @@ These are architecture/control-path observations from the documented RTL/compile
 
 Run:
 
-\`\`\`bash
+```bash
 python -m unittest discover -s tests -p 'test_m10_bottleneck_model.py' -v
 python -m orcus.m10_bottleneck_model
-\`\`\`
+```
 
 The model is dependency-free Python. The test suite directly checks the M5.3 phase-cycle receipt, M6 transaction receipt, M8 cycle/transaction receipt, byte counts, bus-width/latency sensitivity, tile scaling, and optional hypothetical inter-tile forwarding.
 
-Primary implementation: \`orcus/m10_bottleneck_model.py\`  
-Tests: \`tests/test_m10_bottleneck_model.py\`
+Primary implementation: `orcus/m10_bottleneck_model.py`  
+Tests: `tests/test_m10_bottleneck_model.py`
 
 ## 3. Accounting contract and equations
 
@@ -227,7 +227,7 @@ The M6 runtime reads raw result and metadata registers, pops the result FIFO, re
 
 ### Root cause B — no inter-tile activation forwarding
 
-The existing design has no direct tile-to-tile activation-forwarding path. The current model therefore assigns zero bytes to an implemented inter-tile forwarding link and keeps the intermediate activation handoff in the host-to-B flow. The optional \`intertile_forwarding=True\` switch is explicitly hypothetical: it moves those intermediate activation bytes to a parameterized inter-tile link and reduces host-to-B bytes. It is not a claim that such RTL exists.
+The existing design has no direct tile-to-tile activation-forwarding path. The current model therefore assigns zero bytes to an implemented inter-tile forwarding link and keeps the intermediate activation handoff in the host-to-B flow. The optional `intertile_forwarding=True` switch is explicitly hypothetical: it moves those intermediate activation bytes to a parameterized inter-tile link and reduces host-to-B bytes. It is not a claim that such RTL exists.
 
 ### Root cause C — host-resident KV cache
 

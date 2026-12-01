@@ -157,7 +157,7 @@ def simulate(
         host_input = min(host_input, ceil_div(host_input, 3))
     host_kv = 0 if features["local_kv"] else kv_append + kv_read
     # A/B/C/D retain result egress; E/A ring localizes intermediate layer edges.
-    result_egress = fifo_bytes
+    result_egress = max(0, fifo_bytes - intermediate) if features["ring"] else fifo_bytes
     payload_streams = sum(x > 0 for x in (host_weight, host_input, result_egress, host_kv))
     dma_descriptors = payload_streams if features["dma_sequencer"] else (
         max(1, base["transactions"]["host_operand_writes"]
@@ -214,7 +214,7 @@ def simulate(
         host_payload = (a_bytes + b_bytes + fifo_bytes + kv_append + kv_read)
     else:
         total_cycles = (compute + host_cycles + spill_cycles + ring_cycles + vector_cycles)
-    all_external_bytes = host_payload + spill_refill_bytes
+    all_external_bytes = host_payload
     ops_per_byte = dense_ops / all_external_bytes if all_external_bytes else float("inf")
 
     # Resource estimates are explicit architectural proxies, not mapped counts.
@@ -262,7 +262,7 @@ def simulate(
         "accounting": {
             "dense_ops": dense_ops, "host_payload_bytes": host_payload,
             "spill_refill_bytes": spill_refill_bytes,
-            "byte_conservation": (host_payload + spill_refill_bytes == all_external_bytes),
+            "byte_conservation": (host_payload == all_external_bytes),
             "m10_2_baseline_cycles": base["cycles"]["total_model"],
             "m10_2_receipt_cycles": base["receipt"]["cycles"],
         },

@@ -9,6 +9,7 @@ on:
       - "orcus/**"
       - "tests/test_m10*.py"
       - "docs/ORCUS_M10_*.md"
+      - "docs/ORCUS_V2_*.md"
       - "STATUS.md"
   pull_request:
     branches:

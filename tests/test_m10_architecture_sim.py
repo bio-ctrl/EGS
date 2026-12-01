@@ -40,7 +40,7 @@ class M10ArchitectureSimulatorTests(unittest.TestCase):
         for name, workload in (("M5.3", workload_m53()),
                                ("M6", workload_m6()),
                                ("M8", workload_m8())):
-            expected = model_workload(workload, tile_count=(4 if name == "M8" else 16))
+            expected = model_workload(workload, tile_count=(16 if name == "M5.3" else 4))
             actual = simulate("baseline", name)
             self.assertEqual(actual["total_cycles"], expected["cycles"]["total_model"])
             self.assertEqual(actual["bytes"]["baseline_a"],

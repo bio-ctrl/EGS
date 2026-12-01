@@ -66,7 +66,9 @@ def _m8_at_sequence(sequence: int) -> Workload:
                    for s in base.stages)
     return Workload(
         f"M8 Transformer d_model=10 seq={sequence} heads=2 FFN=12",
-        stages, kv_sequence=sequence, kv_width=10, kv_heads=2,
+        stages, receipt_cycles=35510 if sequence == 10 else None,
+        receipt_host_writes=4990 if sequence == 10 else None,
+        kv_sequence=sequence, kv_width=10, kv_heads=2,
         external_input_stage_names=base.external_input_stage_names,
     )
 
@@ -111,6 +113,7 @@ def simulate(
     dma_setup_cycles: int = DMA_SETUP_CYCLES,
     dma_arbitration_cycles: int = DMA_ARBITRATION_CYCLES,
     tile_count: int = 16,
+    weights_preloaded: bool = False,
 ) -> dict:
     """Simulate one architecture/workload with exact byte conservation.
 
@@ -133,6 +136,8 @@ def simulate(
 
     # For M5.3, retain the real 48-byte image as default. Compression is only
     # applied to caller-supplied bytes; absent a payload, no ratio is invented.
+    if weights_compressed and weight_payload is None:
+        raise ValueError("compression requires explicit source bytes; no ratio is assumed")
     raw_weight = weight_payload if weight_payload is not None else bytes(a_bytes)
     if len(raw_weight) != a_bytes:
         raise ValueError(f"weight_payload must contain exactly {a_bytes} bytes")
@@ -142,7 +147,7 @@ def simulate(
 
     # Host transfers: C/E autonomous DMA groups payload into descriptors.
     # Descriptor setup+arbitration are charged for every nonempty stream.
-    host_weight = external_weight_bytes
+    host_weight = 0 if weights_preloaded and architecture != "baseline" else external_weight_bytes
     host_input = b_bytes
     intermediate = base["bytes"]["host_requantization_activation_repack"]
     if features["ring"]:
@@ -166,13 +171,17 @@ def simulate(
     host_cycles = host_transfer_cycles + dma_setup
 
     # KV cache + layer/weight residency compete for finite local SRAM.
-    weight_resident = min(host_weight, sram_capacity_bytes)
+    weight_resident = external_weight_bytes if weights_preloaded and architecture != "baseline" else min(external_weight_bytes, sram_capacity_bytes)
     activation_resident = min(512, max(0, sram_capacity_bytes - weight_resident))
-    kv_requested = kv_append + kv_read if features["local_kv"] else 0
+    # KV capacity is the resident append image; prefix reads are accesses, not storage.
+    kv_requested = kv_append if features["local_kv"] else 0
     kv_capacity = max(0, sram_capacity_bytes - weight_resident - activation_resident)
     kv_resident = min(kv_requested, kv_capacity)
     kv_spill = kv_requested - kv_resident
-    spill_refill_bytes = 2 * kv_spill  # write spill + later refill, both explicit
+    spill_fraction = (kv_spill / kv_requested) if kv_requested else 0.0
+    spill_refill_bytes = ceil(spill_fraction * (kv_append + kv_read)) if kv_spill else 0
+    if features["local_kv"]:
+        host_kv = spill_refill_bytes
     spill_cycles = ceil_div(spill_refill_bytes, DMA_BUS_BYTES_PER_CYCLE) if spill_refill_bytes else 0
     local_kv_bytes = kv_resident
 
@@ -194,7 +203,7 @@ def simulate(
         total_cycles = base["cycles"]["total_model"]
         host_cycles = (base["cycles"]["host_load_model"]
                        + base["cycles"]["result_drain_model"]
-                       + base["cycles"]["kv_cache_model"])
+                       + base["cycles"]["kv_cache_host_roundtrip_model"])
         dma_setup = 0
         dma_descriptors = 0
         spill_cycles = 0
@@ -263,6 +272,7 @@ def simulate(
             "dma_bus_bytes_per_cycle": DMA_BUS_BYTES_PER_CYCLE,
             "kv_bytes_per_token": KV_BYTES_PER_TOKEN,
             "weight_compression_is_lossless_codec_on_supplied_bytes": weights_compressed,
+            "weights_preloaded_for_steady_state": weights_preloaded,
             "compression_ratio_assumed": False,
             "cycles_are_architectural_model_not_rtl_or_hardware": True,
         },

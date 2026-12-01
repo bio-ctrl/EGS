@@ -1,0 +1,47 @@
+name: ORCUS M10 Architecture Discovery
+
+on:
+  push:
+    branches:
+      - research/orcus-m10-architecture-discovery
+    paths:
+      - ".github/workflows/orcus-m10-architecture-discovery.yml"
+      - "orcus/**"
+      - "tests/test_m10*.py"
+      - "docs/ORCUS_M10_*.md"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/orcus-m10-architecture-discovery.yml"
+      - "orcus/**"
+      - "tests/test_m10*.py"
+      - "docs/ORCUS_M10_*.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orcus-m10-architecture-discovery-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  m10-unit-tests:
+    name: M10 unit tests + compileall
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Show interpreter
+        run: python --version
+      - name: Compile ORCUS and tests
+        run: python -m compileall -q orcus tests
+      - name: Run all M10 unit tests
+        run: python -m unittest discover -s tests -p 'test_m10*.py' -v
+      - name: Check patch whitespace
+        run: git diff --check

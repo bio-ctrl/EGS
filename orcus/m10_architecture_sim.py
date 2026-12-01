@@ -265,11 +265,14 @@ def simulate(
     }
 
     # Resource estimates are explicit architectural proxies, not mapped counts.
-    extra_sram_bytes = (weight_resident + activation_resident
-        + (512 if features["ring"] else 0)
-        + (2 * 256 if features["vector"] else 0)
-        + (kv_resident if features["local_kv"] else 0))
+    ring_buffer_bytes = 512 if features["ring"] else 0
+    vector_buffer_bytes = 2 * 256 if features["vector"] else 0
+    extra_sram_bytes = (weight_resident + activation_resident + ring_buffer_bytes
+        + vector_buffer_bytes + (kv_resident if features["local_kv"] else 0))
+    full_residency_sram_bytes = (weight_resident + activation_resident + ring_buffer_bytes
+        + vector_buffer_bytes + (kv_requested if features["local_kv"] else 0))
     extra_bram_blocks = ceil_div(extra_sram_bytes, SRAM_BLOCK_BYTES)
+    full_residency_bram_blocks = ceil_div(full_residency_sram_bytes, SRAM_BLOCK_BYTES)
     estimated_lut_overhead = (
         (1200 if features["ring"] else 0)
         + (1800 if features["vector"] else 0)
@@ -304,6 +307,12 @@ def simulate(
             "activation_resident_bytes": activation_resident,
             "kv_capacity_bytes": kv_capacity, "kv_resident_bytes": kv_resident,
             "extra_sram_bytes": extra_sram_bytes,
+            "full_residency_sram_bytes": full_residency_sram_bytes,
+            "full_residency_dp16kd_equivalent_blocks": full_residency_bram_blocks,
+            "ring_buffer_bytes": ring_buffer_bytes,
+            "vector_buffer_bytes": vector_buffer_bytes,
+            "kv_requested_bytes": kv_requested,
+            "additional_sram_needed_for_full_kv_residency": kv_spill,
             "onchip_resident_weight_bytes": weight_resident,
             "onchip_activation_buffer_bytes": activation_resident,
             "extra_dp16kd_equivalent_blocks": extra_bram_blocks,

@@ -249,7 +249,7 @@ A candidate must use identical workload shapes, signed-INT4 semantics, output co
 | M5.3 communication share | ≤50% of total modeled/measured cycles, with load, compute, drain, and overlap separately reported |
 | M5.3 host payload | At least 50% fewer host↔array payload bytes than the reconstructed 56-B A+B baseline, without dropping required results |
 | M6 host writes | At least 50% fewer than 161 writes on the exact two-sample 10→5→3 regression |
-| M8 host writes | At least 50% fewer than 4,990 receipt writes; reconcile the existing 1,400-write accounting gap before claiming the reduction |
+| M8 host writes | At least 50% fewer than 4,990 receipt writes, with per-stage A/B/dispatch/pop accounting reconciled to the baseline |
 | M8 KV-cache traffic | At least 75% fewer host-managed packed cache bytes than the 1,040-B append+read reference, or demonstrate a capacity-correct local cache with measured refill traffic |
 | Correctness | Zero raw accumulator, quantized activation, output, attention probability, or cache-context mismatches against existing golden references |
 | Scratchpad/local-memory capacity | Every tensor, bank, double buffer, metadata structure, and in-flight partial sum must fit the stated physical capacity; no implicit unbounded storage |

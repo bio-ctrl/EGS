@@ -50,6 +50,8 @@ class M10BottleneckModelTests(unittest.TestCase):
         self.assertEqual(result["dense"]["a_words"], 144)
         self.assertEqual(result["dense"]["b_words"], 440)
         self.assertEqual(result["dense"]["result_values"], 820)
+        self.assertEqual(result["dense"]["macs"], 7400)
+        self.assertEqual(result["dense"]["ops_two_per_mac"], 14800)
         self.assertEqual(result["dense"]["host_write_transactions_modelled"], 4990)
         kv = result["kv_cache"]
         self.assertEqual(kv["append_elements"], 200)
@@ -61,6 +63,8 @@ class M10BottleneckModelTests(unittest.TestCase):
         self.assertEqual(result["bytes"]["host_to_b_scratchpad"], 1760)
         self.assertEqual(result["bytes"]["host_requantization_activation_repack"], 1040)
         self.assertEqual(result["bytes"]["result_fifo_to_host_total"], 6560)
+        self.assertAlmostEqual(result["arithmetic_intensity_ops_per_byte"]["host_to_array"], 14800 / 2336)
+        self.assertAlmostEqual(result["arithmetic_intensity_ops_per_byte"]["host_to_array_plus_fifo_drain"], 14800 / 8896)
 
     def test_bus_width_and_latency_sensitivity_are_monotonic(self):
         baseline = model_workload(workload_m53(), tile_count=16)

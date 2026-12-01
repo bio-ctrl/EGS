@@ -106,7 +106,7 @@ AI_{\mathrm{host\rightarrow array+drain}}=
 \frac{Ops}{B_A+B_B+B_{\mathrm{FIFO\rightarrow host}}}
 \]
 
-These are workload/accounting-boundary ratios, not achieved bandwidth or performance. SRAM-to-compute intensity is not inferred because the prior receipts do not provide internal scratchpad read counters.
+These are workload/accounting-boundary ratios, not achieved bandwidth or performance. M8's dense MAC count excludes host-side softmax, residual, RMSNorm, and cache-management integer work. SRAM-to-compute intensity is not inferred because the prior receipts do not provide internal scratchpad read counters.
 
 ### 3.4 Scratchpad occupancy
 
@@ -200,9 +200,9 @@ The dense packages are Q/K/V projections, two per-head score packages, two per-h
 | B words / packed bytes | 440 / 1,760 B |
 | Dense result values | 820 |
 | FIFO data + metadata drain | 3,280 B + 3,280 B = 6,560 B |
-| MACs / operations | 25,400 / 50,800 |
-| Host-to-array arithmetic intensity | 21.75 ops/B |
-| Host-to-array + FIFO drain intensity | 5.71 ops/B |
+| MACs / operations | 7,400 / 14,800 |
+| Host-to-array arithmetic intensity | 6.34 ops/B |
+| Host-to-array + FIFO drain intensity | 1.66 ops/B |
 | Existing RTL receipt cycles | 35,510 |
 | Existing host-write receipt | 4,990 transactions |
 | Dense-package transaction formula | 4,990 transactions |

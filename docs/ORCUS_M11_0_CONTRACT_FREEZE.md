@@ -79,17 +79,41 @@ Source: orcus/rtl/orcus_operand_scratchpad.sv, verified by tests/test_operand_sc
 - M10.6 does not specify a linear-address-to-bank interleave function or a per-region address map. Bank-local addressing is represented explicitly in the initial reference model; no cross-bank mapping is assumed.
 - Existing M8 KV cache is host-managed in its software package; the on-chip KV placement is a new M11 behavior, not an inherited M8 physical result.
 
-## 5. OPEN — do not guess
 
-| Contract | Why no inherited normative value exists | Required evidence / decision |
-|---|---|---|
-| Activation flit total width and field bit positions | M10.6 lists semantic fields but no widths; M6 compiler records are not an activation-ring wire format | Versioned field table, reserved-bit rules, encode/decode tests |
-| DMA descriptor total width and field positions | No existing M8/M4.2 DMA descriptor protocol matches the new autonomous sequencer | Versioned descriptor schema, bounds, dependency and error semantics |
-| Multi-client bank arbitration / fairness | M4.2 has one read and one write requester, so no arbitration policy is validated | Explicit client set, priority/round-robin policy, bounded starvation proof and contention tests |
-| Global bank mapping / KV region placement | M10.6 defines total capacity, not bank interleave or region allocation | Compiler memory plan and address-map review |
-| M11 finite accumulator widths per operation | M8 golden is unbounded; M4.4 20-bit result register is only a precedent | Per-operation range derivation and RTL equivalence tests |
-| Reset/epoch widths and wrap policy | No exact M10.6 bit widths or inherited epoch protocol | Explicit versioned protocol and stale-request tests |
+## 7. M11.0 normative design decisions — revision 1.0 (2026-12-04)
 
-## 6. Acceptance state
+These new M11 choices are normative project decisions, not inherited M8/M4.2 behavior.
 
-The inherited INT4 packing, integer rounding, Softmax, RMSNorm, and M4.2 1R1W read/write behavior are FROZEN as written above. The M11 packet/descriptor layouts, multi-client arbitration, global bank mapping and operation-specific finite accumulator widths remain OPEN. The overall M11.0 contract is therefore NOT fully frozen, and M11 RTL must not consume guessed values for those open interfaces.
+### 7.1 Four-bank global word address map
+- Total logical capacity: 8,192 bytes = four banks × 512 × 32-bit words.
+- Global word address is 11 bits: [10:9] selects bank 0–3; [8:0] selects word offset 0–511.
+- Bank 0: global words 0–511; resident INT4 weights use 576 bytes = 144 words, offsets 0–143. Remaining words reserved.
+- Bank 1: global words 512–1023; activation/ring/vector buffers share a 1,024-byte (256-word) aggregate allocation, offsets 0–255. Compiler/runtime suballocation must not exceed 1,024 bytes.
+- Bank 2: global words 1024–1535; K-cache plane, 2,048 bytes / 512 words.
+- Bank 3: global words 1536–2047; V-cache plane, 2,048 bytes / 512 words.
+- At sequence 256, K and V each use 8 bytes/token; total KV is 4,096 bytes (16 bytes/token) with 0 bytes modeled KV spill. This is a logical map, not inferred BRAM mapping or a hardware measurement.
+- Used footprint is 576 + 1,024 + 4,096 = 5,696 bytes. The historical M10.6 analytical allocation used 1,536 bytes of activation/ring/vector buffers and reported 6,208 bytes total. M11.0 now caps the combined Bank 1 allocation at 1,024 bytes; the 512-byte reduction is a revised M11 suballocation, not a rewrite of the historical M10.6 report. RTL must enforce this cap.
+
+### 7.2 Fixed-priority per-bank arbitration
+Each bank has one synchronous read and one synchronous write port. Read/write arbitrate independently and can both be accepted on one edge only when addresses differ.
+- Write priority: KV append > host/DMA descriptor load.
+- Read priority: compute-tile operand fetch > KV-cache prefix read > host/DMA status/output read.
+- A request is granted only when it is the highest-priority asserted request for that bank. Losers retain request and payload stable until grant.
+- Arbitration is combinational into the synchronous bank edge: no added arbitration pipeline.
+- If selected read and write target the same bank and same word in one cycle, neither is accepted and simulation/formal assertions fail closed. No device-specific read-during-write mode is assumed.
+- This is deterministic fixed priority, NOT starvation-free. Lower-priority DMA/status requests can starve under sustained higher-priority traffic. Bounded queues must backpressure and never silently drop requests.
+
+### 7.3 Activation ring flit
+A flit is 36 bits: [31:0] packed payload (eight signed INT4 lanes, lane 0 in the least-significant nibble); [33:32] destination tile ID (0–3); [34] last-flit marker; [35] valid. Ready is a separate downstream handshake signal, not a flit bit. Transfer occurs only when valid && ready. While valid && !ready, all 36 flit bits remain stable.
+
+### 7.4 DMA / micro-sequencer descriptor
+One 64-bit word: [7:0] opcode; [18:8] source global word address; [29:19] destination global word address; [39:30] length in 32-bit words (zero invalid); [43:40] tile mask; [63:44] flags/reserved (20 bits, zero in v1). Unknown opcodes and nonzero reserved flags fail closed. Accesses must remain within the 11-bit global word space and region policy. Descriptor queues are bounded; full queues deassert ready and never overwrite.
+
+### 7.5 Finite arithmetic widths and proof obligations
+- MAC dot-product accumulation is signed 20-bit two's complement. For at most 1,023 signed INT4 products, each product is [-56,+64]; conservative sum range is [-57,288,+65,472], within signed 20-bit [-524,288,+524,287]. This does not authorize unbounded accumulation across reductions.
+- RMSNorm sum-of-squares uses an unsigned 24-bit intermediate. At most 1,023 signed INT4 inputs, each square <=64, gives max 65,472 <2^24. Subsequent Q8 scaling/division and numerator arithmetic require separately sized intermediates.
+- Yosys SAT must prove bounds under the exact 10-bit descriptor-length and signed INT4 assumptions. Longer reductions or changed operand ranges invalidate this width decision.
+- Python golden arithmetic remains unbounded; RTL finite-width behavior must be justified by range proofs and bit-exact tests.
+
+### 7.6 Freeze state
+Packet, descriptor, address-map, arbitration-priority and candidate accumulator-width decisions above are FROZEN as the M11.0 normative design contract. This is a specification-level freeze, not proof or implementation completion. M11.0 verification requires schema/golden tests, exact-head CI and artifact hashes. M11.1–M11.3, SAT, integrated workloads, AWS F2 execution, timing closure and tokens/sec remain separate incomplete stages.

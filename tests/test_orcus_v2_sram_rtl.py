@@ -37,6 +37,11 @@ module tb;
     wire [107:0] rd_addr = ext_rd_addr | ctrl_rd_addr;
     wire [383:0] rd_data;
     wire [3:0] collision_fault;
+    wire [11:0] fault_client_id;
+    wire [71:0] fault_address_bus;
+    reg abort_append = 0;
+    reg invalidate_token = 0;
+    reg [7:0] invalidate_token_index = 0;
     reg append_valid = 0;
     wire append_ready, append_done;
     reg [7:0] append_index = 0;
@@ -50,10 +55,13 @@ module tb;
     orcus_v2_sram_kv dut(.clk(clk), .rst(rst), .wr_req(wr_req), .wr_addr(wr_addr),
         .wr_data(wr_data), .wr_grant(wr_grant), .rd_req(rd_req),
         .rd_addr(rd_addr), .rd_grant(rd_grant), .rd_client_data(rd_data),
-        .collision_fault(collision_fault));
+        .collision_fault(collision_fault), .fault_client_id(fault_client_id),
+        .fault_address_bus(fault_address_bus));
     orcus_v2_kv_append_prefix kv(.clk(clk), .rst(rst),
         .append_valid(append_valid), .append_ready(append_ready),
-        .append_token_index(append_index), .append_k_data(append_k),
+        .append_token_index(append_index), .abort_append(abort_append),
+        .invalidate_token(invalidate_token), .invalidate_token_index(invalidate_token_index),
+        .append_k_data(append_k),
         .append_v_data(append_v), .append_done(append_done),
         .prefix_req_valid(prefix_req_valid), .prefix_req_ready(prefix_req_ready),
         .prefix_token_index(prefix_index), .prefix_half(prefix_half),
@@ -72,8 +80,28 @@ module tb;
                 $fatal(1, "collision_fault[2] did not assert");
             if (wr_grant[5:4] !== 2'b00 || rd_grant[8:6] !== 3'b000)
                 $fatal(1, "colliding bank grants were not both suppressed");
+            if (fault_client_id[8:6] !== 3'b000)
+                $fatal(1, "collision client diagnostic mismatch: %h", fault_client_id[8:6]);
+            if (fault_address_bus[53:36] !== {9'd7,9'd7})
+                $fatal(1, "collision address diagnostic mismatch: %h", fault_address_bus[53:36]);
             @(posedge clk); #1;
             $display("PASS M11 collision fault and fail-closed grant suppression");
+            $finish;
+        end else if ($test$plusargs("ABORT")) begin
+            @(negedge clk); rst=0;
+            append_index=8'd9; append_k=64'h0102030405060708;
+            append_v=64'h1112131415161718; append_valid=1;
+            @(posedge clk); #1; append_valid=0;
+            @(negedge clk); abort_append=1; #1;
+            if (ctrl_wr_req[4] !== 1'b0 || ctrl_wr_req[6] !== 1'b0)
+                $fatal(1, "abort did not mask both KV write clients");
+            @(posedge clk); #1; abort_append=0;
+            if (append_ready !== 1'b1 || append_done !== 1'b0)
+                $fatal(1, "abort did not return append controller to idle");
+            prefix_index=8'd9; prefix_req_valid=1; #1;
+            if (prefix_req_ready !== 1'b0)
+                $fatal(1, "aborted token incorrectly became prefix-readable");
+            $display("PASS M11 KV append abort masking and invalid-token suppression");
             $finish;
         end
         repeat (2) @(posedge clk);
@@ -95,6 +123,12 @@ module tb;
         wait (prefix_out_valid); #1;
         if (prefix_k !== 32'h11223344 || prefix_v !== 32'h99AABBCC)
             $fatal(1, "KV prefix high-word mismatch K=%h V=%h", prefix_k, prefix_v);
+        @(negedge clk); invalidate_token_index=8'd5; invalidate_token=1;
+        @(posedge clk); #1; invalidate_token=0;
+        prefix_index=8'd5; prefix_req_valid=1; #1;
+        if (prefix_req_ready !== 1'b0)
+            $fatal(1, "explicitly invalidated token remained prefix-readable");
+        prefix_req_valid=0;
         // Bank 0 write RR begins at client 0 after reset; then rotates to client 1.
         @(negedge clk);
         ext_wr_req[0]=1; ext_wr_req[1]=1;
@@ -145,7 +179,19 @@ class OrcusV2SramRTLTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("PASS M11 round-robin arbiter and KV append/prefix controller", result.stdout)
 
-    def test_same_address_collision_is_rejected(self) -> None:
+    def test_abort_masks_append_and_invalidates_token(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            p = Path(temp)
+            tb, sim = p / "tb.sv", p / "sim.out"
+            tb.write_text(TB)
+            self._compile(sim, tb)
+            result = subprocess.run(["vvp", str(sim), "+ABORT"], cwd=ROOT,
+                                    text=True, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS M11 KV append abort masking and invalid-token suppression",
+                          result.stdout)
+
+    def test_same_address_collision_exports_diagnostics(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             p = Path(temp)
             tb, sim = p / "tb.sv", p / "sim.out"

@@ -51,7 +51,7 @@ module tb;
       $fatal(1,"RMSNorm mismatch error=%b y=%h",rms_error,y);
     end
     // Exercise the full signed INT4 range, including -8, to guard magnitude sizing.
-    @(negedge clk); rms_seen=0; x=40'h000000072F8; rms_start=1;
+    @(negedge clk); rms_seen=0; x=40'h000000072F8; gamma=40'h00000001111; rms_start=1;
     @(posedge clk); #1; rms_start=0;
     timeout=0;
     while(!rms_seen && timeout<10000) begin

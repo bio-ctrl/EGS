@@ -6,21 +6,48 @@
 
 > **MISSION:** EGS is the parent-company initiative focused on advanced computing and semiconductors, with a long-term ambition to compete in the broad industry occupied by NVIDIA and AMD. ORCUS is its computational-architecture discovery and research platform. This is an ambition, not a claim of present capability, commercial traction, or silicon advantage. Engineering evidence must lead every technical, commercial, or performance claim.
 
-## Funding Objective — $5M Seed (post-M11 cloud FPGA benchmarks)
+## Funding Objective — Blitz-Scale Capital Roadmap (TARGET / PLANNED — NOT RAISED)
 
-**Target:** Close a **$5,000,000 Seed round** after ORCUS completes M11 and produces reviewable cloud-FPGA benchmark evidence. This is a financing objective, not capital committed, a current fundraising claim, or a guarantee.
+### Tranche 1 — Current target: $5,000,000 Seed
+Trigger: after M11 correctness work and reproducible benchmarks on both cloud FPGA and physical ULX3S-85F hardware. Record exact device/revision, toolchain, build, workload, timing/resource reports and raw artifacts. The ULX3S-85F target is LFE5U-85F-6BG381C; existing M9 bitstream generation does not prove physical programming or benchmarking.
 
-**Fundraising trigger — do not represent the round as ready or closed until the evidence exists:**
-1. M11 RTL implementation and correctness regressions are complete for the selected ORCUS v2 E-8KiB architecture.
-2. Reproducible cloud-FPGA benchmark runs are completed on a documented platform/device, with pinned toolchain, configurations, workload definitions, raw logs and artifacts.
-3. Results are compared against relevant baselines on identical workloads and clearly separate model estimates, RTL simulation, FPGA synthesis/place-and-route, cloud-FPGA measurements and physical silicon claims.
-4. Resource utilization, timing, throughput/latency, memory behavior, cost assumptions and limitations are independently reviewable; no unsupported performance advantage is claimed.
-5. A $5M use-of-proceeds plan, hiring plan, runway model, market/customer evidence, IP ownership review and corporate/legal readiness package are prepared.
+### Tranche 2 — Step-up target: $15,000,000–$25,000,000 Series A
+Aspirational timing: 3–5 months after a Seed close, not a forecast or commitment. Aspirational valuation thesis: 3×–5× step-up, not guaranteed and not a present valuation.
+Proposed unlocks: (1) port ORCUS v2 to an accessible, properly licensed foundry PDK (TSMC is a target to investigate, not a secured relationship or guaranteed access); (2) generate reproducible post-layout PPA with process/library/tool versions, constraints, corners, scripts, reports and independent review; (3) secure 2–3 genuine commercial customer LOIs for a proposed MPW test-chip program; (4) establish tapeout budget, foundry/MPW access, package/test plan, schedule, IP ownership and financing diligence.
 
-**Use-of-proceeds planning:** Build a milestone-linked budget only after M11 scope, cloud-FPGA costs, staffing requirements and vendor quotes are known. Do not invent allocations before those inputs exist.
+### Company structure, HQ and team leverage — proposed, subject to execution
+- HQ target: Allen / Dallas–Fort Worth, Texas corridor.
+- Proposed entity: Delaware C-Corporation. Formation, banking, contracts, equity issuance and IP assignment require qualified legal/accounting support and authorized adult/guardian co-signature where legally required. No formation or banking is claimed complete.
+- Founder strategy: solo-founder structure is the current preference; no automatic co-founder split. Retaining ~85–90%+ founder ownership is an aspiration, not guaranteed after financing; dilution depends on valuation, option pool, terms and future rounds. Contingent offer-letter concept: 1–3% employee equity for 2–3 veteran ASIC/physical-design architects joining upon Seed close, subject to compensation, vesting, option-pool sizing and legal review. No offers or hires are claimed.
+- IP: prepare an invention disclosure and consult qualified patent counsel about a provisional filing before institutional VC outreach. Micro-entity eligibility must be independently verified. No filing, patentability, ownership or freedom-to-operate conclusion is claimed. Candidate E-8KiB subject matter to assess: banked local SRAM/KV, autonomous ready/valid activation ring and bounded micro-sequencer.
+- Macro thesis: address AI-factory memory-bandwidth and energy-efficiency bottlenecks, especially data movement and memory locality, rather than assuming legacy GPU scaling is the only path. This is a thesis to validate, not a demonstrated advantage.
 
-**Current status:** PLANNED — M11 implementation and cloud-FPGA benchmark evidence are not yet recorded as complete. No investor outreach, term sheet, committed capital or closed financing is claimed here. The $5M Seed is the immediate financing target; the larger EGS ambition remains a long-term company objective.
+### M11 execution plan — Candidate E-8KiB
+**M11.0 — Contract freeze and golden model**
+1. Review PR #61 and merge its M10.6 specification into main only after base reconciliation, exact-head CI verification and review gates pass.
+2. Freeze versioned binary packet/flit and descriptor formats, signed INT4 packing, accumulator widths, numeric semantics and the four-bank 8,192-byte logical address map. Resolve widths and collision semantics explicitly; do not invent them.
+3. Build deterministic orcus/orcus_v2_golden.py and golden tests before RTL consumes the contract.
 
+**M11.1 — Four-bank local SRAM/KV:** four logical 2,048-byte banks (8,192 bytes total), deterministic starvation-free arbitration, explicit read/write collision semantics, bounded queues, address checks and KV append/prefix-read behavior. Verify zero-spill at sequence 256 in the model; distinguish logical capacity from inferred FPGA BRAM and physical behavior.
+
+**M11.2 — Autonomous activation ring:** ready/valid inter-tile ring, bounded elastic buffers, stable flit under stall, exactly-once ordering, reset/epoch behavior and deadlock/backpressure regressions.
+
+**M11.3 — Integer vector units:** on-chip integer Softmax and RMSNorm matching the frozen Python golden bit-for-bit. Freeze intermediate widths, approximation, rounding, saturation and exceptional-value semantics before RTL coding.
+
+**M11.4 — Autonomous sequencer and DMA descriptors:** bounded descriptor queues, deterministic dependencies, completion/error/timeout/reset handling; host boundary limited to initialization, status/debug and final outputs.
+
+**M11.5 — Formal and closed-loop verification:** Yosys SAT proofs for bounded invariants/equivalence where tractable; Icarus closed-loop M5.3, M6 and M8 workloads at sequence lengths 10/64/256. Require bit-exact golden agreement, no lost/duplicated/reordered ring flits, no deadlocks in specified regressions, no silent bank overflow and no host KV/intermediate activation transfers during successful inference. Document proof assumptions and bounds; simulation is not universal proof.
+
+**M11.6 — FPGA implementation and hardware bring-up:** Yosys, nextpnr-ecp5 and ecppack for ULX3S-85F (LFE5U-85F-6BG381C); report actual DP16KD mapping, LUT/FF use, timing constraints, critical paths and bitstream hashes. Four DP16KD-equivalent banks are a logical target, not a guarantee of exact primitive mapping. Physical USB/UART programming and live demo are separate gates. Cloud deployment to AWS F2 or an identified Versal/Alveo platform is a separate port; record exact device, toolchain, clocks, power method and raw outputs before tokens/sec or tokens/watt claims.
+
+**M11.7 — ASIC/MPW feasibility:** only after logical and FPGA validation, select process/PDK, SRAM macros, floorplan, constraints, corners and signoff methodology. TSMC PDK access, post-layout PPA and MPW tapeout remain future dependencies.
+
+### Current status and evidence boundary
+- $5M Seed and $15M–$25M Series A are targets only; no capital raised, committed or closed.
+- M11 implementation, formal, cloud-FPGA and physical ULX3S-85F gates have not passed. M10.6 is a written architecture specification.
+- M10.5 zero-KV-spill at sequence 10/64/256 is a Python architectural-model result, not RTL/FPGA/physical measurement.
+- No TSMC relationship/PDK access, post-layout PPA, customer LOI, provisional filing, company formation, bank account, hiring offer or physical board bring-up is claimed.
+- PR #61 remains Draft/open/unmerged pending base reconciliation and exact-head merge checks. PR #50 untouched; NEM isolated; Ceres untouched; no force-push or merge.
 > **FOUNDER MOTTOS:**
 > - "Big dreams push past what other people view as possible, often because 'unrealistic' just means a goal hasn't been done yet by the people around you. You have to dream unrealistic because life is not realistic"
 > - "Get what I want and when I want it"
@@ -4661,3 +4688,5 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 
 
 > **EGS-0054 / $5M SEED OBJECTIVE ESTABLISHED (2026-12-03):** Recorded the immediate financing objective as a $5,000,000 Seed round targeted after M11 and reproducible cloud-FPGA benchmark evidence. The funding trigger requires completed ORCUS v2 RTL correctness work, documented cloud-FPGA platform/toolchain/workloads/raw artifacts, same-workload baseline comparisons, independently reviewable timing/resource/performance evidence, and a milestone-linked use-of-proceeds, hiring, runway, market/customer, IP and corporate-readiness package. Current state is PLANNED only: M11 and cloud-FPGA benchmark evidence are not yet complete; no investor outreach, term sheet, committed capital or closed financing is claimed. No budget allocations invented. This entry sets the $5M Seed as the immediate round target; it does not change ORCUS technical evidence boundaries or authorize external investor contact. PR #50 untouched; NEM isolated; Ceres untouched; no force-push or merge.
+
+> **EGS-0055 / BLITZ-SCALE CAPITAL + M11 EXECUTION PLAN RECORDED (2026-12-03):** Expanded EGS-0054 into two target tranches: $5M Seed after M11 plus cloud-FPGA and physical ULX3S-85F evidence; aspirational $15M–$25M Series A 3–5 months after Seed with an uncommitted 3×–5× valuation-step-up thesis, conditional on licensed foundry PDK port, reviewable post-layout PPA and 2–3 genuine commercial LOIs for an MPW test chip. Recorded Allen/DFW HQ target, proposed Delaware C-Corp subject to adult/legal support, solo-founder/equity preference as an aspiration, contingent veteran ASIC hiring concept and patent-counsel/micro-entity eligibility gate. No formation, funding, hiring, PDK access, LOIs, patent filing or PPA is claimed. Added M11.0–M11.7 acceptance plan for contract freeze, deterministic golden model, four-bank SRAM/KV, ready/valid ring, integer vector units, autonomous sequencer, formal/closed-loop verification, ULX3S P&R/physical bring-up, cloud-FPGA benchmarks and later ASIC/MPW feasibility. Existing M10 receipts and evidence boundaries preserved. PR #61 review found Draft/open, 14 files, head 34e65e4f381cbe9669a74273d6ee2b1415a6c28c; exact-head push Run #47 / 46585368515 SUCCESS, but GitHub reports mergeable=false and no PR-event run for that SHA. Merge blocked pending base/conflict reconciliation and exact merge-candidate checks; do not force merge. PR #50 untouched; NEM isolated; Ceres untouched.

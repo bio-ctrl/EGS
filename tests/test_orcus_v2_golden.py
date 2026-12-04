@@ -22,7 +22,8 @@ class OrcusV2GoldenTests(unittest.TestCase):
         self.assertEqual((BANK_COUNT, BANK_BYTES, BANK_WORDS, TOTAL_LOCAL_BYTES),
                          (4, 2048, 512, 8192))
         ws = candidate_e_working_set(256)
-        self.assertEqual((ws.kv_bytes, ws.total_bytes), (4096, 6208))
+        self.assertEqual((ws.weights_bytes, ws.working_bytes, ws.kv_bytes, ws.total_bytes),
+                         (576, 1024, 4096, 5696))
         self.assertTrue(ws.fits)
         self.assertTrue(all(check_candidate_e_capacity(n) for n in (10, 64, 256)))
         self.assertFalse(WorkingSet(kv_bytes=8193).fits)
@@ -128,9 +129,33 @@ class OrcusV2GoldenTests(unittest.TestCase):
             m8_run_transformer_golden(block, tokens),
         )
 
-    def test_new_packet_and_multi_client_contract_fails_closed(self):
-        with self.assertRaises(NotImplementedError):
-            require_complete_packet_contract()
+    def test_frozen_packet_contract_and_priority(self):
+        require_complete_packet_contract()
+        self.assertEqual(fixed_priority_grant((True, True), (0, 1)), 0)
+        self.assertEqual(fixed_priority_grant((False, True), (0, 1)), 1)
+        bounds = prove_contract_range_bounds()
+        self.assertTrue(bounds["dot_fits_signed20"])
+        self.assertTrue(bounds["rms_fits_unsigned24"])
+        self.assertEqual(bounds["rms_sum_squares_max"], 65472)
+
+    def test_global_address_map_round_trips(self):
+        for bank in range(4):
+            for offset in (0, 1, 143, 255, 511):
+                self.assertEqual(decode_global_word_address(global_word_address(bank, offset)),
+                                 (bank, offset))
+        self.assertEqual([global_word_address(b, 0) for b in range(4)], [0, 512, 1024, 1536])
+
+    def test_activation_flit_round_trip(self):
+        flit = encode_activation_flit(0x89ABCDEF, 2, True, True)
+        self.assertEqual(flit.bit_length(), 36)
+        self.assertEqual(decode_activation_flit(flit), (0x89ABCDEF, 2, True, True))
+
+    def test_dma_descriptor_round_trip(self):
+        descriptor = encode_dma_descriptor(0x12, 0x321, 0x456, 0x155, 0xA)
+        self.assertEqual(descriptor.bit_length(), 64)
+        self.assertEqual(decode_dma_descriptor(descriptor), (0x12, 0x321, 0x456, 0x155, 0xA, 0))
+        with self.assertRaises(ValueError):
+            encode_dma_descriptor(1, 0, 0, 0, 1)
 
 
 if __name__ == "__main__":

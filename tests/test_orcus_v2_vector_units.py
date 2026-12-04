@@ -46,8 +46,10 @@ module tb;
     if(!sm_seen || !rms_seen) $fatal(1,"vector unit timeout");
     if(sm_error || probs !== 16'h0025)
       $fatal(1,"Softmax mismatch error=%b probs=%h",sm_error,probs);
-    if(rms_error || y[15:0] !== 16'h07D3)
+    if(rms_error || y[15:0] !== 16'h07D3) begin
+      $display("RMS debug: sum_sq=%0d denom_q8=%0d x0=%0d x1=%0d x2=%0d x3=%0d gamma0=%0d numerator=%0d result=%0d y=%h", rms.sum_sq, rms.denom_q8, rms.x_mem[0], rms.x_mem[1], rms.x_mem[2], rms.x_mem[3], rms.gamma_mem[0], rms.numerator_tmp, rms.result_tmp, y);
       $fatal(1,"RMSNorm mismatch error=%b y=%h",rms_error,y);
+    end
     $display("PASS M11.3 integer Softmax and RMSNorm golden vectors");
     $finish;
   end

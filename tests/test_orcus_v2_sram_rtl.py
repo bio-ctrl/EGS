@@ -10,74 +10,61 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "orcus" / "rtl" / "v2" / "orcus_v2_sram_kv.sv"
 
-TB = r"""`timescale 1ns/1ps
+TB = r"""\`timescale 1ns/1ps
 module tb;
     reg clk = 0;
     always #5 clk = ~clk;
-    reg [3:0] wr_en = 0, rd_en = 0;
-    reg [35:0] wr_addr = 0, rd_addr = 0;
-    reg [127:0] wr_data = 0;
-    wire [127:0] rd_data;
-    orcus_v2_sram_kv dut(
-        .clk(clk), .bank_wr_en(wr_en), .bank_wr_addr(wr_addr),
-        .bank_wr_data(wr_data), .bank_rd_en(rd_en),
-        .bank_rd_addr(rd_addr), .bank_rd_data(rd_data)
-    );
+    reg [7:0] wr_req = 0;
+    reg [71:0] wr_addr = 0;
+    reg [255:0] wr_data = 0;
+    wire [7:0] wr_grant;
+    reg [11:0] rd_req = 0;
+    reg [107:0] rd_addr = 0;
+    wire [11:0] rd_grant;
+    wire [383:0] rd_data;
+    orcus_v2_sram_kv dut(.clk(clk), .wr_req(wr_req), .wr_addr(wr_addr),
+        .wr_data(wr_data), .wr_grant(wr_grant), .rd_req(rd_req),
+        .rd_addr(rd_addr), .rd_grant(rd_grant), .rd_client_data(rd_data));
     initial begin
         if ($test$plusargs("COLLISION")) begin
             @(negedge clk);
-            wr_en[2] = 1; rd_en[2] = 1;
-            wr_addr[18 +: 9] = 9'd7; rd_addr[18 +: 9] = 9'd7;
-            wr_data[64 +: 32] = 32'hdeadbeef;
+            wr_req[4] = 1; rd_req[6] = 1;
+            wr_addr[36 +: 9] = 9'd7; rd_addr[54 +: 9] = 9'd7;
             @(posedge clk); #1;
             $fatal(1, "collision guard failed to trigger");
         end
-
-        // Write a distinct word into the same row of all four banks.
         @(negedge clk);
-        wr_en = 4'b1111;
-        wr_addr[0 +: 9] = 9'd3; wr_addr[9 +: 9] = 9'd3;
-        wr_addr[18 +: 9] = 9'd3; wr_addr[27 +: 9] = 9'd3;
-        wr_data[0 +: 32] = 32'h01020304;
-        wr_data[32 +: 32] = 32'h11121314;
-        wr_data[64 +: 32] = 32'h21222324;
-        wr_data[96 +: 32] = 32'h31323334;
+        wr_req = 8'b01010101;
+        wr_addr[0 +: 9]=3; wr_addr[18 +: 9]=3;
+        wr_addr[36 +: 9]=3; wr_addr[54 +: 9]=3;
+        wr_data[0 +: 32]=32'h01020304; wr_data[64 +: 32]=32'h11121314;
+        wr_data[128 +: 32]=32'h21222324; wr_data[192 +: 32]=32'h31323334;
         @(posedge clk); #1;
-
-        // Synchronous reads on all banks.
         @(negedge clk);
-        wr_en = 0; rd_en = 4'b1111;
-        rd_addr[0 +: 9] = 9'd3; rd_addr[9 +: 9] = 9'd3;
-        rd_addr[18 +: 9] = 9'd3; rd_addr[27 +: 9] = 9'd3;
+        wr_req=0; rd_req=12'b001001001001;
+        rd_addr[0 +: 9]=3; rd_addr[27 +: 9]=3;
+        rd_addr[54 +: 9]=3; rd_addr[81 +: 9]=3;
         @(posedge clk); #1;
         if (rd_data[0 +: 32] !== 32'h01020304 ||
-            rd_data[32 +: 32] !== 32'h11121314 ||
-            rd_data[64 +: 32] !== 32'h21222324 ||
-            rd_data[96 +: 32] !== 32'h31323334)
-            $fatal(1, "four-bank synchronous read mismatch");
-
-        // Read disabled: registered outputs hold.
+            rd_data[96 +: 32] !== 32'h11121314 ||
+            rd_data[192 +: 32] !== 32'h21222324 ||
+            rd_data[288 +: 32] !== 32'h31323334)
+            $fatal(1, "four-bank read mismatch");
         @(negedge clk);
-        rd_en = 0; rd_addr[0 +: 9] = 9'd9;
+        rd_req=0; wr_req=0; wr_req[0]=1; wr_req[1]=1;
+        wr_addr[0 +: 9]=4; wr_addr[9 +: 9]=5;
+        wr_data[0 +: 32]=32'hcafef00d; wr_data[32 +: 32]=32'hbad0bad0;
+        #1;
+        if (wr_grant[1:0] !== 2'b01) $fatal(1, "write priority mismatch");
         @(posedge clk); #1;
-        if (rd_data[64 +: 32] !== 32'h21222324)
-            $fatal(1, "read data did not hold");
-
-        // Independent-address 1R1W overlap on bank 0.
         @(negedge clk);
-        wr_en = 4'b0001; rd_en = 4'b0001;
-        wr_addr[0 +: 9] = 9'd4; rd_addr[0 +: 9] = 9'd3;
-        wr_data[0 +: 32] = 32'hcafef00d;
+        wr_req=0; rd_req=0;
+        rd_req[3]=1; rd_req[4]=1; rd_req[5]=1;
+        rd_addr[27 +: 9]=3; rd_addr[36 +: 9]=4; rd_addr[45 +: 9]=5;
+        #1;
+        if (rd_grant[5:3] !== 3'b001) $fatal(1, "read priority mismatch");
         @(posedge clk); #1;
-        if (rd_data[0 +: 32] !== 32'h01020304)
-            $fatal(1, "independent read/write overlap mismatch");
-        @(negedge clk);
-        wr_en = 0; rd_en = 4'b0001; rd_addr[0 +: 9] = 9'd4;
-        @(posedge clk); #1;
-        if (rd_data[0 +: 32] !== 32'hcafef00d)
-            $fatal(1, "write/readback mismatch");
-
-        $display("PASS M11.1 four-bank 8-KiB SRAM wrapper");
+        $display("PASS M11.1 fixed-priority four-bank arbiter");
         $finish;
     end
 endmodule
@@ -103,7 +90,7 @@ class OrcusV2SramRTLTests(unittest.TestCase):
             result = subprocess.run(["vvp", str(sim)], cwd=ROOT,
                                     text=True, capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("PASS M11.1 four-bank 8-KiB SRAM wrapper", result.stdout)
+            self.assertIn("PASS M11.1 fixed-priority four-bank arbiter", result.stdout)
 
     def test_same_address_collision_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

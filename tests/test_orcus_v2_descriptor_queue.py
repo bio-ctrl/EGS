@@ -4,6 +4,7 @@ import shutil, subprocess, tempfile, unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 RTL=ROOT/"orcus"/"rtl"/"v2"/"orcus_v2_descriptor_queue.sv"
+SEQ_RTL=ROOT/"orcus"/"rtl"/"v2"/"orcus_v2_microsequencer.sv"
 TB=r"""`timescale 1ns/1ps
 module tb;
   reg clk=0; always #5 clk=~clk;
@@ -59,4 +60,49 @@ class DescriptorQueueTests(unittest.TestCase):
       r=subprocess.run(["vvp",str(sim)],cwd=ROOT,text=True,capture_output=True)
       self.assertEqual(r.returncode,0,r.stdout+r.stderr)
       self.assertIn("PASS M11.3 bounded descriptor queue",r.stdout)
+
+  def test_microsequencer_holds_dispatch_until_ready(self):
+    tb_text=r"""\`timescale 1ns/1ps
+module tb;
+  reg clk=0; always #5 clk=~clk;
+  reg rst=1, host_valid=0, dispatch_ready=0;
+  reg [63:0] host_descriptor=0;
+  wire host_ready, host_error, dispatch_valid, busy;
+  wire [63:0] dispatch_descriptor;
+  wire [2:0] queued;
+  localparam [255:0] OPCODES=(256'b1<<8'h12);
+  orcus_v2_microsequencer #(.OPCODE_ALLOW_MASK(OPCODES)) dut(
+    .clk(clk),.rst(rst),.host_descriptor_valid(host_valid),
+    .host_descriptor_ready(host_ready),.host_descriptor(host_descriptor),
+    .host_error(host_error),.dispatch_valid(dispatch_valid),
+    .dispatch_ready(dispatch_ready),.dispatch_descriptor(dispatch_descriptor),
+    .queued_descriptors(queued),.busy(busy));
+  initial begin
+    repeat(2) @(posedge clk);
+    @(negedge clk); rst=0;
+    host_descriptor={20'd0,4'd1,10'd8,11'h100,11'h080,8'h12};
+    host_valid=1;
+    @(posedge clk); #1; host_valid=0;
+    if(!dispatch_valid || queued!==1 || !busy) $fatal(1,"descriptor not dispatched");
+    repeat(3) begin
+      @(posedge clk); #1;
+      if(!dispatch_valid || dispatch_descriptor!=={20'd0,4'd1,10'd8,11'h100,11'h080,8'h12})
+        $fatal(1,"dispatch descriptor not held stable under backpressure");
+    end
+    @(negedge clk); dispatch_ready=1;
+    @(posedge clk); #1; dispatch_ready=0;
+    if(dispatch_valid || queued!==0 || busy) $fatal(1,"dispatch handshake did not retire descriptor");
+    $display("PASS M11.3 microsequencer dispatch handshake");
+    $finish;
+  end
+endmodule
+"""
+    with tempfile.TemporaryDirectory() as td:
+      tb=Path(td)/"tb.sv"; sim=Path(td)/"sim.out"; tb.write_text(tb_text)
+      c=subprocess.run(["iverilog","-g2012","-s","tb","-o",str(sim),str(RTL),str(SEQ_RTL),str(tb)],cwd=ROOT,text=True,capture_output=True)
+      self.assertEqual(c.returncode,0,c.stdout+c.stderr)
+      r=subprocess.run(["vvp",str(sim)],cwd=ROOT,text=True,capture_output=True)
+      self.assertEqual(r.returncode,0,r.stdout+r.stderr)
+      self.assertIn("PASS M11.3 microsequencer dispatch",r.stdout)
+
 if __name__=="__main__": unittest.main()

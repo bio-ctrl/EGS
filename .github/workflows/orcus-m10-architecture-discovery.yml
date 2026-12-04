@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/orcus-m10-architecture-discovery.yml"
       - "orcus/**"
+      - "formal/**"
       - "tests/test_m10*.py"
       - "tests/test_orcus_v2*.py"
       - "docs/ORCUS_M10_*.md"
@@ -44,7 +45,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install Icarus Verilog for RTL regressions
-        run: sudo apt-get update && sudo apt-get install -y iverilog
+        run: sudo apt-get update && sudo apt-get install -y iverilog yosys
       - name: Show interpreter
         run: python --version
       - name: Compile ORCUS and tests
@@ -53,6 +54,8 @@ jobs:
         run: python -m orcus.m10_architecture_sim
       - name: Emit M10.5 benchmark v2 and falsification report
         run: python -m orcus.m10_benchmark_v2 > /tmp/orcus-m10-benchmark-v2.json
+      - name: Prove M11 accumulator range bounds with Yosys SAT
+        run: yosys -p "read_verilog -formal -sv formal/orcus_v2_accumulator_bounds.sv; prep -top orcus_v2_accumulator_bounds; sat -prove-asserts -verify"
       - name: Run all M10 unit tests
         run: python -m unittest discover -s tests -p 'test_m10*.py' -v
       - name: Run ORCUS v2 golden scaffold tests

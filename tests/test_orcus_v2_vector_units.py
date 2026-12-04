@@ -2,6 +2,8 @@
 from __future__ import annotations
 import shutil, subprocess, tempfile, unittest
 from pathlib import Path
+from orcus.attention_kernel import integer_softmax_int4
+from orcus.transformer_block import rms_norm_int4
 ROOT=Path(__file__).resolve().parents[1]
 RTL=ROOT/"orcus"/"rtl"/"v2"/"orcus_v2_vector_units.sv"
 TB=r"""`timescale 1ns/1ps
@@ -58,4 +60,9 @@ class VectorUnitTests(unittest.TestCase):
       r=subprocess.run(["vvp",str(sim)],cwd=ROOT,text=True,capture_output=True)
       self.assertEqual(r.returncode,0,r.stdout+r.stderr)
       self.assertIn("PASS M11.3 integer Softmax",r.stdout)
+
+  def test_expected_rtl_vectors_are_exact_m7_m8_golden_outputs(self):
+    self.assertEqual(integer_softmax_int4((4,3,9,-8),(True,True,False,True)),(5,2,0,0))
+    self.assertEqual(rms_norm_int4((1,-1,2,0)),(3,-3,7,0))
+
 if __name__=="__main__": unittest.main()

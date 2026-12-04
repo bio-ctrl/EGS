@@ -2,7 +2,10 @@ import unittest
 
 from orcus.attention_kernel import integer_softmax_int4 as m8_softmax
 from orcus.model_compiler import pack_int4 as m6_pack_int4, unpack_int4 as m6_unpack_int4
-from orcus.transformer_block import (\n    TransformerBlock, rms_norm_int4 as m8_rms_norm,\n    run_transformer_golden as m8_run_transformer_golden,\n)
+from orcus.transformer_block import (
+    TransformerBlock, rms_norm_int4 as m8_rms_norm,
+    run_transformer_golden as m8_run_transformer_golden,
+)
 from orcus.orcus_v2_golden import (
     BANK_BYTES, BANK_COUNT, BANK_WORDS, TOTAL_LOCAL_BYTES,
     FourBankLocalSRAM, SameAddressCollisionError, WorkingSet,
@@ -106,6 +109,23 @@ class OrcusV2GoldenTests(unittest.TestCase):
             FourBankLocalSRAM().cycle(0, read_enable=True, read_address=BANK_WORDS)
         with self.assertRaises(ValueError):
             round_divide_away(3, 0)
+
+    def test_complete_transformer_wrapper_matches_m8_golden(self):
+        block = TransformerBlock(
+            name="m11-inherited-golden-smoke", num_heads=1,
+            q_weights=((1, 0), (0, 1)),
+            k_weights=((0, 1), (1, 0)),
+            v_weights=((1, 1), (-1, 1)),
+            ffn1_weights=((1, 0), (0, 1)),
+            ffn2_weights=((1, 0), (0, 1)),
+            projection_shift=0, score_shift=0,
+            ffn1_shift=0, ffn2_shift=0, causal=True,
+        )
+        tokens = ((1, -1), (2, 1))
+        self.assertEqual(
+            run_transformer_v2_golden(block, tokens),
+            m8_run_transformer_golden(block, tokens),
+        )
 
     def test_new_packet_and_multi_client_contract_fails_closed(self):
         with self.assertRaises(NotImplementedError):

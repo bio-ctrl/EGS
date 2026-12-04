@@ -207,3 +207,62 @@ They are placed alongside the append request/control inputs in the module declar
 - Compute tests must cover request acceptance, operand capture, one-cycle completion pulse, result equivalence to the existing combinational implementation, and reset.
 - Timeout constants remain TBD and are not a blocker to freezing these interface declarations; they are a blocker to claiming timeout-complete autonomous integration.
 - No autonomous opcode execution, integrated top-level, closed-loop workload matrix, synthesis result, or hardware performance result is claimed by this specification update.
+
+
+## 9. M11 contract revision 1.2 — diagnostic sideband, watchdog classes and KV abort masking (2026-12-04)
+
+**Approval record:** The architectural owner explicitly approves the following three structural definitions. This revision supersedes earlier conflicting provisions only for the fields and behaviors specified here. It does not by itself freeze complete per-opcode operand routing or operation-engine handshakes.
+
+### 9.1 SRAM collision diagnostic sideband
+
+Extend `orcus_v2_sram_kv` with:
+
+```systemverilog
+output wire [11:0] fault_client_id,
+output wire [71:0] fault_address_bus
+```
+
+The packed diagnostic layout is per bank, with bank `b` occupying `[b*3 +: 3]` of `fault_client_id` and `[b*18 +: 18]` of `fault_address_bus`.
+
+- `fault_client_id[b*3 + 2]` is the selected write-client ID (0=KV append, 1=DMA/Weight Load).
+- `fault_client_id[b*3 +: 2]` is the selected read-client ID (0=compute, 1=KV prefix, 2=DMA status/output).
+- `fault_address_bus[b*18 +: 9]` is the selected read master's 9-bit bank-local word address.
+- `fault_address_bus[b*18+9 +: 9]` is the selected write master's 9-bit bank-local word address.
+- These two addresses are equal whenever `collision_fault[b]` is asserted. They are both retained so the diagnostic explicitly mirrors both offending transaction contexts.
+- For a bank without an asserted collision, that bank's client and address slices are zero and must be ignored.
+- The sequencer samples `collision_fault`, `fault_client_id`, and `fault_address_bus` together on the same rising edge. The first-fault-wins register bank converts the selected bank-local word address to the 11-bit global word address as `{bank[1:0], address[8:0]}`. No combinational diagnostic value is itself a sticky fault record.
+
+### 9.2 Frozen execution watchdog thresholds
+
+The active execution watchdog is loaded to zero when a validated descriptor is accepted for execution. While an operation remains active and has not asserted its completion handshake, the counter advances once per rising clock edge. Completion on an edge takes precedence over timeout on that same edge. If completion has not occurred by the Nth active execution edge, timeout is asserted on that edge.
+
+| Opcode | Registered operation identity | Watchdog class | Threshold |
+|---|---|---|---:|
+| `0x01` | WEIGHT_LOAD | Memory/data transfer | 1,024 cycles |
+| `0x02` | COMPUTE | Computational | 512 cycles |
+| `0x03` | RING_TRANSFER | Memory/data transfer | 1,024 cycles |
+| `0x04` | SOFTMAX | Computational | 512 cycles |
+| `0x05` | RMSNORM | Computational | 512 cycles |
+| `0x06` | KV_APPEND | Memory/data transfer | 1,024 cycles |
+| `0x07` | KV_PREFIX_READ | Memory/data transfer | 1,024 cycles |
+| `0x08` | OUTPUT_WRITEBACK | Memory/data transfer | 1,024 cycles |
+
+The thresholds are fixed constants for this contract revision, not user-overridable parameters. A timeout is a sticky global fatal event. Fault code `4'h2` identifies execution timeout; `4'h1` identifies SRAM collision; `4'h3` identifies an internal sequencer/execution-integrity fault. For a timeout or integrity fault without a memory transaction context, the bank/client/address diagnostic fields are zero and are not interpreted as a valid memory address. The first-fault code/opcode remain authoritative.
+
+### 9.3 KV token-valid masking and abort behavior
+
+The KV controller owns a 256-entry token-valid metadata table. Its append datapath must include an internal write-request masking gate controlled by the effective abort condition:
+
+- The append's token-valid bit is cleared when a new append to that token is accepted, before any append data write is issued.
+- While `abort_append` is asserted during an active append, the masking gate forces both KV append write-client request bits low in that cycle; no further K or V beat may be granted for that append.
+- The same synchronous abort clears the active token's valid bit and returns the append controller to idle. Any already-written SRAM words remain physically present but cannot be observed through prefix reads.
+- The token-valid bit is set only after both K and V writes have been granted on each of the two append beats (four total 32-bit writes).
+- A prefix request is accepted only if its token-valid bit is set. Prefix reads of invalid, active/in-progress, aborted, or explicitly invalidated tokens are not issued and cannot assert `prefix_out_valid`.
+- `invalidate_token` clears the selected token-valid bit. If it targets the token currently being appended, it also cancels that append through the same write-request masking gate. Explicit invalidation wins over a simultaneous append completion for the selected token.
+- Reset clears all token-valid metadata; SRAM data itself is not reset.
+
+### 9.4 Opcode registry and remaining execution-interface boundary
+
+The opcode identities and watchdog classes in §9.2 are normative. The descriptor wire layout remains §7.4. The registry fixes operation names and broad operation class, but it does not by itself specify all engine-level source/destination interpretations, tile-to-memory routing, per-engine request/ready/done ports, vector parameter encoding, or exact completion aggregation. Those operation-specific execution interfaces must be frozen before a top-level autonomous sequencer can be implemented and verified. No sequencer port map or undocumented side effect may be inferred from the opcode name alone.
+
+**Revision 1.2 freeze status:** Diagnostic sideband packing, watchdog thresholds/counting semantics, fault-code identities, and KV valid-bit abort/invalidation masking are FROZEN. Opcode identities and broad watchdog classes are FROZEN. Operation-specific engine handshakes and full executor integration remain OPEN. This is a contract amendment, not evidence of implementation or verification.

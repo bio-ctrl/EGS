@@ -317,16 +317,22 @@ def encode_dma_descriptor(opcode: int, src_addr: int, dst_addr: int, length: int
         raise ValueError("zero-length descriptors are invalid")
     if flags != 0:
         raise ValueError("version-1 reserved flags must be zero")
+    if src_addr + length > (1 << GLOBAL_WORD_BITS) or dst_addr + length > (1 << GLOBAL_WORD_BITS):
+        raise ValueError("descriptor address span exceeds global word space")
     return opcode | (src_addr << 8) | (dst_addr << 19) | (length << 30) | (tile_mask << 40) | (flags << 44)
 
 
-def decode_dma_descriptor(word: int) -> tuple[int, int, int, int, int, int]:
+def decode_dma_descriptor(word: int, known_opcodes: Sequence[int] = ()) -> tuple[int, int, int, int, int, int]:
     if type(word) is not int or not 0 <= word < (1 << DMA_DESCRIPTOR_BITS):
         raise ValueError("descriptor must be unsigned 64-bit")
     fields = (word & 0xFF, (word >> 8) & 0x7FF, (word >> 19) & 0x7FF,
               (word >> 30) & 0x3FF, (word >> 40) & 0xF, (word >> 44) & 0xFFFFF)
     if fields[3] == 0 or fields[5] != 0:
         raise ValueError("invalid length or nonzero reserved flags")
+    if fields[1] + fields[3] > (1 << GLOBAL_WORD_BITS) or fields[2] + fields[3] > (1 << GLOBAL_WORD_BITS):
+        raise ValueError("descriptor address span exceeds global word space")
+    if fields[0] not in tuple(known_opcodes):
+        raise ValueError("unknown opcode; descriptor rejected fail-closed")
     return fields
 
 

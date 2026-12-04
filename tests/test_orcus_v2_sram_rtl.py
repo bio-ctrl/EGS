@@ -36,6 +36,7 @@ module tb;
     wire [11:0] rd_req = ext_rd_req | ctrl_rd_req;
     wire [107:0] rd_addr = ext_rd_addr | ctrl_rd_addr;
     wire [383:0] rd_data;
+    wire [3:0] collision_fault;
     reg append_valid = 0;
     wire append_ready, append_done;
     reg [7:0] append_index = 0;
@@ -46,9 +47,10 @@ module tb;
     reg prefix_half = 0;
     wire [31:0] prefix_k, prefix_v;
 
-    orcus_v2_sram_kv dut(.clk(clk), .wr_req(wr_req), .wr_addr(wr_addr),
+    orcus_v2_sram_kv dut(.clk(clk), .rst(rst), .wr_req(wr_req), .wr_addr(wr_addr),
         .wr_data(wr_data), .wr_grant(wr_grant), .rd_req(rd_req),
-        .rd_addr(rd_addr), .rd_grant(rd_grant), .rd_client_data(rd_data));
+        .rd_addr(rd_addr), .rd_grant(rd_grant), .rd_client_data(rd_data),
+        .collision_fault(collision_fault));
     orcus_v2_kv_append_prefix kv(.clk(clk), .rst(rst),
         .append_valid(append_valid), .append_ready(append_ready),
         .append_token_index(append_index), .append_k_data(append_k),
@@ -65,8 +67,14 @@ module tb;
             @(negedge clk); rst=0;
             ext_wr_req[4]=1; ext_rd_req[6]=1;
             ext_wr_addr[36 +: 9]=9'd7; ext_rd_addr[54 +: 9]=9'd7;
+            #1;
+            if (collision_fault[2] !== 1'b1)
+                $fatal(1, "collision_fault[2] did not assert");
+            if (wr_grant[5:4] !== 2'b00 || rd_grant[8:6] !== 3'b000)
+                $fatal(1, "colliding bank grants were not both suppressed");
             @(posedge clk); #1;
-            $fatal(1, "collision guard failed to trigger");
+            $display("PASS M11 collision fault and fail-closed grant suppression");
+            $finish;
         end
         repeat (2) @(posedge clk);
         @(negedge clk); rst=0;
@@ -87,22 +95,29 @@ module tb;
         wait (prefix_out_valid); #1;
         if (prefix_k !== 32'h11223344 || prefix_v !== 32'h99AABBCC)
             $fatal(1, "KV prefix high-word mismatch K=%h V=%h", prefix_k, prefix_v);
-        // Bank 0 write fixed priority: KV append beats DMA load.
+        // Bank 0 write RR begins at client 0 after reset; then rotates to client 1.
         @(negedge clk);
         ext_wr_req[0]=1; ext_wr_req[1]=1;
         ext_wr_addr[0 +: 9]=4; ext_wr_addr[9 +: 9]=5;
         ext_wr_data[0 +: 32]=32'hcafef00d; ext_wr_data[32 +: 32]=32'hbad0bad0;
         #1;
         if (wr_grant[1:0] !== 2'b01) $fatal(1, "write priority mismatch");
+        @(posedge clk); #1;
+        #1;
+        if (wr_grant[1:0] !== 2'b10) $fatal(1, "write RR did not rotate to client 1");
         @(posedge clk); #1; ext_wr_req=0;
-        // Bank 1 read fixed priority: compute beats KV prefix and DMA status.
+        // Bank 1 read RR rotates compute -> prefix -> DMA under contention.
         @(negedge clk);
         ext_rd_req[3]=1; ext_rd_req[4]=1; ext_rd_req[5]=1;
         ext_rd_addr[27 +: 9]=3; ext_rd_addr[36 +: 9]=4; ext_rd_addr[45 +: 9]=5;
         #1;
         if (rd_grant[5:3] !== 3'b001) $fatal(1, "read priority mismatch");
         @(posedge clk); #1;
-        $display("PASS M11.1 fixed-priority arbiter and KV append/prefix controller");
+        if (rd_grant[5:3] !== 3'b010) $fatal(1, "read RR did not rotate to client 1");
+        @(posedge clk); #1;
+        if (rd_grant[5:3] !== 3'b100) $fatal(1, "read RR did not rotate to client 2");
+        @(posedge clk); #1;
+        $display("PASS M11 round-robin arbiter and KV append/prefix controller");
         $finish;
     end
 endmodule
@@ -128,7 +143,7 @@ class OrcusV2SramRTLTests(unittest.TestCase):
             result = subprocess.run(["vvp", str(sim)], cwd=ROOT,
                                     text=True, capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("PASS M11.1 fixed-priority arbiter and KV append/prefix controller", result.stdout)
+            self.assertIn("PASS M11 round-robin arbiter and KV append/prefix controller", result.stdout)
 
     def test_same_address_collision_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

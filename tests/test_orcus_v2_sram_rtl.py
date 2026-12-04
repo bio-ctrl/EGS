@@ -101,7 +101,7 @@ class OrcusV2SramRTLTests(unittest.TestCase):
             result = subprocess.run(["vvp", str(sim), "+COLLISION"], cwd=ROOT,
                                     text=True, capture_output=True, check=False)
             self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("same-address read/write collision is prohibited",
+            self.assertIn("same-address read/write collision prohibited",
                           result.stdout + result.stderr)
 
 

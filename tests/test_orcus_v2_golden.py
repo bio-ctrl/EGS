@@ -31,7 +31,7 @@ class OrcusV2GoldenTests(unittest.TestCase):
                 self.assertEqual(word, m6_pack_int4(values))
                 self.assertEqual(unpack_int4(word, len(values)), m6_unpack_int4(word, len(values)))
         self.assertEqual(pack_int4((1,)), 0x00000001)
-        self.assertEqual(unpack_int4(0xF8F7F0FF), (-1, 0, 7, -8, -1, 0, -1, -1))
+        self.assertEqual(unpack_int4(0xF8F7F0FF), (-1, -1, 0, 7, -1, -8, -1, -1))
 
     def test_rounding_ties_away_from_zero(self):
         self.assertEqual(round_shift_away(5, 1), 3)

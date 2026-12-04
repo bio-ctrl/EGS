@@ -29,7 +29,7 @@ module orcus_v2_activation_ring (
             wire is_local = (held_flit[33:32] == TILE_ID);
             wire output_ready = is_local ? tile_ready[tile] : !slot_valid[NEXT];
             wire incoming_valid = link_valid[PREV];
-            wire [35:0] incoming_flit = link_flit[PREV];
+            wire [35:0] incoming_flit = link_flit[PREV*36 +: 36];
 
             assign link_valid[tile] = slot_valid[tile] && !is_local;
             assign link_flit[tile*36 +: 36] = held_flit;

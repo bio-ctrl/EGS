@@ -155,9 +155,13 @@ class OrcusV2GoldenTests(unittest.TestCase):
     def test_dma_descriptor_round_trip(self):
         descriptor = encode_dma_descriptor(0x12, 0x321, 0x456, 0x155, 0xA)
         self.assertEqual(descriptor.bit_length(), 64)
-        self.assertEqual(decode_dma_descriptor(descriptor), (0x12, 0x321, 0x456, 0x155, 0xA, 0))
+        self.assertEqual(decode_dma_descriptor(descriptor, (0x12,)), (0x12, 0x321, 0x456, 0x155, 0xA, 0))
         with self.assertRaises(ValueError):
             encode_dma_descriptor(1, 0, 0, 0, 1)
+        with self.assertRaises(ValueError):
+            decode_dma_descriptor(descriptor)
+        with self.assertRaises(ValueError):
+            encode_dma_descriptor(0x12, 0x7F8, 0, 16, 1)
 
 
 if __name__ == "__main__":

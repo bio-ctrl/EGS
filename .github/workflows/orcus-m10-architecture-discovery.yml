@@ -20,6 +20,7 @@ on:
     paths:
       - ".github/workflows/orcus-m10-architecture-discovery.yml"
       - "orcus/**"
+      - "formal/**"
       - "tests/test_m10*.py"
       - "tests/test_orcus_v2*.py"
       - "docs/ORCUS_M10_*.md"

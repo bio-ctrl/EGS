@@ -100,3 +100,142 @@ module orcus_v2_sram_kv (
         end
     endgenerate
 endmodule
+
+
+// M11.1 KV controller: one in-flight append and one in-flight prefix-read request.
+// Each token stores two 32-bit words in the K plane (bank 2) and two in the V
+// plane (bank 3). The controller uses two write beats and a synchronous read
+// request/return pipeline. Request slots are bounded to one operation per direction.
+module orcus_v2_kv_append_prefix (
+    input  wire         clk,
+    input  wire         rst,
+    input  wire         append_valid,
+    output wire         append_ready,
+    input  wire [7:0]   append_token_index,
+    input  wire [63:0]  append_k_data,
+    input  wire [63:0]  append_v_data,
+    output reg          append_done,
+    input  wire         prefix_req_valid,
+    output wire         prefix_req_ready,
+    input  wire [7:0]   prefix_token_index,
+    input  wire         prefix_half,
+    output reg          prefix_out_valid,
+    output reg  [31:0]  prefix_k_word,
+    output reg  [31:0]  prefix_v_word,
+    output reg  [7:0]   wr_req,
+    output reg  [71:0]  wr_addr,
+    output reg  [255:0] wr_data,
+    input  wire [7:0]   wr_grant,
+    output reg  [11:0]  rd_req,
+    output reg  [107:0] rd_addr,
+    input  wire [11:0]  rd_grant,
+    input  wire [383:0] rd_client_data
+);
+    localparam APP_IDLE = 2'd0, APP_BEAT0 = 2'd1, APP_BEAT1 = 2'd2;
+    reg [1:0] append_state;
+    reg [7:0] append_index_q;
+    reg [63:0] k_data_q, v_data_q;
+
+    reg prefix_active;
+    reg [7:0] prefix_index_q;
+    reg prefix_half_q;
+    reg k_issued, v_issued;
+    reg k_capture_pending, v_capture_pending;
+    reg k_captured, v_captured;
+
+    assign append_ready = (append_state == APP_IDLE);
+    assign prefix_req_ready = !prefix_active;
+
+    always @* begin
+        wr_req = 8'd0;
+        wr_addr = 72'd0;
+        wr_data = 256'd0;
+        if (append_state == APP_BEAT0 || append_state == APP_BEAT1) begin
+            wr_req[4] = 1'b1; // bank 2, KV append
+            wr_req[6] = 1'b1; // bank 3, KV append
+            wr_addr[36 +: 9] = {append_index_q, 1'b0} + (append_state == APP_BEAT1);
+            wr_addr[54 +: 9] = {append_index_q, 1'b0} + (append_state == APP_BEAT1);
+            wr_data[128 +: 32] = append_state == APP_BEAT0 ? k_data_q[31:0] : k_data_q[63:32];
+            wr_data[192 +: 32] = append_state == APP_BEAT0 ? v_data_q[31:0] : v_data_q[63:32];
+        end
+
+        rd_req = 12'd0;
+        rd_addr = 108'd0;
+        if (prefix_active && !k_issued) begin
+            rd_req[7] = 1'b1; // bank 2, KV prefix read
+            rd_addr[63 +: 9] = {prefix_index_q, 1'b0} + prefix_half_q;
+        end
+        if (prefix_active && !v_issued) begin
+            rd_req[10] = 1'b1; // bank 3, KV prefix read
+            rd_addr[90 +: 9] = {prefix_index_q, 1'b0} + prefix_half_q;
+        end
+    end
+
+    always @(posedge clk) begin
+        if (rst) begin
+            append_state <= APP_IDLE;
+            append_index_q <= 0;
+            k_data_q <= 0;
+            v_data_q <= 0;
+            append_done <= 0;
+            prefix_active <= 0;
+            prefix_index_q <= 0;
+            prefix_half_q <= 0;
+            k_issued <= 0; v_issued <= 0;
+            k_capture_pending <= 0; v_capture_pending <= 0;
+            k_captured <= 0; v_captured <= 0;
+            prefix_out_valid <= 0;
+            prefix_k_word <= 0; prefix_v_word <= 0;
+        end else begin
+            append_done <= 0;
+            prefix_out_valid <= 0;
+
+            if (append_valid && append_ready) begin
+                append_index_q <= append_token_index;
+                k_data_q <= append_k_data;
+                v_data_q <= append_v_data;
+                append_state <= APP_BEAT0;
+            end else if (append_state == APP_BEAT0 && wr_grant[4] && wr_grant[6]) begin
+                append_state <= APP_BEAT1;
+            end else if (append_state == APP_BEAT1 && wr_grant[4] && wr_grant[6]) begin
+                append_state <= APP_IDLE;
+                append_done <= 1;
+            end
+
+            if (prefix_req_valid && prefix_req_ready) begin
+                prefix_active <= 1;
+                prefix_index_q <= prefix_token_index;
+                prefix_half_q <= prefix_half;
+                k_issued <= 0; v_issued <= 0;
+                k_capture_pending <= 0; v_capture_pending <= 0;
+                k_captured <= 0; v_captured <= 0;
+            end
+
+            if (prefix_active && !k_issued && rd_grant[7]) begin
+                k_issued <= 1;
+                k_capture_pending <= 1;
+            end
+            if (prefix_active && !v_issued && rd_grant[10]) begin
+                v_issued <= 1;
+                v_capture_pending <= 1;
+            end
+
+            // SRAM client data registers update on the grant edge; capture them
+            // on the following edge so this controller sees the new registered data.
+            if (k_capture_pending) begin
+                prefix_k_word <= rd_client_data[224 +: 32];
+                k_capture_pending <= 0;
+                k_captured <= 1;
+            end
+            if (v_capture_pending) begin
+                prefix_v_word <= rd_client_data[320 +: 32];
+                v_capture_pending <= 0;
+                v_captured <= 1;
+            end
+            if (prefix_active && k_captured && v_captured) begin
+                prefix_active <= 0;
+                prefix_out_valid <= 1;
+            end
+        end
+    end
+endmodule

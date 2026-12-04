@@ -25,7 +25,6 @@ module orcus_v2_sram_kv (
             reg [8:0] selected_rd_addr;
             reg raw_wr_valid, raw_rd_valid;
             reg [8:0] raw_wr_addr, raw_rd_addr;
-            integer i;
 
             always @* begin
                 selected_wr = 2'b00;

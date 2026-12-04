@@ -4,7 +4,7 @@ import shutil, subprocess, tempfile, unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 RTL=ROOT/"orcus"/"rtl"/"v2"/"orcus_v2_vector_units.sv"
-TB=r"""\`timescale 1ns/1ps
+TB=r"""`timescale 1ns/1ps
 module tb;
   reg clk=0; always #5 clk=~clk;
   reg rst=1;
@@ -24,6 +24,8 @@ module tb;
     .x_packed(x),.gamma_packed(gamma),.y_packed(y),
     .busy(rms_busy),.done(rms_done),.error(rms_error));
   integer timeout;
+  reg sm_seen=0, rms_seen=0;
+  always @(posedge clk) begin if(sm_done) sm_seen<=1; if(rms_done) rms_seen<=1; end
   initial begin
     repeat(2) @(posedge clk);
     @(negedge clk); rst=0;
@@ -33,10 +35,10 @@ module tb;
     sm_start=1; rms_start=1;
     @(posedge clk); #1; sm_start=0; rms_start=0;
     timeout=0;
-    while((!sm_done || !rms_done) && timeout<10000) begin
+    while((!sm_seen || !rms_seen) && timeout<10000) begin
       @(posedge clk); #1; timeout=timeout+1;
     end
-    if(!sm_done || !rms_done) $fatal(1,"vector unit timeout");
+    if(!sm_seen || !rms_seen) $fatal(1,"vector unit timeout");
     if(sm_error || probs !== 16'h0025)
       $fatal(1,"Softmax mismatch error=%b probs=%h",sm_error,probs);
     if(rms_error || y[15:0] !== 16'h07D3)

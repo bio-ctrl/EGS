@@ -2,7 +2,7 @@ import unittest
 
 from orcus.attention_kernel import integer_softmax_int4 as m8_softmax
 from orcus.model_compiler import pack_int4 as m6_pack_int4, unpack_int4 as m6_unpack_int4
-from orcus.transformer_block import rms_norm_int4 as m8_rms_norm
+from orcus.transformer_block import (\n    TransformerBlock, rms_norm_int4 as m8_rms_norm,\n    run_transformer_golden as m8_run_transformer_golden,\n)
 from orcus.orcus_v2_golden import (
     BANK_BYTES, BANK_COUNT, BANK_WORDS, TOTAL_LOCAL_BYTES,
     FourBankLocalSRAM, SameAddressCollisionError, WorkingSet,

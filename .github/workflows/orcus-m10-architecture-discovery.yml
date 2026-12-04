@@ -1,0 +1,61 @@
+name: ORCUS M10 Architecture Discovery
+
+on:
+  push:
+    branches:
+      - research/orcus-m10-architecture-discovery
+    paths:
+      - ".github/workflows/orcus-m10-architecture-discovery.yml"
+      - "orcus/**"
+      - "tests/test_m10*.py"
+      - "docs/ORCUS_M10_*.md"
+      - "docs/ORCUS_V2_*.md"
+      - "STATUS.md"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/orcus-m10-architecture-discovery.yml"
+      - "orcus/**"
+      - "tests/test_m10*.py"
+      - "docs/ORCUS_M10_*.md"
+      - "docs/ORCUS_V2_*.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orcus-m10-architecture-discovery-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  m10-unit-tests:
+    name: M10 unit tests + compileall
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Show interpreter
+        run: python --version
+      - name: Compile ORCUS and tests
+        run: python -m compileall -q orcus tests
+      - name: Emit deterministic architecture comparison matrix
+        run: python -m orcus.m10_architecture_sim
+      - name: Emit M10.5 benchmark v2 and falsification report
+        run: python -m orcus.m10_benchmark_v2 > /tmp/orcus-m10-benchmark-v2.json
+      - name: Run all M10 unit tests
+        run: python -m unittest discover -s tests -p 'test_m10*.py' -v
+      - name: Check patch whitespace
+        run: git diff --check
+      - name: Upload M10.5 benchmark matrix
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m10-benchmark-v2
+          path: /tmp/orcus-m10-benchmark-v2.json
+          if-no-files-found: error

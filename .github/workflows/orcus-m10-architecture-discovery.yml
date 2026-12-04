@@ -20,6 +20,7 @@ on:
       - ".github/workflows/orcus-m10-architecture-discovery.yml"
       - "orcus/**"
       - "tests/test_m10*.py"
+      - "tests/test_orcus_v2*.py"
       - "docs/ORCUS_M10_*.md"
       - "docs/ORCUS_V2_*.md"
 
@@ -42,6 +43,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Install Icarus Verilog for RTL regressions
+        run: sudo apt-get update && sudo apt-get install -y iverilog
       - name: Show interpreter
         run: python --version
       - name: Compile ORCUS and tests

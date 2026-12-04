@@ -14,15 +14,19 @@ def pack_rows(rows):
     return sum(pack_int4(row) << (32*i) for i,row in enumerate(rows))
 def pack_results(values):
     return sum((value & ((1<<20)-1)) << (20*i) for i,value in enumerate(values))
-TB=r"""`timescale 1ns/1ps
+TB=r"""\`timescale 1ns/1ps
 module tb;
-  reg [127:0] weights=128'hWEIGHTS_HEX;
-  reg [127:0] activations=128'hACTIVATIONS_HEX;
+  reg [127:0] weights;
+  reg [127:0] activations;
   wire [79:0] results;
   orcus_v2_compute_array_2x2 dut(
     .weights_packed(weights),.activations_packed(activations),
     .accumulators_packed(results));
   initial begin
+    // Drive inputs after the simulator has entered the active region. This
+    // guarantees an input transition wakes the combinational DUT in Icarus.
+    weights=128'hWEIGHTS_HEX;
+    activations=128'hACTIVATIONS_HEX;
     #1;
     if(results !== 80'hEXPECTED_HEX)
       $fatal(1,"2x2 INT4 compute mismatch got=%h expected=%h",results,80'hEXPECTED_HEX);

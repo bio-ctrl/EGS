@@ -1,36 +1,115 @@
 import unittest
 
+from orcus.attention_kernel import integer_softmax_int4 as m8_softmax
+from orcus.model_compiler import pack_int4 as m6_pack_int4, unpack_int4 as m6_unpack_int4
+from orcus.transformer_block import rms_norm_int4 as m8_rms_norm
 from orcus.orcus_v2_golden import (
-    BANK_BYTES, BANK_COUNT, TOTAL_LOCAL_BYTES, candidate_e_working_set,
-    check_candidate_e_capacity, kv_bytes_for_sequence,
-    require_frozen_numeric_contract,
+    BANK_BYTES, BANK_COUNT, BANK_WORDS, TOTAL_LOCAL_BYTES,
+    FourBankLocalSRAM, SameAddressCollisionError, WorkingSet,
+    candidate_e_working_set, check_candidate_e_capacity, dot_int4,
+    integer_softmax_int4, kv_bytes_for_sequence, m4_dot_width,
+    pack_int4, require_complete_packet_contract, rms_norm_int4,
+    round_divide_away, round_shift_away, signed_wrap, unpack_int4,
 )
 
 
-class OrcusV2GoldenScaffoldTests(unittest.TestCase):
-    def test_logical_memory_budget(self):
-        self.assertEqual(BANK_COUNT, 4)
-        self.assertEqual(BANK_BYTES, 2048)
-        self.assertEqual(TOTAL_LOCAL_BYTES, 8192)
-
-    def test_documented_sequence_256_working_set(self):
+class OrcusV2GoldenTests(unittest.TestCase):
+    def test_logical_memory_budget_and_working_set(self):
+        self.assertEqual((BANK_COUNT, BANK_BYTES, BANK_WORDS, TOTAL_LOCAL_BYTES),
+                         (4, 2048, 512, 8192))
         ws = candidate_e_working_set(256)
-        self.assertEqual(ws.kv_bytes, 4096)
-        self.assertEqual(ws.total_bytes, 6208)
+        self.assertEqual((ws.kv_bytes, ws.total_bytes), (4096, 6208))
         self.assertTrue(ws.fits)
+        self.assertTrue(all(check_candidate_e_capacity(n) for n in (10, 64, 256)))
+        self.assertFalse(WorkingSet(kv_bytes=8193).fits)
 
-    def test_documented_sequence_lengths_fit_logical_capacity(self):
-        for seq in (10, 64, 256):
-            with self.subTest(seq=seq):
-                self.assertTrue(check_candidate_e_capacity(seq))
+    def test_signed_int4_packing_matches_inherited_m6(self):
+        vectors = [(-8, -1, 0, 1, 7, 2, -3, 4), (7,), (-8, 7, -8)]
+        for values in vectors:
+            with self.subTest(values=values):
+                word = pack_int4(values)
+                self.assertEqual(word, m6_pack_int4(values))
+                self.assertEqual(unpack_int4(word, len(values)), m6_unpack_int4(word, len(values)))
+        self.assertEqual(pack_int4((1,)), 0x00000001)
+        self.assertEqual(unpack_int4(0xF8F7F0FF), (-1, 0, 7, -8, -1, 0, -1, -1))
 
-    def test_negative_sequence_rejected(self):
+    def test_rounding_ties_away_from_zero(self):
+        self.assertEqual(round_shift_away(5, 1), 3)
+        self.assertEqual(round_shift_away(-5, 1), -3)
+        self.assertEqual(round_shift_away(3, 1), 2)
+        self.assertEqual(round_shift_away(-3, 1), -2)
+        self.assertEqual(round_divide_away(5, 2), 3)
+        self.assertEqual(round_divide_away(-5, 2), -3)
+        self.assertEqual(round_divide_away(4, 3), 1)
+        self.assertEqual(round_divide_away(-4, 3), -1)
+
+    def test_softmax_matches_inherited_m7_m8_function(self):
+        cases = [
+            ((4, 3, 9, -8), (True, True, False, True)),
+            ((0, 0, 0, 0), None),
+            ((7, -1, 2, 5, 0), (True, False, True, True, True)),
+            ((0, -8, -9), None),
+        ]
+        for scores, mask in cases:
+            with self.subTest(scores=scores, mask=mask):
+                got = integer_softmax_int4(scores, mask)
+                self.assertEqual(got, m8_softmax(scores, mask))
+                self.assertEqual(sum(got), 7)
+                if mask is not None:
+                    self.assertTrue(all(p == 0 for p, keep in zip(got, mask) if not keep))
+
+    def test_rmsnorm_matches_inherited_m8_function(self):
+        cases = [
+            ((7, -8, 4, -2, 1, 0, 3, -5, 2, -1), ()),
+            ((0, 0, 0), ()),
+            ((-8, 7, 2, -3), (1, -2, 3, 4)),
+        ]
+        for values, gamma in cases:
+            with self.subTest(values=values, gamma=gamma):
+                self.assertEqual(rms_norm_int4(values, gamma), m8_rms_norm(values, gamma))
+
+    def test_mathematical_dot_and_explicit_m4_width_precedent(self):
+        self.assertEqual(dot_int4((-8, 7, -1), (7, -8, 3)), -115)
+        self.assertEqual([m4_dot_width(n) for n in (4, 8, 16, 32)], [10, 11, 12, 13])
+        self.assertEqual(signed_wrap(1 << 19, 20), -(1 << 19))
+        self.assertEqual(signed_wrap(-(1 << 19) - 1, 20), (1 << 19) - 1)
+
+    def test_four_independent_synchronous_banks(self):
+        mem = FourBankLocalSRAM()
+        self.assertIsNone(mem.cycle(0, write_enable=True, write_address=3, write_data=0x12345678))
+        self.assertIsNone(mem.cycle(1, write_enable=True, write_address=3, write_data=0xAABBCCDD))
+        self.assertEqual(mem.cycle(0, read_enable=True, read_address=3), 0x12345678)
+        self.assertEqual(mem.cycle(1, read_enable=True, read_address=3), 0xAABBCCDD)
+        # A disabled read holds its prior registered output.
+        self.assertEqual(mem.cycle(0, read_enable=False, read_address=4), 0x12345678)
+        # Independent-address 1R1W operation is permitted.
+        self.assertEqual(mem.cycle(0, read_enable=True, read_address=3,
+                                   write_enable=True, write_address=4,
+                                   write_data=0xDEADBEEF), 0x12345678)
+        self.assertEqual(mem.cycle(0, read_enable=True, read_address=4), 0xDEADBEEF)
+        with self.assertRaises(SameAddressCollisionError):
+            mem.cycle(0, read_enable=True, read_address=4,
+                      write_enable=True, write_address=4, write_data=0)
+
+    def test_bounds_and_invalid_inputs(self):
         with self.assertRaises(ValueError):
             kv_bytes_for_sequence(-1)
+        with self.assertRaises(ValueError):
+            kv_bytes_for_sequence(2, 0)
+        with self.assertRaises(ValueError):
+            pack_int4((8,))
+        with self.assertRaises(ValueError):
+            unpack_int4(-1)
+        with self.assertRaises(ValueError):
+            FourBankLocalSRAM().cycle(4)
+        with self.assertRaises(ValueError):
+            FourBankLocalSRAM().cycle(0, read_enable=True, read_address=BANK_WORDS)
+        with self.assertRaises(ValueError):
+            round_divide_away(3, 0)
 
-    def test_unfrozen_numeric_contract_fails_closed(self):
+    def test_new_packet_and_multi_client_contract_fails_closed(self):
         with self.assertRaises(NotImplementedError):
-            require_frozen_numeric_contract()
+            require_complete_packet_contract()
 
 
 if __name__ == "__main__":

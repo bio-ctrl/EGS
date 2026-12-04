@@ -1,7 +1,7 @@
 # PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
 # Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
 # No open-source or public redistribution license is granted. All rights reserved.
-"""Icarus regression for the 2x2 signed-INT4 compute array against M6/M8 golden."""
+"""Icarus regression for the registered 2x2 signed-INT4 compute handshake."""
 from __future__ import annotations
 import shutil, subprocess, tempfile, unittest
 from pathlib import Path
@@ -14,23 +14,38 @@ def pack_rows(rows):
     return sum(pack_int4(row) << (32*i) for i,row in enumerate(rows))
 def pack_results(values):
     return sum((value & ((1<<20)-1)) << (20*i) for i,value in enumerate(values))
-TB=r"""`timescale 1ns/1ps
-module tb;
-  reg [127:0] weights;
-  reg [127:0] activations;
+TB=r"""module tb;
+  reg clk=0;
+  always #5 clk=~clk;
+  reg rst=1;
+  reg req=0;
+  wire ready,done;
+  reg [127:0] weights=0;
+  reg [127:0] activations=0;
   wire [79:0] results;
   orcus_v2_compute_array_2x2 dut(
+    .clk(clk),.rst(rst),.req(req),.ready(ready),.done(done),
     .weights_packed(weights),.activations_packed(activations),
     .accumulators_packed(results));
   initial begin
-    // Drive inputs after the simulator has entered the active region. This
-    // guarantees an input transition wakes the combinational DUT in Icarus.
     weights=128'hWEIGHTS_HEX;
     activations=128'hACTIVATIONS_HEX;
+    repeat(2) @(posedge clk);
+    @(negedge clk); rst=0;
     #1;
+    if (ready !== 1'b1) $fatal(1,"compute ready must be high while idle");
+    req=1;
+    @(posedge clk); #1; req=0;
+    if (ready !== 1'b0 || done !== 1'b0)
+      $fatal(1,"compute request was not accepted into busy state");
+    wait(done===1'b1); #1;
     if(results !== 80'hEXPECTED_HEX)
       $fatal(1,"2x2 INT4 compute mismatch got=%h expected=%h",results,80'hEXPECTED_HEX);
-    $display("PASS M11.3 2x2 signed-INT4 compute array");
+    if(done !== 1'b1) $fatal(1,"done pulse missing");
+    @(posedge clk); #1;
+    if(done !== 1'b0 || ready !== 1'b1)
+      $fatal(1,"done must be one cycle and engine must return idle");
+    $display("PASS M11 registered 2x2 signed-INT4 compute handshake");
     $finish;
   end
 endmodule
@@ -48,5 +63,5 @@ class ComputeArrayTests(unittest.TestCase):
       self.assertEqual(c.returncode,0,c.stdout+c.stderr)
       r=subprocess.run(["vvp",str(sim)],cwd=ROOT,text=True,capture_output=True)
       self.assertEqual(r.returncode,0,r.stdout+r.stderr)
-      self.assertIn("PASS M11.3 2x2 signed-INT4 compute array",r.stdout)
+      self.assertIn("PASS M11 registered 2x2 signed-INT4 compute handshake",r.stdout)
 if __name__=="__main__": unittest.main()

@@ -50,6 +50,16 @@ module tb;
       $display("RMS debug: sum_sq=%0d denom_q8=%0d x0=%0d x1=%0d x2=%0d x3=%0d gamma0=%0d numerator=%0d result=%0d y=%h", rms.sum_sq, rms.denom_q8, rms.x_mem[0], rms.x_mem[1], rms.x_mem[2], rms.x_mem[3], rms.gamma_mem[0], rms.numerator_tmp, rms.result_tmp, y);
       $fatal(1,"RMSNorm mismatch error=%b y=%h",rms_error,y);
     end
+    // Exercise the full signed INT4 range, including -8, to guard magnitude sizing.
+    @(negedge clk); rms_seen=0; x=40'h000000072F8; rms_start=1;
+    @(posedge clk); #1; rms_start=0;
+    timeout=0;
+    while(!rms_seen && timeout<10000) begin
+      @(posedge clk); #1; timeout=timeout+1;
+    end
+    if(!rms_seen) $fatal(1,"RMSNorm full-range vector timeout");
+    if(rms_error || y[15:0] !== 16'h51FA)
+      $fatal(1,"RMSNorm full-range mismatch error=%b y=%h",rms_error,y);
     $display("PASS M11.3 integer Softmax and RMSNorm golden vectors");
     $finish;
   end

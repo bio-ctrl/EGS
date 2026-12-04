@@ -1,3 +1,5 @@
+<!-- PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP. Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation. No open-source or public redistribution license. -->
+
 # ORCUS v2 Cloud-FPGA Benchmark Report — Evidence Register
 
 **Status:** PRE-MEASUREMENT / NOT AN INVESTOR PERFORMANCE CLAIM  

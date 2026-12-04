@@ -1,3 +1,6 @@
+# PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+# Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
+# No open-source or public redistribution license is granted. All rights reserved.
 """Unit tests for evidence-gated ORCUS cloud benchmark report generation."""
 import unittest
 from orcus.m11_cloud_benchmark import build_report, validate_record

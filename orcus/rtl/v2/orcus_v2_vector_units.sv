@@ -1,3 +1,6 @@
+// PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+// Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
+// No open-source or public redistribution license is granted. All rights reserved.
 // ORCUS v2 M11.3 — bit-exact integer vector Softmax and RMSNorm.
 // Arithmetic follows the Python M7/M8 golden contract. Softmax defaults to 256
 // keys; RMSNorm defaults to the 10-bit descriptor maximum of 1,023 lanes.

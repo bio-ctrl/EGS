@@ -1,3 +1,6 @@
+# PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+# Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
+# No open-source or public redistribution license is granted. All rights reserved.
 """Icarus bit-exact smoke tests for M11.3 integer vector units."""
 from __future__ import annotations
 import shutil, subprocess, tempfile, unittest

@@ -1,3 +1,6 @@
+# PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+# Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
+# No open-source or public redistribution license is granted. All rights reserved.
 """Deterministic ORCUS v2 golden primitives inherited from validated M6/M7/M8 and M4.2.
 
 This model deliberately separates mathematical integer behavior from finite RTL

@@ -1,3 +1,5 @@
+<!-- PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP. Intended exclusive owner: EGS, Inc.; formal assignment to be executed upon incorporation. No open-source or public redistribution license. -->
+
 # ORCUS v2 M11.0 — Inherited Contract and Open Interface Register
 
 **Status:** PARTIALLY FROZEN — inherited M6/M7/M8 arithmetic and M4.2 SRAM-port semantics recorded; new M11 packet/descriptor and multi-client arbitration contracts remain OPEN.

@@ -1,3 +1,6 @@
+// PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+// Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
+// No open-source or public redistribution license is granted. All rights reserved.
 // ORCUS v2 M11.3 — bounded autonomous descriptor dispatcher.
 // This module queues and validates 64-bit descriptors, then presents them to
 // local execution engines using a held-valid/ready handshake. Operation-specific

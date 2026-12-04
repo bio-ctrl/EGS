@@ -1,3 +1,6 @@
+// PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+// Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
+// No open-source or public redistribution license is granted. All rights reserved.
 // ORCUS v2 M11.2 — four-node ready/valid activation ring.
 // Each tile node has one registered holding slot. Transit traffic has priority
 // over local injection. A one-bubble invariant (at most three occupied slots)

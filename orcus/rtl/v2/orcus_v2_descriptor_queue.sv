@@ -1,3 +1,6 @@
+// PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+// Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
+// No open-source or public redistribution license is granted. All rights reserved.
 // ORCUS v2 M11.3 — bounded 4-entry descriptor queue.
 // Version-1 descriptor layout is frozen by M11.0. The opcode allow-mask is
 // supplied by the integration layer; default all-zero mask fails closed until

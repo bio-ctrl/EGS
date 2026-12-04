@@ -1,3 +1,4 @@
+# PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP; no public redistribution.
 name: ORCUS M10 Architecture Discovery
 
 on:
@@ -56,7 +57,7 @@ jobs:
       - name: Emit M10.5 benchmark v2 and falsification report
         run: python -m orcus.m10_benchmark_v2 > /tmp/orcus-m10-benchmark-v2.json
       - name: Prove M11 accumulator range bounds with Yosys SAT
-        run: yosys -p "read_verilog -formal -sv formal/orcus_v2_accumulator_bounds.sv; prep -top orcus_v2_accumulator_bounds; sat -prove-asserts -verify"
+        run: yosys -p "read_verilog -formal -sv formal/orcus_v2_accumulator_bounds.sv; prep -top orcus_v2_accumulator_bounds; sat -prove proof_ok 1 -verify"
       - name: Run all M10 unit tests
         run: python -m unittest discover -s tests -p 'test_m10*.py' -v
       - name: Run ORCUS v2 golden scaffold tests

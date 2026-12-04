@@ -1,3 +1,6 @@
+// PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+// Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
+// No open-source or public redistribution license is granted. All rights reserved.
 // ORCUS v2 M11.1 — four-bank 8-KiB SRAM with fixed-priority multi-client arbitration.
 // M11.0 contract: writes KV append > DMA descriptor load;
 // reads compute operand fetch > KV prefix read > DMA status/output.

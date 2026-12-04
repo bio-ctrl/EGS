@@ -1,3 +1,6 @@
+# PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+# Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
+# No open-source or public redistribution license is granted. All rights reserved.
 import unittest
 
 from orcus.attention_kernel import integer_softmax_int4 as m8_softmax

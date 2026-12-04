@@ -266,3 +266,20 @@ The KV controller owns a 256-entry token-valid metadata table. Its append datapa
 The opcode identities and watchdog classes in §9.2 are normative. The descriptor wire layout remains §7.4. The registry fixes operation names and broad operation class, but it does not by itself specify all engine-level source/destination interpretations, tile-to-memory routing, per-engine request/ready/done ports, vector parameter encoding, or exact completion aggregation. Those operation-specific execution interfaces must be frozen before a top-level autonomous sequencer can be implemented and verified. No sequencer port map or undocumented side effect may be inferred from the opcode name alone.
 
 **Revision 1.2 freeze status:** Diagnostic sideband packing, watchdog thresholds/counting semantics, fault-code identities, and KV valid-bit abort/invalidation masking are FROZEN. Opcode identities and broad watchdog classes are FROZEN. Operation-specific engine handshakes and full executor integration remain OPEN. This is a contract amendment, not evidence of implementation or verification.
+
+
+### 9.5 Autonomous sequencer control-state topology
+
+The M11 autonomous control FSM has exactly these nine states: `RESET`, `IDLE_FETCH` (architectural name `IDLE/FETCH`), `VALIDATE`, `DECODE`, `RESOURCE_WAIT`, `ISSUE`, `EXEC_WAIT`, `RETIRE`, and sticky `ERROR`.
+
+- `RESET`: synchronous active-high reset entry; clear queue/control state, watchdog and first-fault-valid state. SRAM contents are not reset.
+- `IDLE_FETCH`: accept at most one descriptor when queue output-valid and sequencer-ready are both asserted; latch the complete 64-bit descriptor and proceed to VALIDATE. No descriptor acceptance in ERROR.
+- `VALIDATE`: recheck opcode registration, nonzero length, reserved flags, 11-bit source/destination bounds and operation-specific descriptor constraints. A malformed descriptor is rejected locally and returns to IDLE/FETCH; it is not a global fatal event.
+- `DECODE`: select the registered operation identity and its frozen watchdog class; do not issue side effects in this state.
+- `RESOURCE_WAIT`: wait until every resource required by the selected operation can accept the request. No partial multi-resource issue is allowed unless the operation contract explicitly defines a rollback-safe reservation protocol.
+- `ISSUE`: assert the selected operation request/start using the selected engine's frozen handshake; hold request and payload stable until accepted. Start the operation watchdog at the descriptor-to-engine acceptance edge.
+- `EXEC_WAIT`: wait for the selected operation's completion or error handshake. Completion on the watchdog's Nth edge wins over timeout on that same edge. A sampled collision, timeout, or internal integrity fault preempts the next normal state transition and enters ERROR on that rising edge.
+- `RETIRE`: publish exactly one completion record for the accepted descriptor, release its reservations and return to IDLE/FETCH.
+- `ERROR`: sticky until synchronous reset; stop descriptor acceptance and new issue, cancel unissued/queued control work, assert the error status, and preserve first-fault diagnostics. No automatic retry or silent continuation.
+
+The state topology and global fault preemption are frozen. The selected-engine request/ready/done/error bundles, descriptor-to-engine operand mapping and resource reservation details are not yet defined for all eight operations; §9.4 remains the explicit boundary. Thus this state-topology freeze does not make a standalone sequencer RTL module integration-ready.

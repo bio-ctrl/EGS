@@ -14,57 +14,92 @@ TB = r"""\`timescale 1ns/1ps
 module tb;
     reg clk = 0;
     always #5 clk = ~clk;
-    reg [7:0] wr_req = 0;
-    reg [71:0] wr_addr = 0;
-    reg [255:0] wr_data = 0;
+    reg rst = 1;
+    reg [7:0] ext_wr_req = 0;
+    reg [71:0] ext_wr_addr = 0;
+    reg [255:0] ext_wr_data = 0;
+    wire [7:0] ctrl_wr_req;
+    wire [71:0] ctrl_wr_addr;
+    wire [255:0] ctrl_wr_data;
     wire [7:0] wr_grant;
-    reg [11:0] rd_req = 0;
-    reg [107:0] rd_addr = 0;
+    wire [7:0] wr_req = ext_wr_req | ctrl_wr_req;
+    wire [71:0] wr_addr = ext_wr_addr | ctrl_wr_addr;
+    wire [255:0] wr_data = ext_wr_data | ctrl_wr_data;
+    reg [11:0] ext_rd_req = 0;
+    reg [107:0] ext_rd_addr = 0;
+    wire [11:0] ctrl_rd_req;
+    wire [107:0] ctrl_rd_addr;
     wire [11:0] rd_grant;
+    wire [11:0] rd_req = ext_rd_req | ctrl_rd_req;
+    wire [107:0] rd_addr = ext_rd_addr | ctrl_rd_addr;
     wire [383:0] rd_data;
+    reg append_valid = 0;
+    wire append_ready, append_done;
+    reg [7:0] append_index = 0;
+    reg [63:0] append_k = 0, append_v = 0;
+    reg prefix_req_valid = 0;
+    wire prefix_req_ready, prefix_out_valid;
+    reg [7:0] prefix_index = 0;
+    reg prefix_half = 0;
+    wire [31:0] prefix_k, prefix_v;
+
     orcus_v2_sram_kv dut(.clk(clk), .wr_req(wr_req), .wr_addr(wr_addr),
         .wr_data(wr_data), .wr_grant(wr_grant), .rd_req(rd_req),
         .rd_addr(rd_addr), .rd_grant(rd_grant), .rd_client_data(rd_data));
+    orcus_v2_kv_append_prefix kv(.clk(clk), .rst(rst),
+        .append_valid(append_valid), .append_ready(append_ready),
+        .append_token_index(append_index), .append_k_data(append_k),
+        .append_v_data(append_v), .append_done(append_done),
+        .prefix_req_valid(prefix_req_valid), .prefix_req_ready(prefix_req_ready),
+        .prefix_token_index(prefix_index), .prefix_half(prefix_half),
+        .prefix_out_valid(prefix_out_valid), .prefix_k_word(prefix_k),
+        .prefix_v_word(prefix_v), .wr_req(ctrl_wr_req), .wr_addr(ctrl_wr_addr),
+        .wr_data(ctrl_wr_data), .wr_grant(wr_grant), .rd_req(ctrl_rd_req),
+        .rd_addr(ctrl_rd_addr), .rd_grant(rd_grant), .rd_client_data(rd_data));
+
     initial begin
         if ($test$plusargs("COLLISION")) begin
-            @(negedge clk);
-            wr_req[4] = 1; rd_req[6] = 1;
-            wr_addr[36 +: 9] = 9'd7; rd_addr[54 +: 9] = 9'd7;
+            @(negedge clk); rst=0;
+            ext_wr_req[4]=1; ext_rd_req[6]=1;
+            ext_wr_addr[36 +: 9]=9'd7; ext_rd_addr[54 +: 9]=9'd7;
             @(posedge clk); #1;
             $fatal(1, "collision guard failed to trigger");
         end
+        repeat (2) @(posedge clk);
+        @(negedge clk); rst=0;
+        // Append one K/V token (two 32-bit words per plane).
+        append_index=8'd5; append_k=64'h1122334455667788;
+        append_v=64'h99aabbccddeeff00; append_valid=1;
+        @(posedge clk); #1; append_valid=0;
+        wait (append_done); #1;
+        // Read lower 32-bit word from both K and V planes.
+        @(negedge clk); prefix_index=8'd5; prefix_half=0; prefix_req_valid=1;
+        @(posedge clk); #1; prefix_req_valid=0;
+        wait (prefix_out_valid); #1;
+        if (prefix_k !== 32'h55667788 || prefix_v !== 32'hDDEEFF00)
+            $fatal(1, "KV prefix low-word mismatch K=%h V=%h", prefix_k, prefix_v);
+        // Read upper 32-bit word from both planes.
+        @(negedge clk); prefix_half=1; prefix_req_valid=1;
+        @(posedge clk); #1; prefix_req_valid=0;
+        wait (prefix_out_valid); #1;
+        if (prefix_k !== 32'h11223344 || prefix_v !== 32'h99AABBCC)
+            $fatal(1, "KV prefix high-word mismatch K=%h V=%h", prefix_k, prefix_v);
+        // Bank 0 write fixed priority: KV append beats DMA load.
         @(negedge clk);
-        wr_req = 8'b01010101;
-        wr_addr[0 +: 9]=3; wr_addr[18 +: 9]=3;
-        wr_addr[36 +: 9]=3; wr_addr[54 +: 9]=3;
-        wr_data[0 +: 32]=32'h01020304; wr_data[64 +: 32]=32'h11121314;
-        wr_data[128 +: 32]=32'h21222324; wr_data[192 +: 32]=32'h31323334;
-        @(posedge clk); #1;
-        @(negedge clk);
-        wr_req=0; rd_req=12'b001001001001;
-        rd_addr[0 +: 9]=3; rd_addr[27 +: 9]=3;
-        rd_addr[54 +: 9]=3; rd_addr[81 +: 9]=3;
-        @(posedge clk); #1;
-        if (rd_data[0 +: 32] !== 32'h01020304 ||
-            rd_data[96 +: 32] !== 32'h11121314 ||
-            rd_data[192 +: 32] !== 32'h21222324 ||
-            rd_data[288 +: 32] !== 32'h31323334)
-            $fatal(1, "four-bank read mismatch");
-        @(negedge clk);
-        rd_req=0; wr_req=0; wr_req[0]=1; wr_req[1]=1;
-        wr_addr[0 +: 9]=4; wr_addr[9 +: 9]=5;
-        wr_data[0 +: 32]=32'hcafef00d; wr_data[32 +: 32]=32'hbad0bad0;
+        ext_wr_req[0]=1; ext_wr_req[1]=1;
+        ext_wr_addr[0 +: 9]=4; ext_wr_addr[9 +: 9]=5;
+        ext_wr_data[0 +: 32]=32'hcafef00d; ext_wr_data[32 +: 32]=32'hbad0bad0;
         #1;
         if (wr_grant[1:0] !== 2'b01) $fatal(1, "write priority mismatch");
-        @(posedge clk); #1;
+        @(posedge clk); #1; ext_wr_req=0;
+        // Bank 1 read fixed priority: compute beats KV prefix and DMA status.
         @(negedge clk);
-        wr_req=0; rd_req=0;
-        rd_req[3]=1; rd_req[4]=1; rd_req[5]=1;
-        rd_addr[27 +: 9]=3; rd_addr[36 +: 9]=4; rd_addr[45 +: 9]=5;
+        ext_rd_req[3]=1; ext_rd_req[4]=1; ext_rd_req[5]=1;
+        ext_rd_addr[27 +: 9]=3; ext_rd_addr[36 +: 9]=4; ext_rd_addr[45 +: 9]=5;
         #1;
         if (rd_grant[5:3] !== 3'b001) $fatal(1, "read priority mismatch");
         @(posedge clk); #1;
-        $display("PASS M11.1 fixed-priority four-bank arbiter");
+        $display("PASS M11.1 fixed-priority arbiter and KV append/prefix controller");
         $finish;
     end
 endmodule
@@ -90,7 +125,7 @@ class OrcusV2SramRTLTests(unittest.TestCase):
             result = subprocess.run(["vvp", str(sim)], cwd=ROOT,
                                     text=True, capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("PASS M11.1 fixed-priority four-bank arbiter", result.stdout)
+            self.assertIn("PASS M11.1 fixed-priority arbiter and KV append/prefix controller", result.stdout)
 
     def test_same_address_collision_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

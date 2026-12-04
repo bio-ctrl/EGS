@@ -62,7 +62,7 @@ class DescriptorQueueTests(unittest.TestCase):
       self.assertIn("PASS M11.3 bounded descriptor queue",r.stdout)
 
   def test_microsequencer_holds_dispatch_until_ready(self):
-    tb_text=r"""\`timescale 1ns/1ps
+    tb_text=r"""`timescale 1ns/1ps
 module tb;
   reg clk=0; always #5 clk=~clk;
   reg rst=1, host_valid=0, dispatch_ready=0;

@@ -9,7 +9,7 @@ module orcus_v2_integer_softmax #(
     input wire [MAX_KEYS*32-1:0] scores_packed,
     input wire [MAX_KEYS-1:0] allowed_mask,
     output reg [MAX_KEYS*4-1:0] probabilities_packed,
-    output reg busy, output reg done, output reg error
+    output wire busy, output reg done, output reg error
 );
     localparam S_IDLE=4'd0, S_EXP_PREP=4'd1, S_EXP_ITER=4'd2,
                S_NORMALIZE=4'd3, S_AWARD_SCAN=4'd4,
@@ -50,7 +50,7 @@ module orcus_v2_integer_softmax #(
             case (state)
                 S_IDLE: if (start) begin
                     allowed_count = 0;
-                    max_tmp = -2147483647;
+                    max_tmp = -2147483647 - 1;
                     if (key_count == 0 || key_count > MAX_KEYS) begin
                         error <= 1; done <= 1;
                     end else begin
@@ -212,21 +212,21 @@ module orcus_v2_integer_rmsnorm #(
 
     function [15:0] isqrt32;
         input [31:0] value;
-        reg [31:0] op, res, one, trial;
+        reg [31:0] op, root, rem, trial;
+        integer j;
         begin
-            op=value; res=0; one=32'h40000000;
-            while (one > op) one = one >> 2;
-            while (one != 0) begin
-                trial = res + one;
-                if (op >= trial) begin
-                    op = op - trial;
-                    res = (res >> 1) + one;
-                end else begin
-                    res = res >> 1;
+            op = value; root = 0; rem = 0;
+            for (j=0; j<16; j=j+1) begin
+                rem = (rem << 2) | (op >> 30);
+                op = op << 2;
+                root = root << 1;
+                trial = (root << 1) | 1;
+                if (rem >= trial) begin
+                    rem = rem - trial;
+                    root = root + 1;
                 end
-                one = one >> 2;
             end
-            isqrt32 = res[15:0];
+            isqrt32 = root[15:0];
         end
     endfunction
 

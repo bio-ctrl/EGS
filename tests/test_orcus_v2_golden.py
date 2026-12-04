@@ -13,6 +13,7 @@ from orcus.orcus_v2_golden import (
     integer_softmax_int4, kv_bytes_for_sequence, m4_dot_width,
     pack_int4, require_complete_packet_contract, rms_norm_int4,
     round_divide_away, round_shift_away, signed_wrap, unpack_int4,
+    run_transformer_v2_golden,
 )
 
 

@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from math import isqrt
 from typing import Optional, Sequence
 
+from orcus.transformer_block import TransformerBlock, run_transformer_golden as _m8_run_transformer_golden
+
 INT4_MIN = -8
 INT4_MAX = 7
 LANES = 8
@@ -235,6 +237,19 @@ class FourBankLocalSRAM:
         if type(bank) is not int or not 0 <= bank < BANK_COUNT:
             raise ValueError("bank index must be in [0, 3]")
         return self.banks[bank].cycle(**signals)
+
+
+
+def run_transformer_v2_golden(block: TransformerBlock, tokens: Sequence[Sequence[int]]) -> dict:
+    """Run the complete inherited M8 TransformerBlock arithmetic golden.
+
+    This preserves the validated Q/K/V, multi-head attention, residual, RMSNorm
+    and FFN operation order bit-for-bit. M8's KV trace is host-managed; this
+    wrapper does not claim the new M11 SRAM/KV controller has been integrated.
+    """
+    if not isinstance(block, TransformerBlock):
+        raise TypeError("block must be an M8 TransformerBlock")
+    return _m8_run_transformer_golden(block, tokens)
 
 
 def require_complete_packet_contract() -> None:

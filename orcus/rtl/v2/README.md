@@ -1,25 +1,25 @@
-# ORCUS v2 RTL — Candidate E-8KiB (M11 scaffold)
+# ORCUS v2 RTL — Candidate E-8KiB (M11.1 initial subsystem)
 
-This directory is the planned RTL boundary for M11. No subsystem RTL is
-implemented by this scaffold commit.
+Implemented:
+- orcus_v2_sram_kv.sv — four independent 2-KiB banks, each with one synchronous read port and one synchronous write port, 32-bit words, 512 rows, registered read output, read-hold behavior, no memory reset, and same-address read/write collision rejection.
+- tests/test_orcus_v2_sram_rtl.py — Icarus regression for all-bank writes/reads, output hold, independent-address 1R1W overlap and prohibited same-address collision.
 
-Planned modules:
-- orcus_v2_sram_kv.sv — four logical banks, bounded deterministic arbitration,
-  explicit read/write collision contract, KV append/prefix-read.
+The wrapper preserves the exact M4.2 single-client simple-dual-port behavior. It does NOT yet implement multi-client arbitration, request queues, a linear address-to-bank mapping, or KV region placement. M4.2 did not validate those policies; they remain open in docs/ORCUS_M11_0_CONTRACT_FREEZE.md. No starvation-free arbiter is claimed.
+
+Planned next modules:
 - orcus_v2_activation_ring.sv — ready/valid ring with bounded elastic buffers.
 - orcus_v2_vector.sv — integer Softmax/RMSNorm with bit-exact Python golden.
 - orcus_v2_microsequencer.sv — bounded descriptor queues and autonomous issue.
 - orcus_v2_top.sv — integration and explicit host boundary.
 
-M11.0 freeze blockers from the current M10.6 spec:
-1. Exact binary widths/bit positions for activation flits and DMA descriptors.
-2. Canonical INT4 nibble order, sign extension, accumulator widths and overflow.
-3. Exact 4-bank byte/word address map and bank interleave/region allocation.
-4. SRAM read-during-write semantics and arbitration priority/aging policy.
-5. Integer Softmax/RMSNorm intermediate widths, approximation, rounding,
-   saturation and exceptional-value behavior.
+Capacity:
+- Four logical banks × 2,048 bytes = 8,192 bytes.
+- Each bank is represented as 512 × 32-bit words, matching the existing eight-INT4-lane packing width.
+- This is a logical RTL array declaration, not a claim of exact DP16KD mapping or successful ECP5 P&R.
 
-Do not implement guessed contracts. Resolve each item in a versioned interface
-document and Python tests first. The 8,192-byte total and 6,208-byte seq=256
-working-set figures are logical model quantities, not inferred BRAM or physical
-capacity receipts.
+Open interface blockers:
+1. Exact activation-flit and DMA-descriptor field widths/positions.
+2. Multi-client bank arbitration and starvation policy.
+3. Global address interleave and region allocation.
+4. Operation-specific finite accumulator range proofs.
+5. Reset/epoch semantics for the new ring and sequencer.

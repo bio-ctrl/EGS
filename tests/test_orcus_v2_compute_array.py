@@ -14,7 +14,7 @@ def pack_rows(rows):
     return sum(pack_int4(row) << (32*i) for i,row in enumerate(rows))
 def pack_results(values):
     return sum((value & ((1<<20)-1)) << (20*i) for i,value in enumerate(values))
-TB=r"""\`timescale 1ns/1ps
+TB=r"""`timescale 1ns/1ps
 module tb;
   reg [127:0] weights;
   reg [127:0] activations;

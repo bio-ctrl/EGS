@@ -117,3 +117,6 @@ One 64-bit word: [7:0] opcode; [18:8] source global word address; [29:19] destin
 
 ### 7.6 Freeze state
 Packet, descriptor, address-map, arbitration-priority and candidate accumulator-width decisions above are FROZEN as the M11.0 normative design contract. This is a specification-level freeze, not proof or implementation completion. M11.0 verification requires schema/golden tests, exact-head CI and artifact hashes. M11.1–M11.3, SAT, integrated workloads, AWS F2 execution, timing closure and tokens/sec remain separate incomplete stages.
+
+### 7.7 Opcode registry status
+The 8-bit opcode field and descriptor wire layout are frozen; opcode meanings and the approved opcode registry are not yet assigned. The descriptor queue therefore takes an explicit 256-bit opcode allow-mask and defaults to deny-all. Until a reviewed registry is frozen, no descriptor opcode is authorized for execution. The golden decoder requires an explicit allow-list and rejects unknown opcodes. The allow-mask is an integration-time policy input, not evidence that an opcode implementation exists.

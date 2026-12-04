@@ -22,6 +22,16 @@ BANK_COUNT = 4
 BANK_BYTES = 2_048
 BANK_WORDS = BANK_BYTES // (WORD_BITS // 8)
 TOTAL_LOCAL_BYTES = BANK_COUNT * BANK_BYTES
+GLOBAL_WORD_BITS = 11
+GLOBAL_WORD_MASK = (1 << GLOBAL_WORD_BITS) - 1
+ACTIVATION_FLIT_BITS = 36
+DMA_DESCRIPTOR_BITS = 64
+MAC_ACCUMULATOR_BITS = 20
+RMS_SQ_ACCUMULATOR_BITS = 24
+MAX_DESCRIPTOR_LENGTH = (1 << 10) - 1
+BANK0_WEIGHT_BYTES = 576
+BANK1_WORKING_BYTES = 1024
+KV_PLANE_BYTES = 2048
 PROBABILITY_SUM = 7
 EXP_ONE_Q12 = 4096
 EXP_NEG_ONE_SIXTEENTH_Q12 = 3856
@@ -161,23 +171,23 @@ def rms_norm_int4(values: Sequence[int], gamma: Sequence[int] = ()) -> tuple[int
 
 @dataclass(frozen=True)
 class WorkingSet:
-    weights_bytes: int = 576
-    activation_bytes: int = 512
-    ring_bytes: int = 512
-    vector_bytes: int = 512
+    weights_bytes: int = BANK0_WEIGHT_BYTES
+    working_bytes: int = BANK1_WORKING_BYTES
     kv_bytes: int = 0
 
     @property
     def total_bytes(self) -> int:
-        values = (self.weights_bytes, self.activation_bytes, self.ring_bytes,
-                  self.vector_bytes, self.kv_bytes)
+        values = (self.weights_bytes, self.working_bytes, self.kv_bytes)
         if any(type(x) is not int or x < 0 for x in values):
             raise ValueError("working-set regions must be nonnegative integers")
         return sum(values)
 
     @property
     def fits(self) -> bool:
-        return self.total_bytes <= TOTAL_LOCAL_BYTES
+        return (self.total_bytes <= TOTAL_LOCAL_BYTES
+                and self.weights_bytes <= BANK_BYTES
+                and self.working_bytes <= BANK1_WORKING_BYTES
+                and self.kv_bytes <= 2 * KV_PLANE_BYTES)
 
 
 def kv_bytes_for_sequence(sequence_length: int, bytes_per_token: int = 16) -> int:
@@ -253,13 +263,90 @@ def run_transformer_v2_golden(block: TransformerBlock, tokens: Sequence[Sequence
 
 
 def require_complete_packet_contract() -> None:
-    """Fail closed: M10.6 has no normative flit/descriptor widths or multi-client arbiter."""
-    raise NotImplementedError(
-        "M11 packet widths, descriptor widths, global bank mapping and multi-client "
-        "arbitration are not inherited from M8/M4.2 and remain OPEN."
-    )
+    """Validate the now-frozen M11.0 schemas and bounded arithmetic assumptions."""
+    bounds = prove_contract_range_bounds()
+    if not bounds["dot_fits_signed20"] or not bounds["rms_fits_unsigned24"]:
+        raise AssertionError("frozen M11 accumulator bounds exceed declared widths")
 
 
 # Compatibility alias for the earlier scaffold's explicit fail-closed gate.
 def require_frozen_numeric_contract() -> None:
     require_complete_packet_contract()
+
+
+def global_word_address(bank: int, word_offset: int) -> int:
+    """Encode [bank_id:2][word_offset:9] into the normative 11-bit address."""
+    if type(bank) is not int or not 0 <= bank < BANK_COUNT:
+        raise ValueError("bank must be in [0, 3]")
+    if type(word_offset) is not int or not 0 <= word_offset < BANK_WORDS:
+        raise ValueError("word_offset must be in [0, 511]")
+    return (bank << 9) | word_offset
+
+
+def decode_global_word_address(address: int) -> tuple[int, int]:
+    if type(address) is not int or not 0 <= address <= GLOBAL_WORD_MASK:
+        raise ValueError("global word address must be unsigned 11-bit")
+    return (address >> 9) & 0x3, address & 0x1FF
+
+
+def encode_activation_flit(payload: int, dest_tile_id: int, last_flit: bool, valid: bool) -> int:
+    if type(payload) is not int or not 0 <= payload <= 0xFFFFFFFF:
+        raise ValueError("payload must be unsigned 32-bit")
+    if type(dest_tile_id) is not int or not 0 <= dest_tile_id < 4:
+        raise ValueError("dest_tile_id must be in [0, 3]")
+    if type(last_flit) is not bool or type(valid) is not bool:
+        raise ValueError("last_flit and valid must be bool")
+    return payload | (dest_tile_id << 32) | (int(last_flit) << 34) | (int(valid) << 35)
+
+
+def decode_activation_flit(flit: int) -> tuple[int, int, bool, bool]:
+    if type(flit) is not int or not 0 <= flit < (1 << ACTIVATION_FLIT_BITS):
+        raise ValueError("flit must be unsigned 36-bit")
+    return flit & 0xFFFFFFFF, (flit >> 32) & 3, bool((flit >> 34) & 1), bool((flit >> 35) & 1)
+
+
+def encode_dma_descriptor(opcode: int, src_addr: int, dst_addr: int, length: int,
+                          tile_mask: int, flags: int = 0) -> int:
+    fields = ((opcode, 8, "opcode"), (src_addr, 11, "src_addr"),
+              (dst_addr, 11, "dst_addr"), (length, 10, "length"),
+              (tile_mask, 4, "tile_mask"), (flags, 20, "flags"))
+    for value, width, name in fields:
+        if type(value) is not int or not 0 <= value < (1 << width):
+            raise ValueError(f"{name} must be unsigned {width}-bit")
+    if length == 0:
+        raise ValueError("zero-length descriptors are invalid")
+    if flags != 0:
+        raise ValueError("version-1 reserved flags must be zero")
+    return opcode | (src_addr << 8) | (dst_addr << 19) | (length << 30) | (tile_mask << 40) | (flags << 44)
+
+
+def decode_dma_descriptor(word: int) -> tuple[int, int, int, int, int, int]:
+    if type(word) is not int or not 0 <= word < (1 << DMA_DESCRIPTOR_BITS):
+        raise ValueError("descriptor must be unsigned 64-bit")
+    fields = (word & 0xFF, (word >> 8) & 0x7FF, (word >> 19) & 0x7FF,
+              (word >> 30) & 0x3FF, (word >> 40) & 0xF, (word >> 44) & 0xFFFFF)
+    if fields[3] == 0 or fields[5] != 0:
+        raise ValueError("invalid length or nonzero reserved flags")
+    return fields
+
+
+def fixed_priority_grant(requests: Sequence[bool], priority_order: Sequence[int]) -> Optional[int]:
+    """Deterministic single-winner selection; losers retain requests; no fairness guarantee."""
+    req, order = tuple(requests), tuple(priority_order)
+    if any(type(x) is not bool for x in req):
+        raise ValueError("requests must be bool")
+    if sorted(order) != list(range(len(req))):
+        raise ValueError("priority_order must permute requester indices")
+    return next((index for index in order if req[index]), None)
+
+
+def prove_contract_range_bounds() -> dict:
+    n = MAX_DESCRIPTOR_LENGTH
+    dot_min, dot_max = -56 * n, 64 * n
+    rms_squares_max = 64 * n
+    return {
+        "max_reduction_length": n, "dot_min": dot_min, "dot_max": dot_max,
+        "dot_fits_signed20": -(1 << 19) <= dot_min and dot_max < (1 << 19),
+        "rms_sum_squares_max": rms_squares_max,
+        "rms_fits_unsigned24": rms_squares_max < (1 << RMS_SQ_ACCUMULATOR_BITS),
+    }

@@ -18,7 +18,9 @@ module orcus_v2_sram_kv (
     input  wire [107:0] rd_addr,
     output reg  [11:0]  rd_grant,
     output wire [383:0] rd_client_data,
-    output wire [3:0]   collision_fault
+    output wire [3:0]   collision_fault,
+    output wire [11:0]  fault_client_id,
+    output wire [71:0]  fault_address_bus
 );
     genvar bank;
     generate
@@ -122,6 +124,9 @@ module orcus_v2_sram_kv (
             end
 
             assign collision_fault[bank] = bank_collision;
+            assign fault_client_id[bank*3 +: 3] = bank_collision ? {wr_candidate[1], (rd_candidate[2] ? 2'd2 : rd_candidate[1] ? 2'd1 : 2'd0)} : 3'd0;
+            assign fault_address_bus[bank*18 +: 9] = bank_collision ? rd_candidate_addr : 9'd0;
+            assign fault_address_bus[bank*18+9 +: 9] = bank_collision ? wr_candidate_addr : 9'd0;
 
             // Reset affects arbitration state only. SRAM contents are never
             // reset, preserving block-RAM inference and stored data.
@@ -170,6 +175,9 @@ module orcus_v2_kv_append_prefix (
     input  wire         append_valid,
     output wire         append_ready,
     input  wire [7:0]   append_token_index,
+    input  wire         abort_append,
+    input  wire         invalidate_token,
+    input  wire [7:0]   invalidate_token_index,
     input  wire [63:0]  append_k_data,
     input  wire [63:0]  append_v_data,
     output reg          append_done,
@@ -193,6 +201,7 @@ module orcus_v2_kv_append_prefix (
     reg [1:0] append_state;
     reg [7:0] append_index_q;
     reg [63:0] k_data_q, v_data_q;
+    reg [255:0] token_valid;
 
     reg prefix_active;
     reg [7:0] prefix_index_q;
@@ -201,14 +210,18 @@ module orcus_v2_kv_append_prefix (
     reg k_capture_pending, v_capture_pending;
     reg k_captured, v_captured;
 
-    assign append_ready = (append_state == APP_IDLE);
-    assign prefix_req_ready = !prefix_active;
+    wire append_active = (append_state != APP_IDLE);
+    wire invalidate_active_token = invalidate_token && append_active && (invalidate_token_index == append_index_q);
+    wire effective_abort = append_active && (abort_append || invalidate_active_token);
+    wire prefix_token_invalidating = (invalidate_token && (invalidate_token_index == prefix_index_q)) || (append_valid && append_ready && (append_token_index == prefix_index_q)) || (effective_abort && (append_index_q == prefix_index_q));
+    assign append_ready = (append_state == APP_IDLE) && !abort_append && !(invalidate_token && (invalidate_token_index == append_token_index));
+    assign prefix_req_ready = !prefix_active && token_valid[prefix_token_index] && !(invalidate_token && (invalidate_token_index == prefix_token_index)) && !(append_valid && append_ready && (append_token_index == prefix_token_index));
 
     always @* begin
         wr_req = 8'd0;
         wr_addr = 72'd0;
         wr_data = 256'd0;
-        if (append_state == APP_BEAT0 || append_state == APP_BEAT1) begin
+        if (!effective_abort && (append_state == APP_BEAT0 || append_state == APP_BEAT1)) begin
             wr_req[4] = 1'b1;
             wr_req[6] = 1'b1;
             wr_addr[36 +: 9] = {append_index_q, 1'b0} + (append_state == APP_BEAT1);
@@ -219,11 +232,11 @@ module orcus_v2_kv_append_prefix (
 
         rd_req = 12'd0;
         rd_addr = 108'd0;
-        if (prefix_active && !k_issued) begin
+        if (prefix_active && token_valid[prefix_index_q] && !prefix_token_invalidating && !k_issued) begin
             rd_req[7] = 1'b1;
             rd_addr[63 +: 9] = {prefix_index_q, 1'b0} + prefix_half_q;
         end
-        if (prefix_active && !v_issued) begin
+        if (prefix_active && token_valid[prefix_index_q] && !prefix_token_invalidating && !v_issued) begin
             rd_req[10] = 1'b1;
             rd_addr[90 +: 9] = {prefix_index_q, 1'b0} + prefix_half_q;
         end
@@ -244,53 +257,73 @@ module orcus_v2_kv_append_prefix (
             k_captured <= 0; v_captured <= 0;
             prefix_out_valid <= 0;
             prefix_k_word <= 0; prefix_v_word <= 0;
+            token_valid <= 256'd0;
         end else begin
             append_done <= 0;
             prefix_out_valid <= 0;
 
-            if (append_valid && append_ready) begin
+            if (invalidate_token)
+                token_valid[invalidate_token_index] <= 1'b0;
+
+            if (effective_abort) begin
+                token_valid[append_index_q] <= 1'b0;
+                append_state <= APP_IDLE;
+                append_done <= 1'b0;
+            end else if (append_valid && append_ready) begin
                 append_index_q <= append_token_index;
                 k_data_q <= append_k_data;
                 v_data_q <= append_v_data;
+                token_valid[append_token_index] <= 1'b0;
                 append_state <= APP_BEAT0;
             end else if (append_state == APP_BEAT0 && wr_grant[4] && wr_grant[6]) begin
                 append_state <= APP_BEAT1;
             end else if (append_state == APP_BEAT1 && wr_grant[4] && wr_grant[6]) begin
                 append_state <= APP_IDLE;
-                append_done <= 1;
+                append_done <= 1'b1;
+                token_valid[append_index_q] <= 1'b1;
             end
 
             if (prefix_req_valid && prefix_req_ready) begin
-                prefix_active <= 1;
+                prefix_active <= 1'b1;
                 prefix_index_q <= prefix_token_index;
                 prefix_half_q <= prefix_half;
-                k_issued <= 0; v_issued <= 0;
-                k_capture_pending <= 0; v_capture_pending <= 0;
-                k_captured <= 0; v_captured <= 0;
+                k_issued <= 1'b0; v_issued <= 1'b0;
+                k_capture_pending <= 1'b0; v_capture_pending <= 1'b0;
+                k_captured <= 1'b0; v_captured <= 1'b0;
             end
 
-            if (prefix_active && !k_issued && rd_grant[7]) begin
-                k_issued <= 1;
-                k_capture_pending <= 1;
-            end
-            if (prefix_active && !v_issued && rd_grant[10]) begin
-                v_issued <= 1;
-                v_capture_pending <= 1;
-            end
+            if (prefix_active && prefix_token_invalidating) begin
+                prefix_active <= 1'b0;
+                k_issued <= 1'b0; v_issued <= 1'b0;
+                k_capture_pending <= 1'b0; v_capture_pending <= 1'b0;
+                k_captured <= 1'b0; v_captured <= 1'b0;
+            end else begin
+                if (prefix_active && token_valid[prefix_index_q] &&
+                    !k_issued && rd_grant[7]) begin
+                    k_issued <= 1'b1;
+                    k_capture_pending <= 1'b1;
+                end
+                if (prefix_active && token_valid[prefix_index_q] &&
+                    !v_issued && rd_grant[10]) begin
+                    v_issued <= 1'b1;
+                    v_capture_pending <= 1'b1;
+                end
 
-            if (k_capture_pending) begin
-                prefix_k_word <= rd_client_data[224 +: 32];
-                k_capture_pending <= 0;
-                k_captured <= 1;
-            end
-            if (v_capture_pending) begin
-                prefix_v_word <= rd_client_data[320 +: 32];
-                v_capture_pending <= 0;
-                v_captured <= 1;
-            end
-            if (prefix_active && k_captured && v_captured) begin
-                prefix_active <= 0;
-                prefix_out_valid <= 1;
+                if (k_capture_pending) begin
+                    prefix_k_word <= rd_client_data[224 +: 32];
+                    k_capture_pending <= 1'b0;
+                    k_captured <= 1'b1;
+                end
+                if (v_capture_pending) begin
+                    prefix_v_word <= rd_client_data[320 +: 32];
+                    v_capture_pending <= 1'b0;
+                    v_captured <= 1'b1;
+                end
+                if (prefix_active && token_valid[prefix_index_q] &&
+                    k_captured && v_captured) begin
+                    prefix_active <= 1'b0;
+                    prefix_out_valid <= 1'b1;
+                end
             end
         end
     end

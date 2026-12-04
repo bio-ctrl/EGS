@@ -104,6 +104,24 @@ module tb;
             $display("PASS M11 KV append abort masking and invalid-token suppression");
             $finish;
         end
+        end else if ($test$plusargs("ABORT_BEAT1")) begin
+            @(negedge clk); rst=0;
+            append_index=8'd10; append_k=64'h2122232425262728;
+            append_v=64'h3132333435363738; append_valid=1;
+            @(posedge clk); #1; append_valid=0;
+            @(posedge clk); #1; // beat zero granted; controller is on beat one
+            @(negedge clk); abort_append=1; #1;
+            if (ctrl_wr_req[4] !== 1'b0 || ctrl_wr_req[6] !== 1'b0)
+                $fatal(1, "beat-one abort did not mask both KV write clients");
+            @(posedge clk); #1; abort_append=0;
+            if (append_ready !== 1'b1 || append_done !== 1'b0)
+                $fatal(1, "beat-one abort did not return append controller to idle");
+            prefix_index=8'd10; prefix_req_valid=1; #1;
+            if (prefix_req_ready !== 1'b0)
+                $fatal(1, "beat-one aborted token incorrectly became prefix-readable");
+            $display("PASS M11 KV beat-one abort masking and invalid-token suppression");
+            $finish;
+        end
         repeat (2) @(posedge clk);
         @(negedge clk); rst=0;
         // Append one K/V token (two 32-bit words per plane).
@@ -189,6 +207,18 @@ class OrcusV2SramRTLTests(unittest.TestCase):
                                     text=True, capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("PASS M11 KV append abort masking and invalid-token suppression",
+                          result.stdout)
+
+    def test_abort_during_second_append_beat(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            p = Path(temp)
+            tb, sim = p / "tb.sv", p / "sim.out"
+            tb.write_text(TB)
+            self._compile(sim, tb)
+            result = subprocess.run(["vvp", str(sim), "+ABORT_BEAT1"], cwd=ROOT,
+                                    text=True, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS M11 KV beat-one abort masking and invalid-token suppression",
                           result.stdout)
 
     def test_same_address_collision_exports_diagnostics(self) -> None:

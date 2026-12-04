@@ -8,6 +8,7 @@ on:
       - ".github/workflows/orcus-m10-architecture-discovery.yml"
       - "orcus/**"
       - "tests/test_m10*.py"
+      - "tests/test_orcus_v2*.py"
       - "docs/ORCUS_M10_*.md"
       - "docs/ORCUS_V2_*.md"
       - "STATUS.md"
@@ -50,6 +51,8 @@ jobs:
         run: python -m orcus.m10_benchmark_v2 > /tmp/orcus-m10-benchmark-v2.json
       - name: Run all M10 unit tests
         run: python -m unittest discover -s tests -p 'test_m10*.py' -v
+      - name: Run ORCUS v2 golden scaffold tests
+        run: python -m unittest discover -s tests -p 'test_orcus_v2*.py' -v
       - name: Check patch whitespace
         run: git diff --check
       - name: Upload M10.5 benchmark matrix

@@ -283,3 +283,10 @@ The M11 autonomous control FSM has exactly these nine states: `RESET`, `IDLE_FET
 - `ERROR`: sticky until synchronous reset; stop descriptor acceptance and new issue, cancel unissued/queued control work, assert the error status, and preserve first-fault diagnostics. No automatic retry or silent continuation.
 
 The state topology and global fault preemption are frozen. The selected-engine request/ready/done/error bundles, descriptor-to-engine operand mapping and resource reservation details are not yet defined for all eight operations; §9.4 remains the explicit boundary. Thus this state-topology freeze does not make a standalone sequencer RTL module integration-ready.
+
+
+### 9.6 Deterministic sequencer capture of packed collision diagnostics
+
+This subsection resolves the earlier EGS-0077 two-bit `fault_client` field, which cannot represent both masters involved in a collision. The sticky first-fault register uses `fault_client_id[2:0]` for collision records, with the exact per-bank encoding from §9.1: `{write_client_id, read_client_id[1:0]}`. This three-bit field supersedes the earlier `fault_client[1:0]` proposal for collision diagnostics. The selected collision bank is retained in `fault_bank[1:0]`; the global address is `{fault_bank, fault_address_bus[bank*18 +: 9]}` (read-address half). Since a reported collision requires read and write addresses to be equal, this is the common offending global word address.
+
+If multiple bits of `collision_fault[3:0]` are asserted on the same sample edge, the sequencer selects the lowest-numbered bank (bank 0 has highest capture priority, then 1, 2, 3). It captures that bank's three-bit client ID and common address atomically with the collision code and current opcode. The selected per-bank diagnostic slices must be sampled on the same rising edge as the fault vector. Later faults cannot overwrite the first-fault record until synchronous reset.

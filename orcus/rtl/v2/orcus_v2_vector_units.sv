@@ -208,6 +208,8 @@ module orcus_v2_integer_rmsnorm #(
     reg [15:0] denom_q8;
     integer i;
     reg signed [4:0] x_tmp, gamma_tmp;
+    reg [4:0] abs_x_tmp;
+    reg [23:0] square_tmp;
     reg [23:0] sum_tmp;
     reg [31:0] scaled_tmp;
     reg [15:0] denom_tmp;
@@ -257,7 +259,11 @@ module orcus_v2_integer_rmsnorm #(
 
                 R_SUM: begin
                     x_tmp = x_mem[index];
-                    sum_tmp = sum_sq + (x_tmp * x_tmp);
+                    // Avoid mixed signed/unsigned sizing: -1 was coerced to 31,
+                    // yielding 31*31=961. Square an explicit positive magnitude.
+                    abs_x_tmp = (x_tmp < 0) ? -x_tmp : x_tmp;
+                    square_tmp = abs_x_tmp * abs_x_tmp;
+                    sum_tmp = sum_sq + square_tmp;
                     sum_sq <= sum_tmp;
                     if (index == length - 1'b1) begin
                         scaled_tmp = ({8'd0,sum_tmp} << 16) / length;

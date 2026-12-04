@@ -122,3 +122,88 @@ Packet, descriptor, address-map, arbitration-priority and candidate accumulator-
 
 ### 7.7 Opcode registry status
 The 8-bit opcode field and descriptor wire layout are frozen; opcode meanings and the approved opcode registry are not yet assigned. The descriptor queue therefore takes an explicit 256-bit opcode allow-mask and defaults to deny-all. Until a reviewed registry is frozen, no descriptor opcode is authorized for execution. The golden decoder requires an explicit allow-list and rejects unknown opcodes. The allow-mask is an integration-time policy input, not evidence that an opcode implementation exists.
+
+
+## 8. M11 contract revision 1.1 — EGS-0077 owner approval and primitive interface freeze (2026-12-04)
+
+**Approval record:** The architectural owner explicitly approved the six EGS-0076 recommendations. This revision supersedes conflicting M11.0 rev 1.0 policy only where stated below. The approval freezes architectural policy and the interface declarations in this section; it does not claim RTL implementation, synthesis, or verification completion.
+
+### 8.1 Approved system-level amendment decisions
+
+1. **Global fatal routing:** A sampled hardware fatal event (bank collision, operation timeout, or internal execution-integrity fault) is sticky and synchronously preempts normal execution. The sequencer enters ERROR on the next rising edge, stops accepting descriptors and issuing new work, and holds ERROR until synchronous reset/recovery. Descriptor validation failures remain descriptor-local rejected transactions and are not global fatal events.
+2. **First-fault diagnostics:** First-fault-wins sticky diagnostics are fault_valid, fault_code[3:0], fault_opcode[7:0], fault_global_word_addr[10:0], fault_bank[1:0], and fault_client[1:0]. They capture once per reset epoch and remain stable through cancellation/cleanup. fault_valid=0 means address/bank/client are not meaningful; no fabricated sentinel address is required.
+3. **Collision recovery and KV atomicity:** A same-bank/same-word read/write collision suppresses both grants and raises the bank's collision fault. The sequencer stops new issue and cancels queued/unissued control work. SRAM data is not reset. An append is not visible to prefix reads until both K and V planes and both beats have completed and the token-valid metadata is committed. Abort clears the active token's valid metadata; partially written SRAM words remain physically present but are logically inaccessible. Recovery is synchronous and starts a new control epoch.
+4. **Operation timeouts:** Each opcode has an independent watchdog counter. Timeout thresholds remain explicit configuration parameters (TIMEOUT_OP_01 through TIMEOUT_OP_08) and are TBD until cycle-accurate operation latency and bounded arbitration wait are established. No numerical threshold is frozen by EGS-0077. Zero/unconfigured thresholds must fail elaboration or be rejected by a configuration assertion; they must not silently disable timeout protection.
+5. **Weight Load arbitration:** Opcode 0x01 uses the existing DMA/descriptor-load write client (client 1) on each bank. It does not create a third write client. K/V append retains the other write client.
+6. **Starvation prevention:** Replace rev 1.0 fixed priority with independent per-bank round-robin arbitration: two eligible write clients (KV append and DMA/Weight Load) and three eligible read clients (compute, KV prefix, DMA status/output). Pointer advances after each successful grant. Under continuously asserted eligible requests and absent collision/reset pauses, a write client receives a grant after at most one intervening successful grant; a read client after at most two. Requesters hold request and payload stable until grant.
+
+### 8.2 Mandatory primitive port declarations
+
+The following declarations are normative. Existing data-path widths and packed lane ordering remain unchanged.
+
+#### A. orcus_v2_compute_array_2x2
+
+Replace the combinational-only module header with this synchronous request/response wrapper interface:
+
+~~~systemverilog
+module orcus_v2_compute_array_2x2 (
+    input  wire         clk,
+    input  wire         rst,
+    input  wire         req,
+    output wire         ready,
+    output reg          done,
+    input  wire [127:0] weights_packed,
+    input  wire [127:0] activations_packed,
+    output reg  [79:0]  accumulators_packed
+);
+~~~
+
+Handshake: ready is high only while idle. The engine accepts operands on req && ready at a rising edge, captures both 128-bit operands, computes the four signed 20-bit tile accumulators, registers the 80-bit packed result, and pulses done for one cycle. req while ready=0 is not accepted. rst is synchronous active-high and clears control/output-valid state. Arithmetic remains the existing combinational INT4 datapath; this port change does not assert a multi-cycle throughput guarantee.
+
+#### B. orcus_v2_sram_kv
+
+Retain all existing request/address/data/grant ports and add synchronous reset plus one-hot per-bank collision reporting:
+
+~~~systemverilog
+module orcus_v2_sram_kv (
+    input  wire         clk,
+    input  wire         rst,
+    input  wire [7:0]   wr_req,
+    input  wire [71:0]  wr_addr,
+    input  wire [255:0] wr_data,
+    output reg  [7:0]   wr_grant,
+    input  wire [11:0]  rd_req,
+    input  wire [107:0] rd_addr,
+    output reg  [11:0]  rd_grant,
+    output wire [383:0] rd_client_data,
+    output wire [3:0]   collision_fault
+);
+~~~
+
+collision_fault[bank] is combinationally asserted for a bank when its selected eligible read and selected eligible write target the same 9-bit word address in that bank. For that bank, both read and write grants are suppressed in the same cycle. The signal remains asserted while the conflicting requests remain asserted; the sequencer samples it synchronously. The simulation-only $fatal is removed. rst resets only arbitration pointers/control, never SRAM contents. Read/write round-robin pointers are independent for each bank.
+
+Client packing remains: write [bank*2+0] = KV append, [bank*2+1] = DMA/Weight Load; read [bank*3+0] = compute, [bank*3+1] = KV prefix, [bank*3+2] = DMA status/output. Address and data slices retain the existing packed ordering.
+
+#### C. orcus_v2_kv_append_prefix
+
+Retain all existing ports and add these synchronous control inputs:
+
+~~~systemverilog
+    input wire       abort_append,
+    input wire       invalidate_token,
+    input wire [7:0] invalidate_token_index,
+~~~
+
+They are placed alongside the append request/control inputs in the module declaration. abort_append cancels the currently active append; it has priority over accepting a new append or advancing an append beat. The controller must suppress further write requests for the aborted transaction, clear its in-flight state, and clear the valid/committed bit for that token. invalidate_token is an explicit metadata invalidation command for invalidate_token_index; it does not erase SRAM contents. A token becomes prefix-readable only after all four K/V word writes (two beats per plane) have been granted and its valid bit is committed. Prefix requests for invalid or in-progress tokens must not return data as valid. If abort and explicit invalidation coincide, invalidation wins and the selected token remains invalid. These controls are synchronous active-high, sampled on posedge clk.
+
+**Interface limitation:** The current repository has no separately instantiated token-index/validity-table module. The KV controller must own the token-valid metadata for this interface revision; any later externalization requires another versioned contract change. The existing KV RTL does not yet implement these semantics.
+
+### 8.3 Implementation and verification gates
+
+- The declarations above are frozen for implementation; existing primitive RTL remains unchanged until separately modified and tested.
+- The SRAM round-robin implementation must be tested per bank under sustained simultaneous requests, including the stated grant bounds.
+- Collision tests must prove both grants suppressed and collision_fault[bank] asserted, with no simulation-only fatal dependency.
+- KV tests must cover abort in each of the two append beats, one-sided K/V grant scenarios, invalid-token prefix suppression, successful four-word commit, and reset epoch behavior.
+- Compute tests must cover request acceptance, operand capture, one-cycle completion pulse, result equivalence to the existing combinational implementation, and reset.
+- Timeout constants remain TBD and are not a blocker to freezing these interface declarations; they are a blocker to claiming timeout-complete autonomous integration.
+- No autonomous opcode execution, integrated top-level, closed-loop workload matrix, synthesis result, or hardware performance result is claimed by this specification update.

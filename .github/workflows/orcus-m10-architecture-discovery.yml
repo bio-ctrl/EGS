@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/orcus-m10-architecture-discovery
+      - research/orcus-m11-e8k-implementation
     paths:
       - ".github/workflows/orcus-m10-architecture-discovery.yml"
       - "orcus/**"

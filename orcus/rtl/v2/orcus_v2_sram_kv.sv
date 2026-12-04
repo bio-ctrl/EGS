@@ -23,6 +23,8 @@ module orcus_v2_sram_kv (
             reg [2:0] selected_rd;
             reg [8:0] selected_wr_addr;
             reg [8:0] selected_rd_addr;
+            reg raw_wr_valid, raw_rd_valid;
+            reg [8:0] raw_wr_addr, raw_rd_addr;
             integer i;
 
             always @* begin
@@ -30,6 +32,8 @@ module orcus_v2_sram_kv (
                 selected_rd = 3'b000;
                 selected_wr_addr = 9'd0;
                 selected_rd_addr = 9'd0;
+                raw_wr_valid = 1'b0; raw_rd_valid = 1'b0;
+                raw_wr_addr = 9'd0; raw_rd_addr = 9'd0;
 
                 // Fixed write priority: KV append (client 0) > DMA load (client 1).
                 if (wr_req[bank*2]) begin
@@ -39,6 +43,8 @@ module orcus_v2_sram_kv (
                     selected_wr[1] = 1'b1;
                     selected_wr_addr = wr_addr[(bank*2+1)*9 +: 9];
                 end
+
+                raw_wr_valid = (selected_wr != 0); raw_wr_addr = selected_wr_addr;
 
                 // Fixed read priority: compute (0) > KV prefix (1) > DMA status (2).
                 if (rd_req[bank*3]) begin
@@ -51,6 +57,8 @@ module orcus_v2_sram_kv (
                     selected_rd[2] = 1'b1;
                     selected_rd_addr = rd_addr[(bank*3+2)*9 +: 9];
                 end
+
+                raw_rd_valid = (selected_rd != 0); raw_rd_addr = selected_rd_addr;
 
                 // A same-bank, same-word 1R1W collision is prohibited. Fail closed:
                 // neither port grants, and the simulation assertion below terminates.
@@ -82,21 +90,7 @@ module orcus_v2_sram_kv (
 
 `ifndef SYNTHESIS
             always @(posedge clk) begin
-                if ((wr_req[bank*2] || wr_req[bank*2+1]) &&
-                    (rd_req[bank*3] || rd_req[bank*3+1] || rd_req[bank*3+2]) &&
-                    selected_wr == 0 && selected_rd == 0 &&
-                    ((wr_req[bank*2] && rd_req[bank*3] &&
-                      wr_addr[(bank*2)*9 +: 9] == rd_addr[(bank*3)*9 +: 9]) ||
-                     (wr_req[bank*2] && rd_req[bank*3+1] &&
-                      wr_addr[(bank*2)*9 +: 9] == rd_addr[(bank*3+1)*9 +: 9]) ||
-                     (wr_req[bank*2] && rd_req[bank*3+2] &&
-                      wr_addr[(bank*2)*9 +: 9] == rd_addr[(bank*3+2)*9 +: 9]) ||
-                     (wr_req[bank*2+1] && rd_req[bank*3] &&
-                      wr_addr[(bank*2+1)*9 +: 9] == rd_addr[(bank*3)*9 +: 9]) ||
-                     (wr_req[bank*2+1] && rd_req[bank*3+1] &&
-                      wr_addr[(bank*2+1)*9 +: 9] == rd_addr[(bank*3+1)*9 +: 9]) ||
-                     (wr_req[bank*2+1] && rd_req[bank*3+2] &&
-                      wr_addr[(bank*2+1)*9 +: 9] == rd_addr[(bank*3+2)*9 +: 9])))
+                if (raw_wr_valid && raw_rd_valid && raw_wr_addr == raw_rd_addr)
                     $fatal(1, "ORCUS v2 SRAM same-address read/write collision prohibited bank=%0d", bank);
             end
 `endif

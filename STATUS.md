@@ -6,6 +6,21 @@
 
 > **MISSION:** EGS is the parent-company initiative focused on advanced computing and semiconductors, with a long-term ambition to compete in the broad industry occupied by NVIDIA and AMD. ORCUS is its computational-architecture discovery and research platform. This is an ambition, not a claim of present capability, commercial traction, or silicon advantage. Engineering evidence must lead every technical, commercial, or performance claim.
 
+## Funding Objective — $5M Seed (post-M11 cloud FPGA benchmarks)
+
+**Target:** Close a **$5,000,000 Seed round** after ORCUS completes M11 and produces reviewable cloud-FPGA benchmark evidence. This is a financing objective, not capital committed, a current fundraising claim, or a guarantee.
+
+**Fundraising trigger — do not represent the round as ready or closed until the evidence exists:**
+1. M11 RTL implementation and correctness regressions are complete for the selected ORCUS v2 E-8KiB architecture.
+2. Reproducible cloud-FPGA benchmark runs are completed on a documented platform/device, with pinned toolchain, configurations, workload definitions, raw logs and artifacts.
+3. Results are compared against relevant baselines on identical workloads and clearly separate model estimates, RTL simulation, FPGA synthesis/place-and-route, cloud-FPGA measurements and physical silicon claims.
+4. Resource utilization, timing, throughput/latency, memory behavior, cost assumptions and limitations are independently reviewable; no unsupported performance advantage is claimed.
+5. A $5M use-of-proceeds plan, hiring plan, runway model, market/customer evidence, IP ownership review and corporate/legal readiness package are prepared.
+
+**Use-of-proceeds planning:** Build a milestone-linked budget only after M11 scope, cloud-FPGA costs, staffing requirements and vendor quotes are known. Do not invent allocations before those inputs exist.
+
+**Current status:** PLANNED — M11 implementation and cloud-FPGA benchmark evidence are not yet recorded as complete. No investor outreach, term sheet, committed capital or closed financing is claimed here. The $5M Seed is the immediate financing target; the larger EGS ambition remains a long-term company objective.
+
 > **FOUNDER MOTTOS:**
 > - "Big dreams push past what other people view as possible, often because 'unrealistic' just means a goal hasn't been done yet by the people around you. You have to dream unrealistic because life is not realistic"
 > - "Get what I want and when I want it"
@@ -4643,3 +4658,6 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 
 
 > **CURRENT AUTHORITATIVE HANDOFF (2026-12-01 UTC, EGS-0053 / M10.5–M10.6):** M10.5 benchmark v2 and M10.6 ORCUS v2 architecture specification have been added on `research/orcus-m10-architecture-discovery`. Candidate E-8KiB is selected for M11 RTL implementation, with a 6,208-B modeled seq=256 working set and zero modeled KV spill at seq=10/64/256. Actual M5.3 48-B packed weights hash to `6c0cdd9ff2edc9e3f96b719625821ddb77d2a2c0070feea733808ae9ac079cb1`; current lossless codec expands to 50 B and cold-start is 54 B, so the 28-B compression gate FAILS. M8 package receipts sum to 35,510 cycles exactly; aggregate equation output remains 27,266 with an 8,244-cycle residual whose host-orchestration allocation is not separately exposed and remains unallocated. Run #45 / `46585136793` passed all 31 M10 tests and generated the 35-row benchmark artifact at `fe417112f209dd58d22f5d784d96dd4c186ecf90`. The M10 branch Founder Guide synchronization is on branch commit `34e65e4f381cbe9669a74273d6ee2b1415a6c28c`; exact-head Run #47 / `46585368515`, check `142429830494`, passed SUCCESS on that same SHA with all 31 M10 tests. Benchmark artifact `15456981665` ZIP SHA-256 `978d3009605f8cfc144d00ecdfbc9f7d2263cc64885c9c4568313a883cfae874` was downloaded and verified. Issue #60 and PR #61 descriptions now record M10.5–M10.6 outcomes and M11 open gates. PR #61 remains Draft/open/unmerged. PR #50 untouched; NEM isolated; Ceres untouched; no force-push or merge. M11 RTL correctness, ring stalls, SRAM arbitration, descriptor queues, ECP5 P&R and ASIC feasibility remain unproven.
+
+
+> **EGS-0054 / $5M SEED OBJECTIVE ESTABLISHED (2026-12-03):** Recorded the immediate financing objective as a $5,000,000 Seed round targeted after M11 and reproducible cloud-FPGA benchmark evidence. The funding trigger requires completed ORCUS v2 RTL correctness work, documented cloud-FPGA platform/toolchain/workloads/raw artifacts, same-workload baseline comparisons, independently reviewable timing/resource/performance evidence, and a milestone-linked use-of-proceeds, hiring, runway, market/customer, IP and corporate-readiness package. Current state is PLANNED only: M11 and cloud-FPGA benchmark evidence are not yet complete; no investor outreach, term sheet, committed capital or closed financing is claimed. No budget allocations invented. This entry sets the $5M Seed as the immediate round target; it does not change ORCUS technical evidence boundaries or authorize external investor contact. PR #50 untouched; NEM isolated; Ceres untouched; no force-push or merge.

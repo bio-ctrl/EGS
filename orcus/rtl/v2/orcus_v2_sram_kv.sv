@@ -1,101 +1,157 @@
 // PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
 // Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
 // No open-source or public redistribution license is granted. All rights reserved.
-// ORCUS v2 M11.1 — four-bank 8-KiB SRAM with fixed-priority multi-client arbitration.
-// M11.0 contract: writes KV append > DMA descriptor load;
-// reads compute operand fetch > KV prefix read > DMA status/output.
+// ORCUS v2 M11 — four-bank 8-KiB logical SRAM with independent per-bank
+// round-robin read and write arbitration.
+// Write clients: 0=KV append, 1=DMA/Weight Load.
+// Read clients: 0=compute, 1=KV prefix, 2=DMA status/output.
 // Each bank has one synchronous read and one synchronous write port.
-// Requesters hold request/address/data stable until their grant is observed.
+// Requesters must hold request, address and write data stable until grant.
 module orcus_v2_sram_kv (
     input  wire         clk,
-    input  wire [7:0]   wr_req,       // [bank*2+0]=KV append, [bank*2+1]=DMA load
-    input  wire [71:0]  wr_addr,      // eight packed 9-bit bank-local addresses
-    input  wire [255:0] wr_data,      // eight packed 32-bit write words
+    input  wire         rst,
+    input  wire [7:0]   wr_req,
+    input  wire [71:0]  wr_addr,
+    input  wire [255:0] wr_data,
     output reg  [7:0]   wr_grant,
-    input  wire [11:0]  rd_req,       // [bank*3+0]=compute, +1=KV prefix, +2=DMA status
-    input  wire [107:0] rd_addr,      // twelve packed 9-bit bank-local addresses
+    input  wire [11:0]  rd_req,
+    input  wire [107:0] rd_addr,
     output reg  [11:0]  rd_grant,
-    output wire [383:0] rd_client_data
+    output wire [383:0] rd_client_data,
+    output wire [3:0]   collision_fault
 );
     genvar bank;
     generate
         for (bank = 0; bank < 4; bank = bank + 1) begin : g_bank
             (* ram_style = "block" *) reg [31:0] mem [0:511];
             reg [31:0] client_data [0:2];
-            reg [1:0] selected_wr;
-            reg [2:0] selected_rd;
-            reg [8:0] selected_wr_addr;
-            reg [8:0] selected_rd_addr;
-            reg raw_wr_valid, raw_rd_valid;
-            reg [8:0] raw_wr_addr, raw_rd_addr;
+
+            // Pointer names identify the first client examined next.
+            reg       wr_rr;
+            reg [1:0] rd_rr;
+
+            reg [1:0] wr_candidate;
+            reg [2:0] rd_candidate;
+            reg [8:0] wr_candidate_addr;
+            reg [8:0] rd_candidate_addr;
+            reg       wr_valid;
+            reg       rd_valid;
+            reg       bank_collision;
 
             always @* begin
-                selected_wr = 2'b00;
-                selected_rd = 3'b000;
-                selected_wr_addr = 9'd0;
-                selected_rd_addr = 9'd0;
-                raw_wr_valid = 1'b0; raw_rd_valid = 1'b0;
-                raw_wr_addr = 9'd0; raw_rd_addr = 9'd0;
+                wr_candidate = 2'b00;
+                rd_candidate = 3'b000;
+                wr_candidate_addr = 9'd0;
+                rd_candidate_addr = 9'd0;
+                wr_valid = 1'b0;
+                rd_valid = 1'b0;
+                bank_collision = 1'b0;
 
-                // Fixed write priority: KV append (client 0) > DMA load (client 1).
-                if (wr_req[bank*2]) begin
-                    selected_wr[0] = 1'b1;
-                    selected_wr_addr = wr_addr[(bank*2)*9 +: 9];
-                end else if (wr_req[bank*2+1]) begin
-                    selected_wr[1] = 1'b1;
-                    selected_wr_addr = wr_addr[(bank*2+1)*9 +: 9];
+                // Two-client write round robin. The pointer changes only
+                // after a successful grant, not merely after observing req.
+                if (!wr_rr) begin
+                    if (wr_req[bank*2]) begin
+                        wr_candidate[0] = 1'b1;
+                        wr_candidate_addr = wr_addr[(bank*2)*9 +: 9];
+                    end else if (wr_req[bank*2+1]) begin
+                        wr_candidate[1] = 1'b1;
+                        wr_candidate_addr = wr_addr[(bank*2+1)*9 +: 9];
+                    end
+                end else begin
+                    if (wr_req[bank*2+1]) begin
+                        wr_candidate[1] = 1'b1;
+                        wr_candidate_addr = wr_addr[(bank*2+1)*9 +: 9];
+                    end else if (wr_req[bank*2]) begin
+                        wr_candidate[0] = 1'b1;
+                        wr_candidate_addr = wr_addr[(bank*2)*9 +: 9];
+                    end
                 end
+                wr_valid = |wr_candidate;
 
-                raw_wr_valid = (selected_wr != 0); raw_wr_addr = selected_wr_addr;
+                // Three-client read round robin, independently per bank.
+                case (rd_rr)
+                    2'd0: begin
+                        if (rd_req[bank*3]) begin
+                            rd_candidate[0] = 1'b1;
+                            rd_candidate_addr = rd_addr[(bank*3)*9 +: 9];
+                        end else if (rd_req[bank*3+1]) begin
+                            rd_candidate[1] = 1'b1;
+                            rd_candidate_addr = rd_addr[(bank*3+1)*9 +: 9];
+                        end else if (rd_req[bank*3+2]) begin
+                            rd_candidate[2] = 1'b1;
+                            rd_candidate_addr = rd_addr[(bank*3+2)*9 +: 9];
+                        end
+                    end
+                    2'd1: begin
+                        if (rd_req[bank*3+1]) begin
+                            rd_candidate[1] = 1'b1;
+                            rd_candidate_addr = rd_addr[(bank*3+1)*9 +: 9];
+                        end else if (rd_req[bank*3+2]) begin
+                            rd_candidate[2] = 1'b1;
+                            rd_candidate_addr = rd_addr[(bank*3+2)*9 +: 9];
+                        end else if (rd_req[bank*3]) begin
+                            rd_candidate[0] = 1'b1;
+                            rd_candidate_addr = rd_addr[(bank*3)*9 +: 9];
+                        end
+                    end
+                    default: begin
+                        if (rd_req[bank*3+2]) begin
+                            rd_candidate[2] = 1'b1;
+                            rd_candidate_addr = rd_addr[(bank*3+2)*9 +: 9];
+                        end else if (rd_req[bank*3]) begin
+                            rd_candidate[0] = 1'b1;
+                            rd_candidate_addr = rd_addr[(bank*3)*9 +: 9];
+                        end else if (rd_req[bank*3+1]) begin
+                            rd_candidate[1] = 1'b1;
+                            rd_candidate_addr = rd_addr[(bank*3+1)*9 +: 9];
+                        end
+                    end
+                endcase
+                rd_valid = |rd_candidate;
 
-                // Fixed read priority: compute (0) > KV prefix (1) > DMA status (2).
-                if (rd_req[bank*3]) begin
-                    selected_rd[0] = 1'b1;
-                    selected_rd_addr = rd_addr[(bank*3)*9 +: 9];
-                end else if (rd_req[bank*3+1]) begin
-                    selected_rd[1] = 1'b1;
-                    selected_rd_addr = rd_addr[(bank*3+1)*9 +: 9];
-                end else if (rd_req[bank*3+2]) begin
-                    selected_rd[2] = 1'b1;
-                    selected_rd_addr = rd_addr[(bank*3+2)*9 +: 9];
-                end
+                // Fail closed on a selected same-bank/same-word 1R1W
+                // collision. The fault is combinational and is sampled by
+                // the sequencer at the next rising edge.
+                bank_collision = wr_valid && rd_valid &&
+                                 (wr_candidate_addr == rd_candidate_addr);
 
-                raw_rd_valid = (selected_rd != 0); raw_rd_addr = selected_rd_addr;
-
-                // A same-bank, same-word 1R1W collision is prohibited. Fail closed:
-                // neither port grants, and the simulation assertion below terminates.
-                if (selected_wr != 0 && selected_rd != 0 &&
-                    selected_wr_addr == selected_rd_addr) begin
-                    selected_wr = 2'b00;
-                    selected_rd = 3'b000;
-                end
+                wr_grant[bank*2 +: 2] =
+                    bank_collision ? 2'b00 : wr_candidate;
+                rd_grant[bank*3 +: 3] =
+                    bank_collision ? 3'b000 : rd_candidate;
             end
 
-            always @* begin
-                wr_grant[bank*2 +: 2] = selected_wr;
-                rd_grant[bank*3 +: 3] = selected_rd;
-            end
+            assign collision_fault[bank] = bank_collision;
 
+            // Reset affects arbitration state only. SRAM contents are never
+            // reset, preserving block-RAM inference and stored data.
             always @(posedge clk) begin
-                if (selected_wr[0])
-                    mem[wr_addr[(bank*2)*9 +: 9]] <= wr_data[(bank*2)*32 +: 32];
-                else if (selected_wr[1])
-                    mem[wr_addr[(bank*2+1)*9 +: 9]] <= wr_data[(bank*2+1)*32 +: 32];
+                if (rst) begin
+                    wr_rr <= 1'b0;
+                    rd_rr <= 2'd0;
+                end else begin
+                    if (wr_grant[bank*2]) begin
+                        mem[wr_addr[(bank*2)*9 +: 9]] <=
+                            wr_data[(bank*2)*32 +: 32];
+                        wr_rr <= 1'b1;
+                    end else if (wr_grant[bank*2+1]) begin
+                        mem[wr_addr[(bank*2+1)*9 +: 9]] <=
+                            wr_data[(bank*2+1)*32 +: 32];
+                        wr_rr <= 1'b0;
+                    end
 
-                if (selected_rd[0])
-                    client_data[0] <= mem[rd_addr[(bank*3)*9 +: 9]];
-                else if (selected_rd[1])
-                    client_data[1] <= mem[rd_addr[(bank*3+1)*9 +: 9]];
-                else if (selected_rd[2])
-                    client_data[2] <= mem[rd_addr[(bank*3+2)*9 +: 9]];
+                    if (rd_grant[bank*3]) begin
+                        client_data[0] <= mem[rd_addr[(bank*3)*9 +: 9]];
+                        rd_rr <= 2'd1;
+                    end else if (rd_grant[bank*3+1]) begin
+                        client_data[1] <= mem[rd_addr[(bank*3+1)*9 +: 9]];
+                        rd_rr <= 2'd2;
+                    end else if (rd_grant[bank*3+2]) begin
+                        client_data[2] <= mem[rd_addr[(bank*3+2)*9 +: 9]];
+                        rd_rr <= 2'd0;
+                    end
+                end
             end
-
-`ifndef SYNTHESIS
-            always @(posedge clk) begin
-                if (raw_wr_valid && raw_rd_valid && raw_wr_addr == raw_rd_addr)
-                    $fatal(1, "ORCUS v2 SRAM same-address read/write collision prohibited bank=%0d", bank);
-            end
-`endif
 
             assign rd_client_data[(bank*3)*32 +: 32] = client_data[0];
             assign rd_client_data[(bank*3+1)*32 +: 32] = client_data[1];
@@ -106,9 +162,8 @@ endmodule
 
 
 // M11.1 KV controller: one in-flight append and one in-flight prefix-read request.
-// Each token stores two 32-bit words in the K plane (bank 2) and two in the V
-// plane (bank 3). The controller uses two write beats and a synchronous read
-// request/return pipeline. Request slots are bounded to one operation per direction.
+// Token-valid metadata and abort/invalidation semantics are specified separately
+// in the M11 interface contract; this module revision does not yet implement them.
 module orcus_v2_kv_append_prefix (
     input  wire         clk,
     input  wire         rst,
@@ -154,8 +209,8 @@ module orcus_v2_kv_append_prefix (
         wr_addr = 72'd0;
         wr_data = 256'd0;
         if (append_state == APP_BEAT0 || append_state == APP_BEAT1) begin
-            wr_req[4] = 1'b1; // bank 2, KV append
-            wr_req[6] = 1'b1; // bank 3, KV append
+            wr_req[4] = 1'b1;
+            wr_req[6] = 1'b1;
             wr_addr[36 +: 9] = {append_index_q, 1'b0} + (append_state == APP_BEAT1);
             wr_addr[54 +: 9] = {append_index_q, 1'b0} + (append_state == APP_BEAT1);
             wr_data[128 +: 32] = append_state == APP_BEAT0 ? k_data_q[31:0] : k_data_q[63:32];
@@ -165,11 +220,11 @@ module orcus_v2_kv_append_prefix (
         rd_req = 12'd0;
         rd_addr = 108'd0;
         if (prefix_active && !k_issued) begin
-            rd_req[7] = 1'b1; // bank 2, KV prefix read
+            rd_req[7] = 1'b1;
             rd_addr[63 +: 9] = {prefix_index_q, 1'b0} + prefix_half_q;
         end
         if (prefix_active && !v_issued) begin
-            rd_req[10] = 1'b1; // bank 3, KV prefix read
+            rd_req[10] = 1'b1;
             rd_addr[90 +: 9] = {prefix_index_q, 1'b0} + prefix_half_q;
         end
     end
@@ -223,8 +278,6 @@ module orcus_v2_kv_append_prefix (
                 v_capture_pending <= 1;
             end
 
-            // SRAM client data registers update on the grant edge; capture them
-            // on the following edge so this controller sees the new registered data.
             if (k_capture_pending) begin
                 prefix_k_word <= rd_client_data[224 +: 32];
                 k_capture_pending <= 0;

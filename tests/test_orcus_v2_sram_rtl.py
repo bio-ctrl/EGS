@@ -153,9 +153,9 @@ class OrcusV2SramRTLTests(unittest.TestCase):
             self._compile(sim, tb)
             result = subprocess.run(["vvp", str(sim), "+COLLISION"], cwd=ROOT,
                                     text=True, capture_output=True, check=False)
-            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("same-address read/write collision prohibited",
-                          result.stdout + result.stderr)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn("PASS M11 collision fault and fail-closed grant suppression",
+                          result.stdout)
 
 
 if __name__ == "__main__":

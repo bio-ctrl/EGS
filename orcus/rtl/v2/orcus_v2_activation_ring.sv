@@ -18,14 +18,15 @@ module orcus_v2_activation_ring (
 );
     reg [3:0] slot_valid;
     reg [35:0] slot_flit [0:3];
-    wire [2:0] occupancy = slot_valid[0] + slot_valid[1] + slot_valid[2] + slot_valid[3];
+    wire [2:0] occupancy = {2'd0,slot_valid[0]} + {2'd0,slot_valid[1]} + {2'd0,slot_valid[2]} + {2'd0,slot_valid[3]};
     genvar tile;
     generate
         for (tile = 0; tile < 4; tile = tile + 1) begin : g_tile
             localparam PREV = (tile + 3) % 4;
             localparam NEXT = (tile + 1) % 4;
+            localparam [1:0] TILE_ID = tile;
             wire [35:0] held_flit = slot_flit[tile];
-            wire is_local = (held_flit[33:32] == tile[1:0]);
+            wire is_local = (held_flit[33:32] == TILE_ID);
             wire output_ready = is_local ? tile_ready[tile] : !slot_valid[NEXT];
             wire incoming_valid = link_valid[PREV];
             wire [35:0] incoming_flit = link_flit[PREV];

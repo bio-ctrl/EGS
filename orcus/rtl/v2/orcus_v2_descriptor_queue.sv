@@ -9,6 +9,7 @@ module orcus_v2_descriptor_queue #(
 ) (
     input  wire         clk,
     input  wire         rst,
+    input  wire         flush,
     input  wire         host_valid,
     output wire         host_ready,
     input  wire [319:0] host_descriptor,
@@ -181,7 +182,7 @@ module orcus_v2_descriptor_queue #(
     assign occupancy = count;
 
     always @(posedge clk) begin
-        if (rst) begin
+        if (rst || flush) begin
             wr_ptr <= 0;
             rd_ptr <= 0;
             count <= 0;

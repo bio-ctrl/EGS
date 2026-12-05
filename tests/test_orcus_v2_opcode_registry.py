@@ -60,5 +60,5 @@ class OpcodeRegistryTests(unittest.TestCase):
       self.assertEqual(c.returncode,0,c.stdout+c.stderr)
       r=subprocess.run(["vvp",str(sim)],cwd=ROOT,text=True,capture_output=True)
       self.assertEqual(r.returncode,0,r.stdout+r.stderr)
-      self.assertIn("PASS M11.3 concrete opcode registry",r.stdout)
+      self.assertIn("PASS M11.4 concrete opcode registry",r.stdout)
 if __name__=="__main__": unittest.main()

@@ -123,8 +123,13 @@ module tb;
                 {2'b00,62'd2048},{2'b10,62'h4000},0,0),0);
         end
         // Queue flush is the sequencer's sticky-ERROR cancellation mechanism.
-        send_desc(make_desc(8'h01,4'h1,16'd1,0,0,16'h0020,
-            {2'b01,62'h1000},{2'b00,62'd0},0,0),1);
+        @(negedge clk);
+        host_descriptor=make_desc(8'h01,4'h1,16'd1,0,0,16'h0020,
+            {2'b01,62'h1000},{2'b00,62'd0},0,0);
+        host_valid=1;
+        @(posedge clk); #1; host_valid=0;
+        if(occupancy !== 3'd1 || command_valid !== 1'b1)
+            $fatal(1, "flush setup descriptor was not enqueued");
         @(negedge clk); flush=1;
         @(posedge clk); #1; flush=0;
         if(occupancy !== 3'd0 || command_valid !== 1'b0)

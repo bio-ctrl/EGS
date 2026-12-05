@@ -73,7 +73,7 @@ TB = r"""module tb;
       @(negedge clk); ext_wr_req=0; ext_wr_addr=0; ext_wr_data=0;
       ext_wr_req[1]=1; ext_wr_addr[9 +: 9]=row; ext_wr_data[32 +: 32]=value; #1;
       if(wr_grant[1] !== 1'b1) $fatal(1,"Bank0 init grant missing");
-      @(posedge clk); #1; ext_wr_req=0;
+      @(posedge clk); #1; ext_wr_req=0; ext_wr_addr=0; ext_wr_data=0;
     end
   endtask
   task write_bank1(input [8:0] row, input [31:0] value);
@@ -81,7 +81,7 @@ TB = r"""module tb;
       @(negedge clk); ext_wr_req=0; ext_wr_addr=0; ext_wr_data=0;
       ext_wr_req[3]=1; ext_wr_addr[27 +: 9]=row; ext_wr_data[96 +: 32]=value; #1;
       if(wr_grant[3] !== 1'b1) $fatal(1,"Bank1 init grant missing");
-      @(posedge clk); #1; ext_wr_req=0;
+      @(posedge clk); #1; ext_wr_req=0; ext_wr_addr=0; ext_wr_data=0;
     end
   endtask
   task read_bank1(input [8:0] row, input [31:0] expected);
@@ -92,22 +92,9 @@ TB = r"""module tb;
       @(posedge clk); #1;
       if(rd_data[160 +: 32] !== expected)
         $fatal(1,"Bank1 result row %0d got=%h expected=%h",row,rd_data[160 +: 32],expected);
-      @(negedge clk); ext_rd_req=0;
+      @(negedge clk); ext_rd_req=0; ext_rd_addr=0;
     end
   endtask
-
-  always @(posedge clk) begin
-    if (dma_rd_req[0] || dma_rd_req[3])
-      $display("DBG_RD k=%0d tile=%0d req=%h addr0=%0d addr1=%0d grant=%h data0=%h data1=%h",
-        dut.k_index_q,dut.tile_index_q,dma_rd_req,dma_rd_addr[0 +: 9],dma_rd_addr[27 +: 9],
-        rd_grant,rd_data[0 +: 32],rd_data[96 +: 32]);
-    if (dma_wr_req[3])
-      $display("DBG_WR state=%0d row=%0d data=%h grant=%b accum=%h",
-        dut.state,dma_wr_addr[27 +: 9],dma_wr_data[96 +: 32],wr_grant[3],dut.accum_q);
-    if (done)
-      $display("DBG_DONE error=%b units=%0d accum=%h result_base=%0d",
-        error,completed_units,dut.accum_q,dut.result_base_row_q);
-  end
 
   initial begin
     repeat(3) @(posedge clk); @(negedge clk); rst=0;

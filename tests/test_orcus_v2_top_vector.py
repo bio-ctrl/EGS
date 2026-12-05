@@ -171,27 +171,6 @@ TB = r"""module tb;
     end
   end
 
-  always @(posedge clk) begin
-    if(!rst && host_valid && host_ready)
-      $display("TRACE host_accept opcode=%h descriptor=%h",host_descriptor[7:0],host_descriptor);
-    if(!rst && dut.sequencer.queue_command_valid && dut.sequencer.queue_command_ready)
-      $display("TRACE dispatch opcode=%h descriptor=%h",dut.engine_descriptor[7:0],dut.engine_descriptor);
-    if(!rst && dut.compute_req && dut.compute_ready)
-      $display("TRACE compute_accept desc=%h",dut.engine_descriptor);
-    if(!rst && dut.compute_done)
-      $display("TRACE compute_done units=%0d error=%b",dut.compute_completed_units,dut.compute_error);
-    if(!rst && dut.vector_cmd_valid && dut.vector_cmd_ready)
-      $display("TRACE vector_accept opcode=%h sm_valid=%b rms_valid=%b descriptor=%h",
-        dut.engine_descriptor[7:0],dut.vector_wrapper.sm_descriptor_valid,
-        dut.vector_wrapper.rms_descriptor_valid,dut.engine_descriptor);
-    if(!rst && (dut.vector_done_i || dut.vector_error_i))
-      $display("TRACE vector_terminal done=%b error=%b sm_done=%b sm_error=%b rms_done=%b rms_error=%b sm_state=%0d key_count=%0d mask=%h total=%0d score0=%0d exp0=%0d",
-        dut.vector_done_i,dut.vector_error_i,dut.vector_wrapper.sm_done,dut.vector_wrapper.sm_error,
-        dut.vector_wrapper.rms_done,dut.vector_wrapper.rms_error,dut.vector_wrapper.softmax_core.state,
-        dut.vector_wrapper.softmax_core.key_count_q,dut.vector_wrapper.softmax_core.mask_mem,
-        dut.vector_wrapper.softmax_core.total_exp,dut.vector_wrapper.softmax_core.score_mem[0],
-        dut.vector_wrapper.softmax_core.exp_mem[0]);
-  end
 
   always @(negedge clk) begin
     if(rst) dma_b_valid=0;

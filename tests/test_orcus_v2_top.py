@@ -115,8 +115,135 @@ endmodule
 """
 
 
+TB_KV = r"""module tb;
+  reg clk=0; always #5 clk=~clk;
+  reg rst=1, host_valid=0; wire host_ready; reg [319:0] host_descriptor=0; wire host_error;
+  reg init_enable=0, init_valid=0; wire init_ready; reg [10:0] init_global_word_addr=0; reg [31:0] init_data=0;
+  wire dma_ar_valid; reg dma_ar_ready=1; wire [61:0] dma_ar_addr; wire [4:0] dma_ar_burst_words;
+  reg dma_r_valid=0; wire dma_r_ready; reg [31:0] dma_r_data=0; reg dma_r_last=0; reg dma_r_error=0;
+  wire dma_aw_valid; reg dma_aw_ready=1; wire [61:0] dma_aw_addr; wire [4:0] dma_aw_burst_words;
+  wire dma_w_valid; reg dma_w_ready=1; wire [31:0] dma_w_data; wire dma_w_last;
+  reg dma_b_valid=0; wire dma_b_ready; reg dma_b_error=0;
+  wire completion_valid; reg completion_ready=0; wire [63:0] completion_record;
+  wire fault_valid; wire [3:0] fault_code; wire [7:0] fault_opcode;
+  wire [10:0] fault_global_word_addr; wire [1:0] fault_bank; wire [2:0] fault_client; wire [3:0] state_debug;
+  wire tile_ingress_valid; reg tile_ingress_ready=1; wire [31:0] tile_ingress_payload;
+  wire [1:0] tile_ingress_destination; wire tile_ingress_last;
+  wire ring_result_valid; reg ring_result_ready=1; wire [79:0] ring_result;
+  integer timeout;
+
+  orcus_v2_top dut(
+    .clk(clk),.rst(rst),.host_valid(host_valid),.host_ready(host_ready),
+    .host_descriptor(host_descriptor),.host_error(host_error),
+    .init_enable(init_enable),.init_valid(init_valid),.init_ready(init_ready),
+    .init_global_word_addr(init_global_word_addr),.init_data(init_data),
+    .dma_ar_valid(dma_ar_valid),.dma_ar_ready(dma_ar_ready),.dma_ar_addr(dma_ar_addr),
+    .dma_ar_burst_words(dma_ar_burst_words),.dma_r_valid(dma_r_valid),.dma_r_ready(dma_r_ready),
+    .dma_r_data(dma_r_data),.dma_r_last(dma_r_last),.dma_r_error(dma_r_error),
+    .dma_aw_valid(dma_aw_valid),.dma_aw_ready(dma_aw_ready),.dma_aw_addr(dma_aw_addr),
+    .dma_aw_burst_words(dma_aw_burst_words),.dma_w_valid(dma_w_valid),.dma_w_ready(dma_w_ready),
+    .dma_w_data(dma_w_data),.dma_w_last(dma_w_last),.dma_b_valid(dma_b_valid),
+    .dma_b_ready(dma_b_ready),.dma_b_error(dma_b_error),
+    .completion_valid(completion_valid),.completion_ready(completion_ready),
+    .completion_record(completion_record),.fault_valid(fault_valid),.fault_code(fault_code),
+    .fault_opcode(fault_opcode),.fault_global_word_addr(fault_global_word_addr),
+    .fault_bank(fault_bank),.fault_client(fault_client),.state_debug(state_debug),
+    .tile_ingress_valid(tile_ingress_valid),.tile_ingress_ready(tile_ingress_ready),
+    .tile_ingress_payload(tile_ingress_payload),.tile_ingress_destination(tile_ingress_destination),
+    .tile_ingress_last(tile_ingress_last),.ring_result_valid(ring_result_valid),
+    .ring_result_ready(ring_result_ready),.ring_result(ring_result)
+  );
+
+  task init_word(input [8:0] row,input [31:0] value);
+    begin
+      @(negedge clk); init_enable=1; init_valid=1;
+      init_global_word_addr=11'd512+row; init_data=value; #1;
+      if(init_ready !== 1'b1) $fatal(1,"init word not accepted row=%0d",row);
+      @(posedge clk); #1; init_valid=0;
+    end
+  endtask
+
+  task submit_wait(input [319:0] desc,input [15:0] tag,input [7:0] opcode);
+    begin
+      @(negedge clk); init_enable=0; host_descriptor=desc; host_valid=1; #1;
+      if(host_ready !== 1'b1) $fatal(1,"host descriptor not ready opcode=%h",opcode);
+      @(posedge clk); #1; host_valid=0;
+      timeout=0;
+      while(completion_valid !== 1'b1 && timeout<120) begin @(posedge clk); #1; timeout=timeout+1; end
+      if(completion_valid !== 1'b1) $fatal(1,"completion timeout opcode=%h",opcode);
+      if(completion_record[15:0] !== tag || completion_record[23:16] !== opcode ||
+         completion_record[25:24] !== 0 || completion_record[31:26] !== 0)
+        $fatal(1,"completion mismatch opcode=%h record=%h",opcode,completion_record);
+      @(negedge clk); completion_ready=1;
+      @(posedge clk); #1; completion_ready=0;
+    end
+  endtask
+
+  initial begin
+    repeat(3) @(posedge clk); @(negedge clk); rst=0;
+    wait(state_debug==4'd1);
+    init_word(0,32'h11223344);
+    init_word(1,32'h55667788);
+    init_word(2,32'h99aabbcc);
+    init_word(3,32'hddeeff00);
+
+    submit_wait(320'hAPPEND_DESC,16'h1111,8'h06);
+    submit_wait(320'hPREFIX_DESC,16'h2222,8'h07);
+    submit_wait(320'hRING_DESC,16'h3333,8'h03);
+
+    timeout=0;
+    while(tile_ingress_valid !== 1'b1 && timeout<80) begin @(posedge clk); #1; timeout=timeout+1; end
+    if(tile_ingress_valid !== 1'b1 || tile_ingress_payload !== 32'h11223344 ||
+       tile_ingress_destination !== 0 || tile_ingress_last !== 0)
+      $fatal(1,"KV K-prefix ring readback mismatch");
+    @(posedge clk); #1;
+    timeout=0;
+    while(tile_ingress_valid !== 1'b1 && timeout<80) begin @(posedge clk); #1; timeout=timeout+1; end
+    if(tile_ingress_valid !== 1'b1 || tile_ingress_payload !== 32'h99aabbcc ||
+       tile_ingress_destination !== 0 || tile_ingress_last !== 1)
+      $fatal(1,"KV V-prefix ring readback mismatch");
+    if(fault_valid || host_error) $fatal(1,"unexpected KV top fault");
+    $display("PASS top local KV append/prefix and ring readback");
+    $finish;
+  end
+endmodule
+"""
+
+
 @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"), "Icarus Verilog is required")
 class OrcusV2TopTests(unittest.TestCase):
+    def test_top_local_kv_append_prefix_and_ring_readback(self):
+        append_desc = encode_descriptor_v2(
+            0x06, 0, 2, ((0, 2048), (0, 2056), (0, 0), (0, 0)),
+            op_arg0=3, descriptor_tag=0x1111,
+        )
+        prefix_desc = encode_descriptor_v2(
+            0x07, 0, 1, ((0, 2064), (0, 2068), (0, 0), (0, 0)),
+            op_arg0=3, op_arg1=0, descriptor_tag=0x2222,
+        )
+        ring_desc = encode_descriptor_v2(
+            0x03, 0x1, 2, ((0, 2064), (0, 0), (0, 0), (0, 0)),
+            op_arg0=0, descriptor_tag=0x3333,
+        )
+        tb = (TB_KV.replace("APPEND_DESC", f"{append_desc:080x}")
+                       .replace("PREFIX_DESC", f"{prefix_desc:080x}")
+                       .replace("RING_DESC", f"{ring_desc:080x}"))
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            tb_path, sim_path = temp_path / "tb.sv", temp_path / "sim.out"
+            tb_path.write_text(tb)
+            compile_result = subprocess.run(
+                ["iverilog", "-g2012", "-s", "tb", "-o", str(sim_path),
+                 *map(str, SOURCES), str(tb_path)],
+                cwd=ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(compile_result.returncode, 0, compile_result.stdout + compile_result.stderr)
+            run_result = subprocess.run(
+                ["vvp", str(sim_path)], cwd=ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(run_result.returncode, 0, run_result.stdout + run_result.stderr)
+            self.assertIn("PASS top local KV append/prefix", run_result.stdout)
+
     def test_top_assembly_ring_transaction_and_host_boundary(self):
         descriptor = encode_descriptor_v2(
             0x03, 0x1, 1, ((0, 2048), (0, 0), (0, 0), (0, 0)),

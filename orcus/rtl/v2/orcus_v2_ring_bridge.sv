@@ -49,14 +49,13 @@ module orcus_v2_ring_bridge (
     reg [1:0] inject_tile_q;
     reg [1:0] dest_tile_q;
     reg compute_mode_q;
-    reg [31:0] payload_q;
     reg [35:0] flit_q;
-    reg [35:0] incoming_flit;
     integer i;
 
     wire [62:0] source_end =
         {1'b0,descriptor[125:64]} + ({47'd0,descriptor[35:20]} << 2);
     wire [3:0] descriptor_tile_mask = descriptor[19:16];
+    wire [31:0] read_word = rd_client_data[160 +: 32];
     wire [35:0] destination_flit =
         tile_flit[(dest_tile_q*36) +: 36];
 
@@ -105,9 +104,7 @@ module orcus_v2_ring_bridge (
             inject_tile_q <= 0;
             dest_tile_q <= 0;
             compute_mode_q <= 0;
-            payload_q <= 0;
             flit_q <= 0;
-            incoming_flit <= 0;
             rx_result_valid <= 0;
             rx_result <= 0;
             done <= 0;
@@ -165,10 +162,9 @@ module orcus_v2_ring_bridge (
                 end
 
                 S_READ_WAIT: begin
-                    payload_q <= rd_client_data[160 +: 32];
                     if (compute_mode_q &&
-                        (rd_client_data[160 +: 32][31:20] !=
-                         {12{rd_client_data[160 +: 32][19]}})) begin
+                        (read_word[31:20] !=
+                         {12{read_word[19]}})) begin
                         error <= 1'b1;
                         state <= S_IDLE;
                     end else begin
@@ -177,7 +173,7 @@ module orcus_v2_ring_bridge (
                             (compute_mode_q ? (flit_index_q == 3) :
                              (flit_index_q == length_q - 1'b1)),
                             dest_tile_q,
-                            rd_client_data[160 +: 32]
+                            read_word
                         };
                         state <= S_INJECT;
                     end
@@ -192,7 +188,6 @@ module orcus_v2_ring_bridge (
                     if (|tile_valid) begin
                         if (tile_valid[dest_tile_q]) begin
                             if (tile_ready[dest_tile_q]) begin
-                                incoming_flit <= destination_flit;
                                 if ((destination_flit[35] != 1'b1) ||
                                     (destination_flit[33:32] != dest_tile_q) ||
                                     (destination_flit[34] !=

@@ -33,7 +33,7 @@ MAC_ACCUMULATOR_BITS = 20
 RMS_SQ_ACCUMULATOR_BITS = 24
 MAX_DESCRIPTOR_LENGTH = (1 << 10) - 1
 BANK0_WEIGHT_BYTES = 576
-BANK1_WORKING_BYTES = 1024
+BANK1_WORKING_BYTES = BANK_BYTES
 KV_PLANE_BYTES = 2048
 PROBABILITY_SUM = 7
 EXP_ONE_Q12 = 4096
@@ -209,6 +209,21 @@ def check_candidate_e_capacity(sequence_length: int) -> bool:
     return candidate_e_working_set(sequence_length).fits
 
 
+def softmax_working_set_bytes(key_count: int) -> int:
+    """Total non-overlapping Bank-1 bytes for Rev 1.4 SOFTMAX operands/results."""
+    if type(key_count) is not int or not 1 <= key_count <= 256:
+        raise ValueError("SOFTMAX key_count must be in [1, 256]")
+    return 4 * key_count + 4 * ((key_count + 31) // 32) + 4 * ((key_count + 7) // 8)
+
+
+def rmsnorm_working_set_bytes(lane_count: int) -> int:
+    """Total non-overlapping Bank-1 bytes for Rev 1.4 RMSNORM x/gamma/y."""
+    if type(lane_count) is not int or not 1 <= lane_count <= 256:
+        raise ValueError("RMSNORM lane_count must be in [1, 256]")
+    span = 4 * ((lane_count + 7) // 8)
+    return 3 * span
+
+
 class SameAddressCollisionError(RuntimeError):
     pass
 
@@ -374,7 +389,7 @@ DESCRIPTOR_V2_SPACE_INVALID = 0b11
 DESCRIPTOR_V2_OPCODE_SET = tuple(range(0x01, 0x09))
 LOCAL_REGIONS_V2 = {
     "weights": (0, 576),
-    "working": (2048, 3072),
+    "working": (2048, 4096),
     "kv_k": (4096, 6144),
     "kv_v": (6144, 8192),
 }

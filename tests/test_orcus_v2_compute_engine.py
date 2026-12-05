@@ -33,7 +33,7 @@ def sv_init_words() -> str:
             w = pack_int4(WEIGHTS[row])
             a = pack_int4(ACTIVATIONS[row])
             statements.append(
-                f"write_bank0(9'd{row},32'h{w:08x}); write_bank1(9'd{row},32'h{a:08x});")
+                f"write_bank0(9'd{row},32'h{w:08x}); write_bank1(9'd{363 + row},32'h{a:08x});")
     return "\n    ".join(statements)
 
 def sv_read_checks(values: tuple[int, ...], base: int) -> str:

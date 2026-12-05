@@ -339,6 +339,7 @@ class OrcusV2TopVectorTests(unittest.TestCase):
                         ["vvp", str(sim_path)], cwd=ROOT, text=True, capture_output=True, check=False,
                     )
                     self.assertEqual(run_result.returncode, 0, run_result.stdout + run_result.stderr)
+                    print(run_result.stdout)
                     self.assertIn(f"PASS top-level SOFTMAX/RMSNORM length={length}", run_result.stdout)
 
 

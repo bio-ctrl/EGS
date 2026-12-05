@@ -214,7 +214,13 @@ TB = r"""module tb;
       @(posedge clk); #1; host_valid=0;
       timeout=0;
       while(completion_valid !== 1'b1 && timeout<700) begin @(posedge clk); #1; timeout=timeout+1; end
-      if(completion_valid !== 1'b1) $fatal(1,"top completion timeout opcode=%h",opcode);
+      if(completion_valid !== 1'b1) begin
+        $display("DBG opcode=%h state=%0d seq_state=%0d watchdog=%0d/%0d vec_state=%0d vec_valid=%b vec_ready=%b vec_done=%b vec_error=%b capture_pending=%b rd_grant5=%b fault=%b code=%h",
+          opcode,state_debug,dut.sequencer.state,dut.sequencer.watchdog_count,dut.sequencer.watchdog_limit,
+          dut.vector_wrapper.state,dut.vector_cmd_valid,dut.vector_cmd_ready,dut.vector_done_i,
+          dut.vector_error_i,dut.vector_wrapper.capture_pending, dut.rd_grant[5],fault_valid,fault_code);
+        $fatal(1,"top completion timeout opcode=%h",opcode);
+      end
       if(completion_record[15:0] !== tag || completion_record[23:16] !== opcode ||
          completion_record[25:24] !== 0 || completion_record[31:26] !== 0)
         $fatal(1,"top completion/fault mismatch opcode=%h record=%h",opcode,completion_record);
@@ -283,8 +289,8 @@ def build_tb(case: dict) -> str:
     replacements = {
         "COMPUTE_DESC": f"{case['compute_desc']:080x}",
         "COMPUTE_WB": f"{case['compute_wb']:080x}",
-        "TAG_COMPUTE": f"{0xA200 + length:04x}",
         "TAG_COMPUTEWB": f"{0xA300 + length:04x}",
+        "TAG_COMPUTE": f"{0xA200 + length:04x}",
         "COMPUTE_COUNT": str(len(case["compute_words"])),
         "SOFTMAX_DESC": f"{case['softmax_desc']:080x}",
         "SOFTMAX_WB": f"{case['softmax_wb']:080x}",

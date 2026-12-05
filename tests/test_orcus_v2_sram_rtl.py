@@ -95,9 +95,9 @@ module tb;
             @(negedge clk); abort_append=1; #1;
             if (ctrl_wr_req[4] !== 1'b0 || ctrl_wr_req[6] !== 1'b0)
                 $fatal(1, "abort did not mask both KV write clients");
-            @(posedge clk); #1; abort_append=0;
-            if (append_ready !== 1'b1 || append_done !== 1'b0)
-                $fatal(1, "abort did not return append controller to idle");
+            @(posedge clk); #1; abort_append=0; #1;
+            if (append_ready !== 1'b1 || append_done !== 1'b0 || ctrl_wr_req[4] !== 1'b0 || ctrl_wr_req[6] !== 1'b0)
+                $fatal(1, "abort did not return append controller to idle with write requests low");
             prefix_index=8'd9; prefix_req_valid=1; #1;
             if (prefix_req_ready !== 1'b0)
                 $fatal(1, "aborted token incorrectly became prefix-readable");
@@ -112,9 +112,9 @@ module tb;
             @(negedge clk); abort_append=1; #1;
             if (ctrl_wr_req[4] !== 1'b0 || ctrl_wr_req[6] !== 1'b0)
                 $fatal(1, "beat-one abort did not mask both KV write clients");
-            @(posedge clk); #1; abort_append=0;
-            if (append_ready !== 1'b1 || append_done !== 1'b0)
-                $fatal(1, "beat-one abort did not return append controller to idle");
+            @(posedge clk); #1; abort_append=0; #1;
+            if (append_ready !== 1'b1 || append_done !== 1'b0 || ctrl_wr_req[4] !== 1'b0 || ctrl_wr_req[6] !== 1'b0)
+                $fatal(1, "beat-one abort did not return append controller to idle with write requests low");
             prefix_index=8'd10; prefix_req_valid=1; #1;
             if (prefix_req_ready !== 1'b0)
                 $fatal(1, "beat-one aborted token incorrectly became prefix-readable");

@@ -14,7 +14,7 @@ WEIGHT_DESC = encode_descriptor_v2(0x01, 1, 3, ((1, 0x0FFC), (0, 0), (0, 0), (0,
 WRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 4088), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
 assert decode_descriptor_v2(WEIGHT_DESC)["length"] == 3
 assert decode_descriptor_v2(WRITEBACK_DESC)["length"] == 2
-OVERFLOW_DESC = encode_descriptor_v2(0x08, 0, 1, ((0, 4096), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8803)
+OVERFLOW_DESC = (WRITEBACK_DESC & ~(((1 << 62) - 1) << 64)) | (4096 << 64)
 
 TB = r"""module tb;
   reg clk=0; always #5 clk=~clk;
@@ -134,7 +134,7 @@ endmodule
 
 @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"), "Icarus Verilog is required")
 class OrcusV2DmaEngineTests(unittest.TestCase):
-    def test_dma_read_and_write_match_rev13_golden(self) -> None:
+    def test_dma_read_and_write_match_rev14_golden(self) -> None:
         tb_text = TB.replace("WEIGHT_DESC_HEX", f"{WEIGHT_DESC:080x}").replace(
             "WRITEBACK_DESC_HEX", f"{WRITEBACK_DESC:080x}").replace("OVERFLOW_DESC_HEX", f"{OVERFLOW_DESC:080x}")
         with tempfile.TemporaryDirectory() as temp:

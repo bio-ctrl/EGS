@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "orcus" / "rtl" / "v2" / "orcus_v2_descriptor_queue.sv"
 
-TB = r"""\`timescale 1ns/1ps
+TB = r"""`timescale 1ns/1ps
 module tb;
     reg clk = 0;
     always #5 clk = ~clk;

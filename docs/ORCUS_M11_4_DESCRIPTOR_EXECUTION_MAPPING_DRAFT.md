@@ -1,9 +1,9 @@
-# ORCUS M11.4 — Descriptor-to-Engine Execution Mapping (DRAFT / NOT FROZEN)
+# ORCUS M11.4 — Descriptor-to-Engine Execution Mapping (APPROVED / FROZEN BY M11 REVISION 1.3)
 
 **Execution:** EGS-0081  
 **Date:** 2026-12-04 UTC  
 **Branch:** `research/orcus-m11-e8k-implementation`  
-**Status:** Architecture gap analysis and interface proposal only. This document does not amend or supersede the frozen M11.0 descriptor wire layout or M11 contract revision 1.2. No autonomous sequencer port map is approved by this draft.
+**Status:** Owner-approved execution mapping. Normative authority is `docs/ORCUS_M11_0_CONTRACT_FREEZE.md` Revision 1.3. This document is retained as the mapping rationale and implementation checklist; Revision 1.3 supersedes the earlier v1-only mapping.
 
 ## 1. Frozen 64-bit descriptor wire layout
 
@@ -81,11 +81,11 @@ Do not create a synthesizable autonomous sequencer from the opcode names alone. 
 - sticky first-fault capture wiring from SRAM collision sideband;
 - top-level ports, reset/epoch behavior and watchdog integration.
 
-**Current decision:** descriptor wire layout and opcode identities are frozen; per-opcode execution mapping remains OPEN. This draft is a gap register and recommendation, not a frozen execution-interface contract.
+**Current decision:** the 320-bit v2 descriptor and all eight opcode execution mappings are approved and frozen by M11 Revision 1.3. The seven formerly open interface areas are resolved at the specification level; RTL implementation and exact-head verification remain open.
 
-## 7. Concrete descriptor-v2 candidate for owner review (NOT APPROVED)
+## 7. Approved descriptor-v2 contract (M11 Revision 1.3)
 
-To make the field mapping implementable without overloading v1 reserved bits, the current recommendation is a **320-bit descriptor**: a 64-bit common header plus four 64-bit tagged byte-address slots. This is a proposal to review, not a change to the frozen v1 queue.
+To make the field mapping implementable without overloading v1 reserved bits, M11 Revision 1.3 approves a **320-bit descriptor**: a 64-bit common header plus four 64-bit tagged byte-address slots. This is normative for M11 v2 and supersedes the 64-bit v1 queue for M11 execution.
 
 ### 7.1 Common header (bits [63:0])
 
@@ -125,7 +125,7 @@ A slot marked unused for a particular opcode must be all-zero. Local and externa
 
 The candidate preserves the currently implemented engine payload conventions where possible: Softmax consumes signed 32-bit scores and a bit mask; RMSNorm consumes packed INT4 x and gamma; KV append consumes two 32-bit words per K/V plane; KV prefix emits one 32-bit word per plane. These are proposed memory-layout contracts, not currently implemented address-driven datapaths.
 
-### 7.4 Required caveats before this candidate can be frozen
+### 7.4 Implementation obligations frozen by M11 Revision 1.3
 
 1. **Compute accumulation:** the current compute array accepts one 128-bit weights/activations pair and returns four 20-bit partial sums. The descriptor's K-row count requires a specified accumulator-retention/accumulate loop and result-store or ring-egress path. Current SRAM write clients do not include a compute-result writer.
 2. **Ring payload semantics:** the ring currently carries one 32-bit payload per flit. The four-tile compute array returns 80 packed bits. Serialization, tile-result association, ordering and last-flit semantics must be frozen before compute-to-ring integration.
@@ -135,4 +135,11 @@ The candidate preserves the currently implemented engine payload conventions whe
 6. **Descriptor queue:** queue depth is currently four entries and descriptor width is 64 bits. A 320-bit schema requires a versioned queue-width change, host submission protocol, backpressure tests, and compatibility policy for v1. Do not silently widen the existing v1 module.
 7. **Validation:** validate each opcode's exact slot address-space tags, alignment, length units, tile-mask rules, unused-slot zeroing, memory-region permissions, and overflow before any side effect.
 
-**Recommendation:** adopt this 320-bit candidate only if the architectural owner approves its wider queue/host interface and accepts the tagged-pointer model. If preserving the 64-bit queue is a hard constraint, choose an explicitly versioned indirect-parameter record design instead; do not encode hidden operands into the v1 reserved bits.
+**Approval:** the architectural owner selected the 320-bit descriptor-v2 direction over an indirect parameter record. The seven interface obligations below are no longer undecided architecture choices; their normative resolutions are in Revision 1.3 §§10.4–10.10. Each remains an implementation and verification obligation. Never overload v1 reserved bits or silently truncate/zero-extend v1 descriptors.
+
+
+## 8. Owner approval and Rev 1.3 resolution record (2026-12-05)
+
+The architectural owner approved the 320-bit descriptor-v2 direction. The normative contract is Revision 1.3 of `docs/ORCUS_M11_0_CONTRACT_FREEZE.md`. It freezes all eight opcode slot maps, address tags, length units, scalar rules, local address translation and region permissions, compute K-row accumulation and result egress, four-flit 80-bit ring serialization/deserialization, external DMA request/response channels, unified vector command/response handshake, 320-bit four-entry queue and host submission behavior, 64-bit completion record and retirement semantics, and integration with the unchanged Revision 1.2 watchdog thresholds, fault capture and nine-state FSM.
+
+**Important distinction:** "FROZEN" means the architecture contract is no longer open to interpretation. It does not mean the seven corresponding hardware blocks/interfaces are already implemented, tested, synthesized or integrated. The descriptor queue, golden encoder/decoder, vector wrappers, DMA adapter, compute/ring execution wrappers and autonomous sequencer must pass their own tests against Revision 1.3 before M11 integration is called complete.

@@ -163,6 +163,8 @@ TB = r"""module tb;
         vector_cycles <= 0;
       end else if(vector_active && dut.vector_done_i) begin
         if(vector_cycles > 512) $fatal(1,"top vector execution exceeded 512 cycles: %0d",vector_cycles);
+        $display("TOP_VECTOR_CYCLES opcode=%h length=%0d cycles=%0d",
+          dut.engine_descriptor[7:0],dut.engine_descriptor[35:20],vector_cycles);
         vector_active <= 0;
       end else if(vector_active) begin
         vector_cycles <= vector_cycles + 1;

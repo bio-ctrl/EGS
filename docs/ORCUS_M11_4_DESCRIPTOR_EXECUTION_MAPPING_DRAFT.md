@@ -82,3 +82,57 @@ Do not create a synthesizable autonomous sequencer from the opcode names alone. 
 - top-level ports, reset/epoch behavior and watchdog integration.
 
 **Current decision:** descriptor wire layout and opcode identities are frozen; per-opcode execution mapping remains OPEN. This draft is a gap register and recommendation, not a frozen execution-interface contract.
+
+## 7. Concrete descriptor-v2 candidate for owner review (NOT APPROVED)
+
+To make the field mapping implementable without overloading v1 reserved bits, the current recommendation is a **320-bit descriptor**: a 64-bit common header plus four 64-bit tagged byte-address slots. This is a proposal to review, not a change to the frozen v1 queue.
+
+### 7.1 Common header (bits [63:0])
+
+| Bits | Width | Field | Candidate rule |
+|---|---:|---|---|
+| [7:0] | 8 | opcode | Existing registry values 0x01–0x08 |
+| [15:8] | 8 | descriptor_version | Exactly 2 for this layout |
+| [19:16] | 4 | tile_mask | Operation-specific tile selection; all-zero when unused |
+| [35:20] | 16 | length | Unit fixed by opcode below; zero invalid |
+| [43:36] | 8 | op_arg0 | Opcode-specific scalar (e.g. token index or destination tile) |
+| [44] | 1 | op_arg1 | Opcode-specific one-bit control (e.g. prefix half) |
+| [60:45] | 16 | descriptor_tag | Host-visible exactly-once completion correlation |
+| [63:61] | 3 | flags | Reserved-zero in v2 until separately specified |
+
+### 7.2 Four tagged byte-address slots (bits [319:64])
+
+Each 64-bit slot is encoded as {address_space[1:0], byte_address[61:0]}:
+- 00: local ORCUS SRAM byte address; 4-byte aligned and within 8,192 bytes. Convert to global 32-bit word index by byte_address >> 2; bank=word[10:9], row=word[8:0].
+- 01: external host/DRAM I/O virtual byte address, resolved by the external DMA boundary. It is not a physical address unless the platform contract says so.
+- 10: MMIO, only for a separately approved control register aperture.
+- 11: invalid; reject descriptor.
+
+A slot marked unused for a particular opcode must be all-zero. Local and external pointers use the same byte-address units; this avoids the v1 ambiguity between local word indices and external byte pointers.
+
+### 7.3 Candidate opcode slot map and length units
+
+| Opcode | slot0 | slot1 | slot2 | slot3 | Header scalar use | Length unit |
+|---|---|---|---|---|---|---|
+| 0x01 WEIGHT_LOAD | external source | local destination | unused | unused | tile_mask = destination tiles/broadcast set | 32-bit words |
+| 0x02 COMPUTE | local weights | local activations | local result | unused | tile_mask = participating compute tiles | K rows of eight INT4 lanes |
+| 0x03 RING_TRANSFER | local payload source | unused | unused | unused | tile_mask = exactly one injection tile; op_arg0 = destination tile ID; op_arg1 reserved 0 | 32-bit payload flits |
+| 0x04 SOFTMAX | local signed-32 score vector | local allowed-mask bitset | local packed-INT4 probability output | unused | tile_mask must be 0 | keys |
+| 0x05 RMSNORM | local packed-INT4 x | local packed-INT4 gamma | local packed-INT4 y | unused | tile_mask must be 0 | INT4 lanes |
+| 0x06 KV_APPEND | local K source | local V source | unused | unused | op_arg0 = token index; op_arg1 reserved 0; tile_mask must be 0 | exactly 2 32-bit words per K and per V plane |
+| 0x07 KV_PREFIX_READ | local K destination | local V destination | unused | unused | op_arg0 = token index; op_arg1 = prefix_half; tile_mask must be 0 | exactly 1 32-bit word per plane |
+| 0x08 OUTPUT_WRITEBACK | local source | external destination | unused | unused | tile_mask must be 0 | 32-bit words |
+
+The candidate preserves the currently implemented engine payload conventions where possible: Softmax consumes signed 32-bit scores and a bit mask; RMSNorm consumes packed INT4 x and gamma; KV append consumes two 32-bit words per K/V plane; KV prefix emits one 32-bit word per plane. These are proposed memory-layout contracts, not currently implemented address-driven datapaths.
+
+### 7.4 Required caveats before this candidate can be frozen
+
+1. **Compute accumulation:** the current compute array accepts one 128-bit weights/activations pair and returns four 20-bit partial sums. The descriptor's K-row count requires a specified accumulator-retention/accumulate loop and result-store or ring-egress path. Current SRAM write clients do not include a compute-result writer.
+2. **Ring payload semantics:** the ring currently carries one 32-bit payload per flit. The four-tile compute array returns 80 packed bits. Serialization, tile-result association, ordering and last-flit semantics must be frozen before compute-to-ring integration.
+3. **DMA:** no current RTL DMA master exists. The external source/destination address slots require an explicit bus protocol, request/ready/response/error channels, burst/alignment rules and platform IOVA contract.
+4. **Address map:** the local byte-address encoding above assumes the existing four-bank linear global word map {bank[1:0], row[8:0]}. The current wrapper ports are packed bank-local requests; an address translator and memory-region allocator are still absent.
+5. **Vector engine acceptance:** Softmax/RMSNorm expose start/busy/done/error but no ready. The integration contract must define acceptance as start && !busy or add an explicit ready signal, and must define stable operand capture and output commit.
+6. **Descriptor queue:** queue depth is currently four entries and descriptor width is 64 bits. A 320-bit schema requires a versioned queue-width change, host submission protocol, backpressure tests, and compatibility policy for v1. Do not silently widen the existing v1 module.
+7. **Validation:** validate each opcode's exact slot address-space tags, alignment, length units, tile-mask rules, unused-slot zeroing, memory-region permissions, and overflow before any side effect.
+
+**Recommendation:** adopt this 320-bit candidate only if the architectural owner approves its wider queue/host interface and accepts the tagged-pointer model. If preserving the 64-bit queue is a hard constraint, choose an explicitly versioned indirect-parameter record design instead; do not encode hidden operands into the v1 reserved bits.

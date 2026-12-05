@@ -171,6 +171,17 @@ TB = r"""module tb;
     end
   end
 
+  always @(posedge clk) begin
+    if(!rst && host_valid && host_ready)
+      $display("TRACE host_accept opcode=%h descriptor=%h",host_descriptor[7:0],host_descriptor);
+    if(!rst && dut.sequencer.queue_command_valid && dut.sequencer.queue_command_ready)
+      $display("TRACE dispatch opcode=%h descriptor=%h",dut.engine_descriptor[7:0],dut.engine_descriptor);
+    if(!rst && dut.compute_req && dut.compute_ready)
+      $display("TRACE compute_accept desc=%h",dut.engine_descriptor);
+    if(!rst && dut.compute_done)
+      $display("TRACE compute_done units=%0d error=%b",dut.compute_completed_units,dut.compute_error);
+  end
+
   always @(negedge clk) begin
     if(rst) dma_b_valid=0;
     else dma_b_valid=dma_b_ready;
@@ -215,10 +226,13 @@ TB = r"""module tb;
       timeout=0;
       while(completion_valid !== 1'b1 && timeout<700) begin @(posedge clk); #1; timeout=timeout+1; end
       if(completion_valid !== 1'b1) begin
-        $display("DBG opcode=%h state=%0d seq_state=%0d watchdog=%0d/%0d vec_state=%0d vec_valid=%b vec_ready=%b vec_done=%b vec_error=%b capture_pending=%b rd_grant5=%b fault=%b code=%h",
-          opcode,state_debug,dut.sequencer.state,dut.sequencer.watchdog_count,dut.sequencer.watchdog_limit,
+        $display("DBG opcode=%h state=%0d seq_state=%0d active=%b activeop=%h queue=%0d qvalid=%b comp_count=%0d comp_pending=%b watchdog=%0d/%0d compute_state=%0d compute_req=%b compute_ready=%b compute_done=%b compute_error=%b vec_state=%0d vec_valid=%b vec_ready=%b vec_done=%b vec_error=%b capture_pending=%b rd_grant5=%b fault=%b code=%h host_error=%b",
+          opcode,state_debug,dut.sequencer.state,dut.sequencer.active_valid,dut.sequencer.active_opcode,
+          dut.sequencer.queue_occupancy,dut.sequencer.queue_command_valid,dut.sequencer.completion_count,
+          dut.sequencer.completion_pending,dut.sequencer.watchdog_count,dut.sequencer.watchdog_limit,
+          dut.compute_engine.state,dut.compute_req,dut.compute_ready,dut.compute_done,dut.compute_error,
           dut.vector_wrapper.state,dut.vector_cmd_valid,dut.vector_cmd_ready,dut.vector_done_i,
-          dut.vector_error_i,dut.vector_wrapper.capture_pending, dut.rd_grant[5],fault_valid,fault_code);
+          dut.vector_error_i,dut.vector_wrapper.capture_pending,dut.rd_grant[5],fault_valid,fault_code,host_error);
         $fatal(1,"top completion timeout opcode=%h",opcode);
       end
       if(completion_record[15:0] !== tag || completion_record[23:16] !== opcode ||

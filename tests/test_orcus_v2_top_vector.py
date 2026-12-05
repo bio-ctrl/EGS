@@ -109,11 +109,11 @@ def make_case(length: int, seed: int) -> dict:
                 for row, values in enumerate(activations))
     init.extend((512 + row, value & 0xFFFFFFFF) for row, value in enumerate(scores))
     mask_row = (mask_addr - 2048) // 4
-    init.extend((mask_row + i, value) for i, value in enumerate(mask_words))
+    init.extend((512 + mask_row + i, value) for i, value in enumerate(mask_words))
     x_row = (x_addr - 2048) // 4
     gamma_row = (gamma_addr - 2048) // 4
-    init.extend((x_row + i, value) for i, value in enumerate(x_words))
-    init.extend((gamma_row + i, value) for i, value in enumerate(gamma_words))
+    init.extend((512 + x_row + i, value) for i, value in enumerate(x_words))
+    init.extend((512 + gamma_row + i, value) for i, value in enumerate(gamma_words))
 
     return {
         "length": length,

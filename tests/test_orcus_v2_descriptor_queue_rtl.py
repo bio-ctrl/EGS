@@ -1,7 +1,7 @@
 # PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
 # Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
 # No open-source or public redistribution license is granted. All rights reserved.
-"""Icarus regression for the M11 Revision 1.3 320-bit descriptor queue."""
+"""Icarus regression for the M11 Revision 1.4 320-bit descriptor queue."""
 from __future__ import annotations
 
 import shutil
@@ -88,19 +88,19 @@ module tb;
         send_desc(make_desc(8'h01,4'hf,16'd144,0,0,16'h0001,
             {2'b01,62'h1000},{2'b00,62'd0},0,0),1);
         send_desc(make_desc(8'h02,4'hf,16'd2,0,0,16'h0002,
-            {2'b00,62'd0},{2'b00,62'd2048},{2'b00,62'd2080},0),1);
+            {2'b00,62'd0},{2'b00,62'd3500},{2'b00,62'd4000},0),1);
         send_desc(make_desc(8'h03,4'h1,16'd4,8'd2,1,16'h0003,
-            {2'b00,62'd2048},0,0,0),1);
-        send_desc(make_desc(8'h04,0,16'd32,0,0,16'h0004,
-            {2'b00,62'd2048},{2'b00,62'd2176},{2'b00,62'd2180},0),1);
-        send_desc(make_desc(8'h05,0,16'd16,0,0,16'h0005,
-            {2'b00,62'd2048},{2'b00,62'd2056},{2'b00,62'd2064},0),1);
+            {2'b00,62'd3500},0,0,0),1);
+        send_desc(make_desc(8'h04,0,16'd256,0,0,16'h0004,
+            {2'b00,62'd2048},{2'b00,62'd3072},{2'b00,62'd3104},0),1);
+        send_desc(make_desc(8'h05,0,16'd256,0,0,16'h0005,
+            {2'b00,62'd2048},{2'b00,62'd2176},{2'b00,62'd3968},0),1);
         send_desc(make_desc(8'h06,0,16'd2,8'd7,0,16'h0006,
-            {2'b00,62'd2048},{2'b00,62'd2056},0,0),1);
+            {2'b00,62'd4000},{2'b00,62'd4008},0,0),1);
         send_desc(make_desc(8'h07,0,16'd1,8'd7,1,16'h0007,
-            {2'b00,62'd2048},{2'b00,62'd2052},0,0),1);
-        send_desc(make_desc(8'h08,0,16'd4,0,0,16'h0008,
-            {2'b00,62'd2048},{2'b01,62'h4000},0,0),1);
+            {2'b00,62'd4088},{2'b00,62'd4092},0,0),1);
+        send_desc(make_desc(8'h08,0,16'd2,0,0,16'h0008,
+            {2'b00,62'd4088},{2'b01,62'h4000},0,0),1);
 
         // Fail-closed schema, address-space, alignment, span and overlap cases.
         begin : invalid_cases
@@ -134,7 +134,7 @@ module tb;
         @(posedge clk); #1; flush=0;
         if(occupancy !== 3'd0 || command_valid !== 1'b0)
             $fatal(1, "ERROR flush did not discard queued descriptors");
-        $display("PASS M11 Rev 1.3 320-bit descriptor queue validation and atomic FIFO");
+        $display("PASS M11 Rev 1.4 320-bit descriptor queue validation and atomic FIFO");
         $finish;
     end
 endmodule

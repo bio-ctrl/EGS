@@ -11,14 +11,14 @@ SEQ_RTL=ROOT/"orcus"/"rtl"/"v2"/"orcus_v2_microsequencer.sv"
 TB=r"""`timescale 1ns/1ps
 module tb;
   reg clk=0; always #5 clk=~clk;
-  reg rst=1, host_valid=0, command_ready=0;
+  reg rst=1, flush=0, host_valid=0, command_ready=0;
   reg [319:0] host_descriptor=0;
   wire host_ready, host_error, command_valid;
   wire [319:0] command_descriptor;
   wire [2:0] occupancy;
   localparam [255:0] OPCODES = 256'h000000000000000000000000000001FE;
   orcus_v2_descriptor_queue #(.OPCODE_ALLOW_MASK(OPCODES)) dut(
-    .clk(clk),.rst(rst),.host_valid(host_valid),.host_ready(host_ready),
+    .clk(clk),.rst(rst),.flush(flush),.host_valid(host_valid),.host_ready(host_ready),
     .host_descriptor(host_descriptor),.host_error(host_error),
     .command_valid(command_valid),.command_ready(command_ready),
     .command_descriptor(command_descriptor),.occupancy(occupancy));

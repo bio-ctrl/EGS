@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from orcus.orcus_v2_golden import (
-    encode_descriptor_v2, integer_softmax_int4, pack_int4, rms_norm_int4,
+    dot_int4, encode_descriptor_v2, integer_softmax_int4, pack_int4, rms_norm_int4,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +34,13 @@ SOURCES = [
 
 def make_case(length: int, seed: int) -> dict:
     rng = random.Random(seed + length)
+    weights = tuple(tuple(((k * 3 + tile * 2 + lane * 5) % 16) - 8 for lane in range(8))
+                    for k in range(2) for tile in range(4))
+    activations = tuple(tuple(((k * 7 + tile * 3 + lane * 2 + 1) % 16) - 8 for lane in range(8))
+                        for k in range(2) for tile in range(4))
+    compute_acc = tuple(sum(dot_int4(weights[k * 4 + tile], activations[k * 4 + tile])
+                            for k in range(2)) for tile in range(4))
+    compute_words = [value & 0xFFFFFFFF for value in compute_acc]
     scores = [rng.randint(-12, 12) for _ in range(length)]
     mask = [True] + [rng.random() > 0.2 for _ in range(length - 1)]
     probabilities = integer_softmax_int4(scores, mask)
@@ -65,6 +72,14 @@ def make_case(length: int, seed: int) -> dict:
     gamma_addr = x_addr + span
     rms_out_addr = 4096 - span
 
+    compute_desc = encode_descriptor_v2(
+        0x02, 0xF, 2, ((0, 0), (0, 3600), (0, 4000), (0, 0)),
+        descriptor_tag=0xA200 + length,
+    )
+    compute_wb = encode_descriptor_v2(
+        0x08, 0, 4, ((0, 4000), (1, 0x2200), (0, 0), (0, 0)),
+        descriptor_tag=0xA300 + length,
+    )
     softmax_desc = encode_descriptor_v2(
         0x04, 0, length,
         ((0, scores_addr), (0, mask_addr), (0, softmax_out_addr), (0, 0)),
@@ -87,7 +102,12 @@ def make_case(length: int, seed: int) -> dict:
     )
 
     init = []
-    init.extend((row, value & 0xFFFFFFFF) for row, value in enumerate(scores))
+    for row, values in enumerate(weights):
+        init.append((row, pack_int4(values)))
+    activation_row = (3600 - 2048) // 4
+    init.extend((512 + activation_row + row, pack_int4(values))
+                for row, values in enumerate(activations))
+    init.extend((512 + row, value & 0xFFFFFFFF) for row, value in enumerate(scores))
     mask_row = (mask_addr - 2048) // 4
     init.extend((mask_row + i, value) for i, value in enumerate(mask_words))
     x_row = (x_addr - 2048) // 4
@@ -98,6 +118,9 @@ def make_case(length: int, seed: int) -> dict:
     return {
         "length": length,
         "init": init,
+        "compute_desc": compute_desc,
+        "compute_wb": compute_wb,
+        "compute_words": compute_words,
         "softmax_desc": softmax_desc,
         "rms_desc": rms_desc,
         "softmax_wb": softmax_wb,
@@ -175,10 +198,10 @@ TB = r"""module tb;
     .ring_result_ready(1'b1),.ring_result(ring_result)
   );
 
-  task init_word(input [8:0] row,input [31:0] value);
+  task init_word(input [10:0] global_word,input [31:0] value);
     begin
       @(negedge clk); init_enable=1; init_valid=1;
-      init_global_word_addr=11'd512+row; init_data=value; #1;
+      init_global_word_addr=global_word; init_data=value; #1;
       if(init_ready !== 1'b1) $fatal(1,"Bank-1 init rejected row=%0d",row);
       @(posedge clk); #1; init_valid=0;
     end
@@ -204,7 +227,9 @@ TB = r"""module tb;
     begin
       if(observed_count !== count)
         $fatal(1,"DMA readback count mismatch got=%0d expected=%0d",observed_count,count);
-      if(rms_mode==0) begin
+      if(rms_mode==2) begin
+        EXPECT_COMPUTE_WORDS
+      end else if(rms_mode==0) begin
         EXPECT_SOFTMAX_WORDS
       end else begin
         EXPECT_RMS_WORDS
@@ -217,6 +242,9 @@ TB = r"""module tb;
     repeat(3) @(posedge clk); @(negedge clk); rst=0;
     wait(state_debug==4'd1);
     INIT_WORDS
+    submit_wait(320'hCOMPUTE_DESC,16'hTAG_COMPUTE,8'h02);
+    submit_wait(320'hCOMPUTE_WB,16'hTAG_COMPUTEWB,8'h08);
+    expect_observed(COMPUTE_COUNT,2);
     submit_wait(320'hSOFTMAX_DESC,16'hTAG_SM,8'h04);
     submit_wait(320'hSOFTMAX_WB,16'hTAG_SMWB,8'h08);
     expect_observed(SOFTMAX_COUNT,0);
@@ -235,19 +263,29 @@ def build_tb(case: dict) -> str:
     length = case["length"]
     body = []
     for row, value in case["init"]:
-        body.append(f"init_word(9'd{row},32'h{value:08x});")
+        body.append(f"init_word(11'd{row},32'h{value:08x});")
     softmax_expected = [
         f"if(observed[{i}] !== 32'h{value:08x}) $fatal(1,\"SOFTMAX DMA golden mismatch word {i}\");"
         for i, value in enumerate(case["softmax_words"])
+    ]
+    compute_expected = [
+        f"if(observed[{i}] !== 32'h{value:08x}) $fatal(1,\"COMPUTE DMA golden mismatch word {i}\");"
+        for i, value in enumerate(case["compute_words"])
     ]
     rms_expected = [
         f"if(observed[{i}] !== 32'h{value:08x}) $fatal(1,\"RMSNORM DMA golden mismatch word {i}\");"
         for i, value in enumerate(case["rms_words"])
     ]
     tb = TB.replace("INIT_WORDS", "\n    ".join(body))
+    tb = tb.replace("EXPECT_COMPUTE_WORDS", "\n        ".join(compute_expected))
     tb = tb.replace("EXPECT_SOFTMAX_WORDS", "\n        ".join(softmax_expected))
     tb = tb.replace("EXPECT_RMS_WORDS", "\n        ".join(rms_expected))
     replacements = {
+        "COMPUTE_DESC": f"{case['compute_desc']:080x}",
+        "COMPUTE_WB": f"{case['compute_wb']:080x}",
+        "TAG_COMPUTE": f"{0xA200 + length:04x}",
+        "TAG_COMPUTEWB": f"{0xA300 + length:04x}",
+        "COMPUTE_COUNT": str(len(case["compute_words"])),
         "SOFTMAX_DESC": f"{case['softmax_desc']:080x}",
         "SOFTMAX_WB": f"{case['softmax_wb']:080x}",
         "RMS_DESC": f"{case['rms_desc']:080x}",

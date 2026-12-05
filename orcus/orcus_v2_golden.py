@@ -359,3 +359,205 @@ def prove_contract_range_bounds() -> dict:
         "rms_sum_squares_max": rms_squares_max,
         "rms_fits_unsigned24": rms_squares_max < (1 << RMS_SQ_ACCUMULATOR_BITS),
     }
+
+
+# M11 Revision 1.3 — 320-bit descriptor-v2 contract.
+DESCRIPTOR_V2_BITS = 320
+DESCRIPTOR_V2_HEADER_BITS = 64
+DESCRIPTOR_V2_VERSION = 2
+DESCRIPTOR_V2_SLOT_COUNT = 4
+DESCRIPTOR_V2_ADDRESS_BITS = 62
+DESCRIPTOR_V2_SPACE_LOCAL = 0b00
+DESCRIPTOR_V2_SPACE_IOVA = 0b01
+DESCRIPTOR_V2_SPACE_MMIO = 0b10
+DESCRIPTOR_V2_SPACE_INVALID = 0b11
+DESCRIPTOR_V2_OPCODE_SET = tuple(range(0x01, 0x09))
+LOCAL_REGIONS_V2 = {
+    "weights": (0, 576),
+    "working": (2048, 3072),
+    "kv_k": (4096, 6144),
+    "kv_v": (6144, 8192),
+}
+
+
+def _descriptor_v2_slot(slot: tuple[int, int]) -> tuple[int, int]:
+    if (not isinstance(slot, (tuple, list)) or len(slot) != 2
+            or type(slot[0]) is not int or type(slot[1]) is not int):
+        raise ValueError("each descriptor-v2 slot must be (address_space, byte_address)")
+    space, address = slot
+    if not 0 <= space <= 3 or not 0 <= address < (1 << DESCRIPTOR_V2_ADDRESS_BITS):
+        raise ValueError("descriptor-v2 slot tag/address is out of range")
+    return space, address
+
+
+def _v2_local_span(address: int, size: int, region: tuple[int, int]) -> None:
+    if type(address) is not int or type(size) is not int or size <= 0:
+        raise ValueError("local span address/size invalid")
+    if address & 3:
+        raise ValueError("local byte address must be 4-byte aligned")
+    end = address + size
+    if end > (1 << DESCRIPTOR_V2_ADDRESS_BITS) or address < region[0] or end > region[1]:
+        raise ValueError("local span exceeds its permitted M11 region")
+
+
+def _v2_iova_span(address: int, size: int) -> None:
+    if type(address) is not int or type(size) is not int or size <= 0:
+        raise ValueError("IOVA span address/size invalid")
+    if address & 3:
+        raise ValueError("IOVA byte address must be 4-byte aligned")
+    if address + size > (1 << DESCRIPTOR_V2_ADDRESS_BITS):
+        raise ValueError("IOVA span overflows the 62-bit address space")
+
+
+def _v2_nonoverlap(spans: Sequence[tuple[int, int]]) -> None:
+    ordered = sorted(spans)
+    for left, right in zip(ordered, ordered[1:]):
+        if left[1] > right[0]:
+            raise ValueError("descriptor-v2 operand/output spans overlap")
+
+
+def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
+                            op_arg0: int, op_arg1: int, descriptor_tag: int,
+                            slots: Sequence[tuple[int, int]], flags: int = 0) -> None:
+    """Fail-closed M11 Rev 1.3 semantic validation for all eight opcodes."""
+    fields = ((opcode, 8, "opcode"), (tile_mask, 4, "tile_mask"),
+              (length, 16, "length"), (op_arg0, 8, "op_arg0"),
+              (op_arg1, 1, "op_arg1"), (descriptor_tag, 16, "descriptor_tag"),
+              (flags, 3, "flags"))
+    for value, width, name in fields:
+        if type(value) is not int or not 0 <= value < (1 << width):
+            raise ValueError(f"{name} must be unsigned {width}-bit")
+    if opcode not in DESCRIPTOR_V2_OPCODE_SET:
+        raise ValueError("unknown opcode; descriptor rejected fail-closed")
+    if length == 0 or flags != 0:
+        raise ValueError("zero length or nonzero reserved flags")
+    if not isinstance(slots, (tuple, list)) or len(slots) != 4:
+        raise ValueError("descriptor-v2 requires exactly four address slots")
+    decoded = tuple(_descriptor_v2_slot(slot) for slot in slots)
+
+    def require_slot(index: int, space: int) -> int:
+        actual_space, address = decoded[index]
+        if actual_space != space:
+            raise ValueError(f"slot{index} has wrong address-space tag")
+        if space in (DESCRIPTOR_V2_SPACE_MMIO, DESCRIPTOR_V2_SPACE_INVALID):
+            raise ValueError("MMIO/invalid address-space tag is not allowed for M11 data opcodes")
+        return address
+
+    def require_unused(*indices: int) -> None:
+        for index in indices:
+            if decoded[index] != (DESCRIPTOR_V2_SPACE_LOCAL, 0):
+                raise ValueError(f"unused slot{index} must be all-zero")
+
+    def local(index: int, size: int, region: tuple[int, int]) -> int:
+        address = require_slot(index, DESCRIPTOR_V2_SPACE_LOCAL)
+        _v2_local_span(address, size, region)
+        return address
+
+    spans = []
+    if opcode == 0x01:  # WEIGHT_LOAD
+        if tile_mask == 0 or op_arg0 or op_arg1 or length > 144:
+            raise ValueError("WEIGHT_LOAD scalar/tile/length rule violated")
+        source = require_slot(0, DESCRIPTOR_V2_SPACE_IOVA)
+        _v2_iova_span(source, length * 4)
+        destination = local(1, length * 4, LOCAL_REGIONS_V2["weights"])
+        require_unused(2, 3)
+    elif opcode == 0x02:  # COMPUTE
+        if tile_mask == 0 or op_arg0 or op_arg1 or length > 36:
+            raise ValueError("COMPUTE scalar/tile/K-row rule violated")
+        local(0, length * 16, LOCAL_REGIONS_V2["weights"])
+        activation = local(1, length * 16, LOCAL_REGIONS_V2["working"])
+        result = local(2, 16, LOCAL_REGIONS_V2["working"])
+        require_unused(3)
+        _v2_nonoverlap(((activation, activation + length * 16), (result, result + 16)))
+    elif opcode == 0x03:  # RING_TRANSFER
+        if tile_mask not in (1, 2, 4, 8) or op_arg0 > 3 or length > 256:
+            raise ValueError("RING_TRANSFER tile/destination/length rule violated")
+        if op_arg1 == 1 and length != 4:
+            raise ValueError("compute-result ring packet must contain exactly four flits")
+        source = local(0, length * 4, LOCAL_REGIONS_V2["working"])
+        require_unused(1, 2, 3)
+    elif opcode == 0x04:  # SOFTMAX
+        if tile_mask or op_arg0 or op_arg1 or length > 256:
+            raise ValueError("SOFTMAX scalar/tile/key-count rule violated")
+        scores = local(0, length * 4, LOCAL_REGIONS_V2["working"])
+        mask_bytes = ((length + 31) // 32) * 4
+        mask = local(1, mask_bytes, LOCAL_REGIONS_V2["working"])
+        output_bytes = ((length + 7) // 8) * 4
+        output = local(2, output_bytes, LOCAL_REGIONS_V2["working"])
+        require_unused(3)
+        _v2_nonoverlap(((scores, scores + length * 4),
+                        (mask, mask + mask_bytes),
+                        (output, output + output_bytes)))
+    elif opcode == 0x05:  # RMSNORM
+        if tile_mask or op_arg0 or op_arg1 or length > 256:
+            raise ValueError("RMSNORM scalar/tile/lane-count rule violated")
+        size = ((length + 7) // 8) * 4
+        x = local(0, size, LOCAL_REGIONS_V2["working"])
+        gamma = local(1, size, LOCAL_REGIONS_V2["working"])
+        y = local(2, size, LOCAL_REGIONS_V2["working"])
+        require_unused(3)
+        _v2_nonoverlap(((x, x + size), (gamma, gamma + size), (y, y + size)))
+    elif opcode == 0x06:  # KV_APPEND
+        if tile_mask or op_arg1 or length != 2:
+            raise ValueError("KV_APPEND requires length=2 and zero tile/arg1")
+        k = local(0, 8, LOCAL_REGIONS_V2["working"])
+        v = local(1, 8, LOCAL_REGIONS_V2["working"])
+        require_unused(2, 3)
+        _v2_nonoverlap(((k, k + 8), (v, v + 8)))
+    elif opcode == 0x07:  # KV_PREFIX_READ
+        if tile_mask or length != 1:
+            raise ValueError("KV_PREFIX_READ requires length=1 and zero tile mask")
+        k = local(0, 4, LOCAL_REGIONS_V2["working"])
+        v = local(1, 4, LOCAL_REGIONS_V2["working"])
+        require_unused(2, 3)
+        _v2_nonoverlap(((k, k + 4), (v, v + 4)))
+    elif opcode == 0x08:  # OUTPUT_WRITEBACK
+        if tile_mask or op_arg0 or op_arg1 or length > 256:
+            raise ValueError("OUTPUT_WRITEBACK scalar/tile/length rule violated")
+        source = local(0, length * 4, LOCAL_REGIONS_V2["working"])
+        destination = require_slot(1, DESCRIPTOR_V2_SPACE_IOVA)
+        _v2_iova_span(destination, length * 4)
+        require_unused(2, 3)
+
+
+def encode_descriptor_v2(opcode: int, tile_mask: int, length: int,
+                         slots: Sequence[tuple[int, int]], *,
+                         op_arg0: int = 0, op_arg1: int = 0,
+                         descriptor_tag: int = 0, flags: int = 0) -> int:
+    """Encode and validate the exact 320-bit M11 Revision 1.3 descriptor."""
+    validate_descriptor_v2(opcode, tile_mask, length, op_arg0, op_arg1,
+                           descriptor_tag, slots, flags)
+    header = (opcode | (DESCRIPTOR_V2_VERSION << 8) | (tile_mask << 16)
+              | (length << 20) | (op_arg0 << 36) | (op_arg1 << 44)
+              | (descriptor_tag << 45) | (flags << 61))
+    word = header
+    for index, slot in enumerate(slots):
+        space, address = _descriptor_v2_slot(slot)
+        word |= ((space << 62) | address) << (64 + index * 64)
+    return word
+
+
+def decode_descriptor_v2(word: int) -> dict:
+    """Decode and fail-closed validate an unsigned 320-bit M11 descriptor."""
+    if type(word) is not int or not 0 <= word < (1 << DESCRIPTOR_V2_BITS):
+        raise ValueError("descriptor must be unsigned 320-bit")
+    opcode = word & 0xFF
+    version = (word >> 8) & 0xFF
+    tile_mask = (word >> 16) & 0xF
+    length = (word >> 20) & 0xFFFF
+    op_arg0 = (word >> 36) & 0xFF
+    op_arg1 = (word >> 44) & 1
+    descriptor_tag = (word >> 45) & 0xFFFF
+    flags = (word >> 61) & 0x7
+    if version != DESCRIPTOR_V2_VERSION:
+        raise ValueError("unsupported descriptor version")
+    slots = []
+    for index in range(DESCRIPTOR_V2_SLOT_COUNT):
+        raw = (word >> (64 + index * 64)) & ((1 << 64) - 1)
+        slots.append(((raw >> 62) & 3, raw & ((1 << 62) - 1)))
+    validate_descriptor_v2(opcode, tile_mask, length, op_arg0, op_arg1,
+                           descriptor_tag, slots, flags)
+    return {"opcode": opcode, "version": version, "tile_mask": tile_mask,
+            "length": length, "op_arg0": op_arg0, "op_arg1": op_arg1,
+            "descriptor_tag": descriptor_tag, "flags": flags,
+            "slots": tuple(slots)}

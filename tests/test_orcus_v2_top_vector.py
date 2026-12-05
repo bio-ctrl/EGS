@@ -244,9 +244,9 @@ def build_tb(case: dict) -> str:
         f"if(observed[{i}] !== 32'h{value:08x}) $fatal(1,\"RMSNORM DMA golden mismatch word {i}\");"
         for i, value in enumerate(case["rms_words"])
     ]
-    tb = TB.replace("INIT_WORDS", "\\n    ".join(body))
-    tb = tb.replace("EXPECT_SOFTMAX_WORDS", "\\n        ".join(softmax_expected))
-    tb = tb.replace("EXPECT_RMS_WORDS", "\\n        ".join(rms_expected))
+    tb = TB.replace("INIT_WORDS", "\n    ".join(body))
+    tb = tb.replace("EXPECT_SOFTMAX_WORDS", "\n        ".join(softmax_expected))
+    tb = tb.replace("EXPECT_RMS_WORDS", "\n        ".join(rms_expected))
     replacements = {
         "SOFTMAX_DESC": f"{case['softmax_desc']:080x}",
         "SOFTMAX_WB": f"{case['softmax_wb']:080x}",

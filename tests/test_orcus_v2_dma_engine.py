@@ -1,7 +1,7 @@
 # PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
 # Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
 # No open-source or public redistribution license is granted. All rights reserved.
-"""Standalone Icarus + Rev 1.3 golden regression for the M11.4 DMA adapter."""
+"""Standalone Icarus + Rev 1.4 golden regression for the M11.4 DMA adapter."""
 from __future__ import annotations
 import shutil, subprocess, tempfile, unittest
 from pathlib import Path
@@ -11,9 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "orcus" / "rtl" / "v2" / "orcus_v2_dma_engine.sv"
 SRAM = ROOT / "orcus" / "rtl" / "v2" / "orcus_v2_sram_kv.sv"
 WEIGHT_DESC = encode_descriptor_v2(0x01, 1, 3, ((1, 0x0FFC), (0, 0), (0, 0), (0, 0)), descriptor_tag=0x1101)
-WRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 2048), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
+WRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 4088), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
 assert decode_descriptor_v2(WEIGHT_DESC)["length"] == 3
 assert decode_descriptor_v2(WRITEBACK_DESC)["length"] == 2
+OVERFLOW_DESC = encode_descriptor_v2(0x08, 0, 1, ((0, 4096), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8803)
 
 TB = r"""module tb;
   reg clk=0; always #5 clk=~clk;
@@ -97,7 +98,7 @@ TB = r"""module tb;
       $fatal(1,"WEIGHT_LOAD completion mismatch units=%0d error=%b",completed_units,error);
     read_bank0(0,32'h11223344); read_bank0(1,32'h55667788); read_bank0(2,32'h99aabbcc);
 
-    init_bank1(0,32'hdeadbeef); init_bank1(1,32'h01234567);
+    init_bank1(510,32'hdeadbeef); init_bank1(511,32'h01234567);
     @(negedge clk); descriptor=320'hWRITEBACK_DESC_HEX; cmd_valid=1;
     @(posedge clk); #1; cmd_valid=0;
     wait(aw_valid===1'b1); #1;
@@ -121,6 +122,10 @@ TB = r"""module tb;
     wait(done===1'b1); #1;
     if (error !== 1'b0 || completed_units !== 16'd2)
       $fatal(1,"OUTPUT_WRITEBACK completion mismatch units=%0d error=%b",completed_units,error);
+    @(negedge clk); descriptor=320'hOVERFLOW_DESC_HEX; cmd_valid=1;
+    @(posedge clk); #1; cmd_valid=0;
+    wait(error===1'b1); #1;
+    if(done !== 1'b0) $fatal(1,"OUTPUT_WRITEBACK at exclusive Bank-1 end unexpectedly completed");
     $display("PASS M11.4 DMA read/write, 4-KiB split, SRAM grants and response accounting");
     $finish;
   end
@@ -131,7 +136,7 @@ endmodule
 class OrcusV2DmaEngineTests(unittest.TestCase):
     def test_dma_read_and_write_match_rev13_golden(self) -> None:
         tb_text = TB.replace("WEIGHT_DESC_HEX", f"{WEIGHT_DESC:080x}").replace(
-            "WRITEBACK_DESC_HEX", f"{WRITEBACK_DESC:080x}")
+            "WRITEBACK_DESC_HEX", f"{WRITEBACK_DESC:080x}").replace("OVERFLOW_DESC_HEX", f"{OVERFLOW_DESC:080x}")
         with tempfile.TemporaryDirectory() as temp:
             p = Path(temp); tb, sim = p / "tb.sv", p / "sim.out"
             tb.write_text(tb_text)

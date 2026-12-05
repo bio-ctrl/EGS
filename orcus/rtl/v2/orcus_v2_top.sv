@@ -70,7 +70,7 @@ module orcus_v2_top (
     wire kv_append_req, kv_append_ready, kv_append_done, kv_append_error;
     wire kv_prefix_req, kv_prefix_ready, kv_prefix_done, kv_prefix_error;
     wire output_writeback_req, output_writeback_ready, output_writeback_done, output_writeback_error;
-    wire [15:0] engine_completed_units;
+    reg [15:0] engine_completed_units;
 
     wire [7:0] dma_wr_req, compute_wr_req, vector_wr_req, kv_wr_req;
     wire [71:0] dma_wr_addr, compute_wr_addr, vector_wr_addr, kv_wr_addr;
@@ -163,8 +163,8 @@ module orcus_v2_top (
     );
 
     wire compute_done_i, compute_error_i;
-    assign compute_ready = compute_cmd_ready;
     wire compute_cmd_ready;
+    assign compute_ready = compute_cmd_ready;
     assign compute_done = compute_done_i;
     assign compute_error = compute_error_i;
 

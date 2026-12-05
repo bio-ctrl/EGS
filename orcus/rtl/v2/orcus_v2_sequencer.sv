@@ -94,6 +94,8 @@ module orcus_v2_sequencer #(
     reg [10:0] watchdog_count;
     reg [10:0] watchdog_limit;
 
+    wire queue_host_ready;
+    wire host_accept_enable = (state != ST_RESET) && (state != ST_ERROR) && !fault_valid;
     wire queue_command_valid;
     wire queue_command_ready;
     wire [319:0] queue_command_descriptor;
@@ -104,8 +106,8 @@ module orcus_v2_sequencer #(
     ) descriptor_queue (
         .clk(clk),
         .rst(rst),
-        .host_valid(host_valid),
-        .host_ready(host_ready),
+        .host_valid(host_valid && host_accept_enable),
+        .host_ready(queue_host_ready),
         .host_descriptor(host_descriptor),
         .host_error(host_error),
         .command_valid(queue_command_valid),
@@ -176,6 +178,7 @@ module orcus_v2_sequencer #(
         endcase
     end
 
+    assign host_ready = queue_host_ready && host_accept_enable;
     assign engine_descriptor = active_descriptor;
     assign weight_load_req = (state == ST_ISSUE) && (active_opcode == OP_WEIGHT_LOAD);
     assign compute_req = (state == ST_ISSUE) && (active_opcode == OP_COMPUTE);
@@ -279,7 +282,7 @@ module orcus_v2_sequencer #(
                     fault_client <= collision_client_select;
                     fault_global_word_addr <= {collision_bank_select,collision_address_select};
                 end
-                if (active_valid && !completion_pending) begin
+                if (active_valid) begin
                     pending_completion_record <= {
                         collision_client_select,
                         collision_bank_select,

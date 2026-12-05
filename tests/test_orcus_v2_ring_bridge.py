@@ -31,6 +31,7 @@ TB = r"""module tb;
   reg rst=1, cmd_valid=0; reg [319:0] descriptor=0;
   wire cmd_ready, done, error; wire [15:0] completed_units;
   wire [11:0] dma_rd_req; wire [107:0] dma_rd_addr;
+  wire [7:0] dma_wr_req=0; wire [71:0] dma_wr_addr=0; wire [255:0] dma_wr_data=0;
   reg [7:0] ext_wr_req=0; reg [71:0] ext_wr_addr=0; reg [255:0] ext_wr_data=0;
   wire [7:0] wr_req=dma_wr_req | ext_wr_req;
   wire [71:0] wr_addr=dma_wr_addr | ext_wr_addr;

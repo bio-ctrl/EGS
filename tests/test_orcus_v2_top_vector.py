@@ -202,7 +202,7 @@ TB = r"""module tb;
     begin
       @(negedge clk); init_enable=1; init_valid=1;
       init_global_word_addr=global_word; init_data=value; #1;
-      if(init_ready !== 1'b1) $fatal(1,"Bank-1 init rejected row=%0d",row);
+      if(init_ready !== 1'b1) $fatal(1,"Bank-1 init rejected global_word=%0d",global_word);
       @(posedge clk); #1; init_valid=0;
     end
   endtask

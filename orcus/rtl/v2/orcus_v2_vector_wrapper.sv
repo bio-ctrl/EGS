@@ -61,8 +61,8 @@ module orcus_v2_vector_wrapper (
     wire sm_busy, sm_done, sm_error;
     wire rms_busy, rms_done, rms_error;
 
-    wire sm_start = (state == ST_SM_START);
-    wire rms_start = (state == ST_R_START);
+    wire sm_start = (state == ST_SM_START) && !capture_pending;
+    wire rms_start = (state == ST_R_START) && !capture_pending;
     wire [8:0] sm_key_count = length_q[8:0];
     wire [9:0] rms_length = length_q[9:0];
 
@@ -264,7 +264,7 @@ module orcus_v2_vector_wrapper (
                     end
                 end
 
-                ST_SM_START: state <= ST_SM_WAIT;
+                ST_SM_START: if (!capture_pending) state <= ST_SM_WAIT;
 
                 ST_SM_WAIT: begin
                     if (sm_done) begin
@@ -311,7 +311,7 @@ module orcus_v2_vector_wrapper (
                     end
                 end
 
-                ST_R_START: state <= ST_R_WAIT;
+                ST_R_START: if (!capture_pending) state <= ST_R_WAIT;
 
                 ST_R_WAIT: begin
                     if (rms_done) begin

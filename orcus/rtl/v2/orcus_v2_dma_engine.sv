@@ -179,7 +179,7 @@ module orcus_v2_dma_engine (
                                 (descriptor[127:126] != 2'b00) ||
                                 (descriptor[65:64] != 0) ||
                                 (descriptor[125:64] < 2048) ||
-                                (slot0_end > 63'd3072) ||
+                                (slot0_end > 63'd4096) ||
                                 (descriptor[129:128] != 0) ||
                                 (slot1_end > 63'h4000000000000000) ||
                                 (descriptor[35:20] == 0) ||

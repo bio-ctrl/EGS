@@ -139,9 +139,9 @@ module orcus_v2_compute_engine (
                             (descriptor[125:64] >= 576) ||
                             (weight_end > 63'd576) ||
                             (descriptor[189:128] < 2048) ||
-                            (activation_end > 63'd3072) ||
+                            (activation_end > 63'd4096) ||
                             (descriptor[253:192] < 2048) ||
-                            (result_end > 63'd3072) ||
+                            (result_end > 63'd4096) ||
                             ((descriptor[189:128] < result_end) &&
                              (descriptor[253:192] < activation_end))) begin
                             error <= 1'b1;

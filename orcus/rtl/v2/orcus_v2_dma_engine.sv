@@ -53,6 +53,7 @@ module orcus_v2_dma_engine (
     localparam [3:0] S_LOCAL_WAIT = 4'd5;
     localparam [3:0] S_WRITE_DATA = 4'd6;
     localparam [3:0] S_WRITE_RESP = 4'd7;
+    localparam [3:0] S_READ_DRAIN = 4'd8;
 
     reg [3:0] state;
     reg [7:0] opcode_q;
@@ -62,11 +63,10 @@ module orcus_v2_dma_engine (
     reg [4:0] burst_words_q;
     reg [4:0] burst_remaining_q;
     reg [31:0] write_data_q;
-    reg [10:0] burst_words_acked_q;
+    wire [62:0] slot0_end = {1'b0,descriptor[125:64]} + ({47'd0,descriptor[35:20]} << 2);
+    wire [62:0] slot1_end = {1'b0,descriptor[189:128]} + ({47'd0,descriptor[35:20]} << 2);
 
     wire [1:0] local_bank = local_word_q[10:9];
-    wire [2:0] local_read_client = 3'd2;
-    wire [3:0] local_write_client = {local_bank,1'b1};
     wire local_write_granted = wr_grant[local_bank*2 + 1];
     wire local_read_granted = rd_grant[local_bank*3 + 2];
 
@@ -87,8 +87,10 @@ module orcus_v2_dma_engine (
     endfunction
 
     assign cmd_ready = (state == S_IDLE);
-    assign r_ready = (state == S_READ_DATA) &&
-                     (r_valid ? (r_error || local_write_granted) : 1'b0);
+    assign r_ready = (state == S_READ_DRAIN) ||
+                     ((state == S_READ_DATA) && r_valid &&
+                      (r_error || (r_last != (burst_remaining_q == 5'd1)) ||
+                       local_write_granted));
     assign b_ready = (state == S_WRITE_RESP);
 
     always @* begin
@@ -107,7 +109,8 @@ module orcus_v2_dma_engine (
         wr_req = 8'd0;
         wr_addr = 72'd0;
         wr_data = 256'd0;
-        if ((state == S_READ_DATA) && r_valid && !r_error) begin
+        if ((state == S_READ_DATA) && r_valid && !r_error &&
+            (r_last == (burst_remaining_q == 5'd1))) begin
             wr_req[local_bank*2 + 1] = 1'b1;
             wr_addr[(local_bank*18 + 9) +: 9] = local_word_q[8:0];
             wr_data[(local_bank*2 + 1)*32 +: 32] = r_data;
@@ -138,7 +141,6 @@ module orcus_v2_dma_engine (
             burst_words_q <= 0;
             burst_remaining_q <= 0;
             write_data_q <= 0;
-            burst_words_acked_q <= 0;
             done <= 0;
             error <= 0;
             completed_units <= 0;
@@ -151,17 +153,16 @@ module orcus_v2_dma_engine (
                         opcode_q <= descriptor[7:0];
                         remaining_q <= descriptor[35:20];
                         completed_units <= 0;
-                        burst_words_acked_q <= 0;
                         if (descriptor[7:0] == 8'h01) begin
                             // WEIGHT_LOAD: external slot 0 -> local Bank 0 slot 1.
                             external_addr_q <= descriptor[125:64];
-                            local_word_q <= descriptor[191:130] >> 2;
-                            if ((descriptor[125:64] == 0) ||
-                                (descriptor[127:126] != 2'b01) ||
-                                (descriptor[193:192] != 2'b00) ||
-                                (descriptor[191:130][1:0] != 0) ||
-                                (descriptor[191:130] >= 576) ||
-                                ((descriptor[191:130] + ({46'd0,descriptor[35:20]} << 2)) > 576) ||
+                            local_word_q <= descriptor[189:128] >> 2;
+                            if ((descriptor[127:126] != 2'b01) ||
+                                (descriptor[191:190] != 2'b00) ||
+                                (descriptor[129:128] != 0) ||
+                                (descriptor[189:128] >= 576) ||
+                                (slot1_end > 63'd576) ||
+                                (slot0_end > 63'h4000000000000000) ||
                                 (descriptor[35:20] == 0) ||
                                 (descriptor[35:20] > 144)) begin
                                 fail_command();
@@ -173,13 +174,14 @@ module orcus_v2_dma_engine (
                         end else if (descriptor[7:0] == 8'h08) begin
                             // OUTPUT_WRITEBACK: local Bank 1 slot 0 -> external slot 1.
                             external_addr_q <= descriptor[189:128];
-                            local_word_q <= descriptor[127:66] >> 2;
+                            local_word_q <= descriptor[125:64] >> 2;
                             if ((descriptor[191:190] != 2'b01) ||
                                 (descriptor[127:126] != 2'b00) ||
-                                (descriptor[127:66][1:0] != 0) ||
-                                (descriptor[127:66] < 2048) ||
-                                ((descriptor[127:66] + ({46'd0,descriptor[35:20]} << 2)) > 3072) ||
-                                (descriptor[189:128][1:0] != 0) ||
+                                (descriptor[65:64] != 0) ||
+                                (descriptor[125:64] < 2048) ||
+                                (slot0_end > 63'd3072) ||
+                                (descriptor[129:128] != 0) ||
+                                (slot1_end > 63'h4000000000000000) ||
                                 (descriptor[35:20] == 0) ||
                                 (descriptor[35:20] > 256)) begin
                                 fail_command();
@@ -203,10 +205,9 @@ module orcus_v2_dma_engine (
 
                 S_READ_DATA: begin
                     if (r_valid && r_ready) begin
-                        if (r_error) begin
-                            fail_command();
-                        end else if (r_last != (burst_remaining_q == 5'd1)) begin
-                            fail_command();
+                        if (r_error || (r_last != (burst_remaining_q == 5'd1))) begin
+                            if (r_last) fail_command();
+                            else state <= S_READ_DRAIN;
                         end else begin
                             completed_units <= completed_units + 1'b1;
                             external_addr_q <= external_addr_q + 62'd4;
@@ -226,6 +227,13 @@ module orcus_v2_dma_engine (
                             end
                         end
                     end
+                end
+
+                S_READ_DRAIN: begin
+                    // Once AR has been accepted, consume the rest of the R burst
+                    // after an error/protocol mismatch before releasing the engine.
+                    if (r_valid && r_ready && r_last)
+                        fail_command();
                 end
 
                 S_WRITE_ADDR: begin

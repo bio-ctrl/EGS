@@ -78,7 +78,7 @@ module orcus_v2_compute_engine (
             rd_req[0] = 1'b1;
             rd_req[3] = 1'b1;
             rd_addr[0 +: 9] =
-                weight_base_row_q + (k_index_q[5:0] << 2) + tile_index_q;
+                weight_base_row_q + ({3'd0,k_index_q,2'b00} + tile_index_q);
             rd_addr[27 +: 9] =
                 activation_base_row_q + (k_index_q[5:0] << 2) + tile_index_q;
         end
@@ -132,6 +132,7 @@ module orcus_v2_compute_engine (
                             (descriptor[127:126] != 2'b00) ||
                             (descriptor[191:190] != 2'b00) ||
                             (descriptor[255:254] != 2'b00) ||
+                            (descriptor[319:256] != 64'd0) ||
                             (descriptor[65:64] != 0) ||
                             (descriptor[129:128] != 0) ||
                             (descriptor[193:192] != 0) ||

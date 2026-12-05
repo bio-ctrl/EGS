@@ -21,9 +21,9 @@ EXPECTED = tuple(sum(dot_int4(WEIGHTS[k * 4 + tile], ACTIVATIONS[k * 4 + tile])
 EXPECTED_MASKED = tuple(value if tile in (0, 2) else 0
                         for tile, value in enumerate(EXPECTED))
 DESC_ALL = encode_descriptor_v2(0x02, 0xF, 2,
-    ((0, 0), (0, 2048), (0, 2848), (0, 0)), descriptor_tag=0x2201)
+    ((0, 0), (0, 3500), (0, 4000), (0, 0)), descriptor_tag=0x2201)
 DESC_MASKED = encode_descriptor_v2(0x02, 0x5, 2,
-    ((0, 0), (0, 2048), (0, 2864), (0, 0)), descriptor_tag=0x2202)
+    ((0, 0), (0, 3500), (0, 4016), (0, 0)), descriptor_tag=0x2202)
 
 def sv_init_words() -> str:
     statements = []

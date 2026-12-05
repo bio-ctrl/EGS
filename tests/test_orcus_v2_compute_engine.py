@@ -96,6 +96,19 @@ TB = r"""module tb;
     end
   endtask
 
+  always @(posedge clk) begin
+    if (dma_rd_req[0] || dma_rd_req[3])
+      $display("DBG_RD k=%0d tile=%0d req=%h addr0=%0d addr1=%0d grant=%h data0=%h data1=%h",
+        dut.k_index_q,dut.tile_index_q,dma_rd_req,dma_rd_addr[0 +: 9],dma_rd_addr[27 +: 9],
+        rd_grant,rd_data[0 +: 32],rd_data[96 +: 32]);
+    if (dma_wr_req[3])
+      $display("DBG_WR state=%0d row=%0d data=%h grant=%b accum=%h",
+        dut.state,dma_wr_addr[27 +: 9],dma_wr_data[96 +: 32],wr_grant[3],dut.accum_q);
+    if (done)
+      $display("DBG_DONE error=%b units=%0d accum=%h result_base=%0d",
+        error,completed_units,dut.accum_q,dut.result_base_row_q);
+  end
+
   initial begin
     repeat(3) @(posedge clk); @(negedge clk); rst=0;
     INIT_WORDS

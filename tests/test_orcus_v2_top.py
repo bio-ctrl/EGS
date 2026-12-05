@@ -49,7 +49,16 @@ TB = r"""module tb;
   wire tile_ingress_valid; reg tile_ingress_ready=1; wire [31:0] tile_ingress_payload;
   wire [1:0] tile_ingress_destination; wire tile_ingress_last;
   wire ring_result_valid; reg ring_result_ready=1; wire [79:0] ring_result;
-  integer timeout;
+  integer timeout; integer rx_count=0; reg [31:0] rx_payloads[0:3]; reg [1:0] rx_destinations[0:3]; reg rx_lasts[0:3];
+  always @(posedge clk) begin
+    if(rst) rx_count <= 0;
+    else if(tile_ingress_valid && tile_ingress_ready && rx_count<4) begin
+      rx_payloads[rx_count] <= tile_ingress_payload;
+      rx_destinations[rx_count] <= tile_ingress_destination;
+      rx_lasts[rx_count] <= tile_ingress_last;
+      rx_count <= rx_count + 1;
+    end
+  end
 
   orcus_v2_top dut(
     .clk(clk),.rst(rst),
@@ -191,17 +200,11 @@ TB_KV = r"""module tb;
     submit_wait(320'hPREFIX_DESC,16'h2222,8'h07);
     submit_wait(320'hRING_DESC,16'h3333,8'h03);
 
-    timeout=0;
-    while(tile_ingress_valid !== 1'b1 && timeout<80) begin @(posedge clk); #1; timeout=timeout+1; end
-    if(tile_ingress_valid !== 1'b1 || tile_ingress_payload !== 32'h11223344 ||
-       tile_ingress_destination !== 0 || tile_ingress_last !== 0)
-      $fatal(1,"KV K-prefix ring readback mismatch");
-    @(posedge clk); #1;
-    timeout=0;
-    while(tile_ingress_valid !== 1'b1 && timeout<80) begin @(posedge clk); #1; timeout=timeout+1; end
-    if(tile_ingress_valid !== 1'b1 || tile_ingress_payload !== 32'h99aabbcc ||
-       tile_ingress_destination !== 0 || tile_ingress_last !== 1)
-      $fatal(1,"KV V-prefix ring readback mismatch");
+    if(rx_count !== 2) $fatal(1,"expected two accepted ring flits, got %0d",rx_count);
+    if(rx_payloads[0] !== 32'h11223344 || rx_destinations[0] !== 0 || rx_lasts[0] !== 0)
+      $fatal(1,"KV K-prefix ring readback mismatch got=%h",rx_payloads[0]);
+    if(rx_payloads[1] !== 32'h99aabbcc || rx_destinations[1] !== 0 || rx_lasts[1] !== 1)
+      $fatal(1,"KV V-prefix ring readback mismatch got=%h",rx_payloads[1]);
     if(fault_valid || host_error) $fatal(1,"unexpected KV top fault");
     $display("PASS top local KV append/prefix and ring readback");
     $finish;

@@ -1,9 +1,10 @@
 // PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
 // Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
 // No open-source or public redistribution license is granted. All rights reserved.
-// ORCUS v2 M11.3 — bit-exact integer vector Softmax and RMSNorm.
-// Arithmetic follows the Python M7/M8 golden contract. Softmax defaults to 256
-// keys; RMSNorm defaults to the 10-bit descriptor maximum of 1,023 lanes.
+// ORCUS v2 M11.4 — bounded integer vector arithmetic cores.
+// Softmax advances all 256 exponent recurrences in parallel (112 cycles max),
+// normalizes eight keys per cycle, and performs deterministic largest-remainder
+// awards. RMSNorm reduces all lanes in parallel and normalizes eight per cycle.
 module orcus_v2_integer_softmax #(
     parameter MAX_KEYS = 256
 ) (
@@ -14,39 +15,63 @@ module orcus_v2_integer_softmax #(
     output reg [MAX_KEYS*4-1:0] probabilities_packed,
     output wire busy, output reg done, output reg error
 );
-    localparam S_IDLE=4'd0, S_EXP_PREP=4'd1, S_EXP_ITER=4'd2,
-               S_NORMALIZE=4'd3, S_AWARD_SCAN=4'd4,
-               S_AWARD_COMMIT=4'd5, S_FINISH=4'd6;
-    reg [3:0] state;
+    localparam S_IDLE=3'd0, S_EXP_ITER=3'd1, S_TOTAL=3'd2,
+               S_NORMALIZE=3'd3, S_AWARD_SCAN=3'd4,
+               S_AWARD_COMMIT=3'd5, S_FINISH=3'd6;
+    reg [2:0] state;
+    reg [8:0] key_count_q, exp_cycle, norm_index;
     reg signed [31:0] score_mem [0:MAX_KEYS-1];
+    reg [31:0] exp_work [0:MAX_KEYS-1];
     reg [31:0] exp_mem [0:MAX_KEYS-1];
     reg [31:0] remainder_mem [0:MAX_KEYS-1];
     reg [3:0] probability_mem [0:MAX_KEYS-1];
+    reg [6:0] steps_left [0:MAX_KEYS-1];
     reg [MAX_KEYS-1:0] mask_mem, awarded;
-    reg signed [31:0] max_score;
-    reg [8:0] index;
-    reg [6:0] steps_left;
-    reg [31:0] exp_work, total_exp;
-    reg [31:0] floor_sum;
+    reg [31:0] total_exp, floor_sum;
     reg [3:0] missing;
     reg [8:0] best_index;
 
-    integer i, allowed_count, max_tmp, best_tmp;
+    integer i, allowed_count, max_tmp, group_sum_tmp;
     reg signed [32:0] diff_tmp;
-    reg [31:0] exp_next_tmp, total_tmp, product_tmp, best_rem_tmp;
-    reg best_found_tmp;
+    reg [31:0] exp_next_tmp, total_tmp, product_tmp, quotient_tmp, remainder_tmp;
+
+    reg best_found;
+    reg [8:0] best_index_comb;
+    reg [31:0] best_remainder_comb;
+    integer scan_i;
 
     assign busy = (state != S_IDLE);
+
+    always @* begin
+        best_found = 1'b0;
+        best_index_comb = 0;
+        best_remainder_comb = 0;
+        for (scan_i=0; scan_i<MAX_KEYS; scan_i=scan_i+1) begin
+            if ((scan_i < key_count_q) && mask_mem[scan_i] && !awarded[scan_i]) begin
+                if (!best_found || (remainder_mem[scan_i] > best_remainder_comb)) begin
+                    best_found = 1'b1;
+                    best_index_comb = scan_i;
+                    best_remainder_comb = remainder_mem[scan_i];
+                end
+            end
+        end
+    end
 
     always @(posedge clk) begin
         if (rst) begin
             state <= S_IDLE;
-            done <= 0; error <= 0;
+            done <= 0;
+            error <= 0;
             probabilities_packed <= 0;
-            index <= 0; steps_left <= 0;
-            exp_work <= 0; total_exp <= 0; floor_sum <= 0;
-            missing <= 0; best_index <= 0; max_score <= 0;
-            mask_mem <= 0; awarded <= 0;
+            key_count_q <= 0;
+            exp_cycle <= 0;
+            norm_index <= 0;
+            total_exp <= 0;
+            floor_sum <= 0;
+            missing <= 0;
+            best_index <= 0;
+            mask_mem <= 0;
+            awarded <= 0;
         end else begin
             done <= 0;
             error <= 0;
@@ -55,118 +80,124 @@ module orcus_v2_integer_softmax #(
                     allowed_count = 0;
                     max_tmp = -2147483647 - 1;
                     if (key_count == 0 || key_count > MAX_KEYS) begin
-                        error <= 1; done <= 1;
+                        error <= 1;
+                        done <= 1;
                     end else begin
                         for (i=0; i<MAX_KEYS; i=i+1) begin
                             score_mem[i] <= $signed(scores_packed[i*32 +: 32]);
+                            mask_mem[i] <= (i < key_count) ? allowed_mask[i] : 1'b0;
+                            exp_work[i] <= 0;
                             exp_mem[i] <= 0;
                             remainder_mem[i] <= 0;
                             probability_mem[i] <= 0;
+                            steps_left[i] <= 0;
                             awarded[i] <= 0;
-                            if (i < key_count && allowed_mask[i]) begin
+                            if ((i < key_count) && allowed_mask[i]) begin
                                 allowed_count = allowed_count + 1;
                                 if ($signed(scores_packed[i*32 +: 32]) > max_tmp)
                                     max_tmp = $signed(scores_packed[i*32 +: 32]);
                             end
                         end
-                        mask_mem <= allowed_mask;
                         probabilities_packed <= 0;
                         if (allowed_count == 0) begin
-                            error <= 1; done <= 1;
+                            error <= 1;
+                            done <= 1;
                         end else begin
-                            max_score <= max_tmp;
-                            index <= 0;
-                            state <= S_EXP_PREP;
-                        end
-                    end
-                end
-
-                S_EXP_PREP: begin
-                    if (index >= key_count) begin
-                        total_tmp = 0;
-                        for (i=0; i<MAX_KEYS; i=i+1)
-                            total_tmp = total_tmp + exp_mem[i];
-                        if (total_tmp == 0) begin
-                            error <= 1; state <= S_IDLE; done <= 1;
-                        end else begin
-                            total_exp <= total_tmp;
-                            floor_sum <= 0;
-                            index <= 0;
-                            state <= S_NORMALIZE;
-                        end
-                    end else if (!mask_mem[index]) begin
-                        exp_mem[index] <= 0;
-                        index <= index + 1'b1;
-                    end else begin
-                        diff_tmp = $signed(max_score) - $signed(score_mem[index]);
-                        if (diff_tmp >= 33'sd8) begin
-                            exp_mem[index] <= 0;
-                            index <= index + 1'b1;
-                        end else if (diff_tmp == 0) begin
-                            exp_mem[index] <= 32'd4096;
-                            index <= index + 1'b1;
-                        end else begin
-                            exp_work <= 32'd4096;
-                            steps_left <= diff_tmp[6:0] << 4;
+                            key_count_q <= key_count;
+                            for (i=0; i<MAX_KEYS; i=i+1) begin
+                                if ((i < key_count) && allowed_mask[i]) begin
+                                    diff_tmp = $signed(max_tmp) -
+                                               $signed(scores_packed[i*32 +: 32]);
+                                    if (diff_tmp >= 33'sd8) begin
+                                        exp_work[i] <= 0;
+                                        exp_mem[i] <= 0;
+                                        steps_left[i] <= 0;
+                                    end else begin
+                                        exp_work[i] <= 32'd4096;
+                                        exp_mem[i] <= 32'd4096;
+                                        steps_left[i] <= diff_tmp[6:0] << 4;
+                                    end
+                                end
+                            end
+                            exp_cycle <= 0;
                             state <= S_EXP_ITER;
                         end
                     end
                 end
 
                 S_EXP_ITER: begin
-                    exp_next_tmp = (exp_work * 32'd3856 + 32'd2048) >> 12;
-                    if (steps_left == 1) begin
-                        exp_mem[index] <= exp_next_tmp;
-                        index <= index + 1'b1;
-                        state <= S_EXP_PREP;
+                    for (i=0; i<MAX_KEYS; i=i+1) begin
+                        if ((i < key_count_q) && (steps_left[i] != 0)) begin
+                            exp_next_tmp = (exp_work[i] * 32'd3856 + 32'd2048) >> 12;
+                            exp_work[i] <= exp_next_tmp;
+                            steps_left[i] <= steps_left[i] - 1'b1;
+                            if (steps_left[i] == 1)
+                                exp_mem[i] <= exp_next_tmp;
+                        end
+                    end
+                    if (exp_cycle == 9'd111) begin
+                        state <= S_TOTAL;
                     end else begin
-                        exp_work <= exp_next_tmp;
-                        steps_left <= steps_left - 1'b1;
+                        exp_cycle <= exp_cycle + 1'b1;
+                    end
+                end
+
+                S_TOTAL: begin
+                    total_tmp = 0;
+                    for (i=0; i<MAX_KEYS; i=i+1)
+                        if (i < key_count_q)
+                            total_tmp = total_tmp + exp_mem[i];
+                    if (total_tmp == 0) begin
+                        error <= 1;
+                        done <= 1;
+                        state <= S_IDLE;
+                    end else begin
+                        total_exp <= total_tmp;
+                        floor_sum <= 0;
+                        norm_index <= 0;
+                        state <= S_NORMALIZE;
                     end
                 end
 
                 S_NORMALIZE: begin
-                    product_tmp = exp_mem[index] * 32'd7;
-                    if (index < key_count) begin
-                        probability_mem[index] <= product_tmp / total_exp;
-                        remainder_mem[index] <= product_tmp % total_exp;
-                        floor_sum <= floor_sum + (product_tmp / total_exp);
-                        if (index == key_count - 1'b1) begin
-                            if (floor_sum + (product_tmp / total_exp) == 7) begin
-                                state <= S_FINISH;
-                            end else begin
-                                missing <= 7 - (floor_sum + (product_tmp / total_exp));
-                                state <= S_AWARD_SCAN;
-                            end
-                        end else begin
-                            index <= index + 1'b1;
+                    group_sum_tmp = 0;
+                    for (i=0; i<8; i=i+1) begin
+                        if ((norm_index + i) < key_count_q) begin
+                            product_tmp = exp_mem[norm_index+i] * 32'd7;
+                            quotient_tmp = product_tmp / total_exp;
+                            remainder_tmp = product_tmp % total_exp;
+                            probability_mem[norm_index+i] <= quotient_tmp[3:0];
+                            remainder_mem[norm_index+i] <= remainder_tmp;
+                            group_sum_tmp = group_sum_tmp + quotient_tmp;
                         end
+                    end
+                    floor_sum <= floor_sum + group_sum_tmp;
+                    if ((norm_index + 9'd8) >= key_count_q) begin
+                        if ((floor_sum + group_sum_tmp) == 7) begin
+                            state <= S_FINISH;
+                        end else begin
+                            missing <= 7 - (floor_sum + group_sum_tmp);
+                            state <= S_AWARD_SCAN;
+                        end
+                    end else begin
+                        norm_index <= norm_index + 9'd8;
                     end
                 end
 
                 S_AWARD_SCAN: begin
-                    best_found_tmp = 0;
-                    best_rem_tmp = 0;
-                    best_tmp = 0;
-                    for (i=0; i<MAX_KEYS; i=i+1) begin
-                        if (i < key_count && mask_mem[i] && !awarded[i] &&
-                            (!best_found_tmp || remainder_mem[i] > best_rem_tmp)) begin
-                            best_found_tmp = 1;
-                            best_rem_tmp = remainder_mem[i];
-                            best_tmp = i;
-                        end
-                    end
-                    if (!best_found_tmp) begin
-                        error <= 1; state <= S_IDLE; done <= 1;
+                    if (!best_found) begin
+                        error <= 1;
+                        done <= 1;
+                        state <= S_IDLE;
                     end else begin
-                        best_index <= best_tmp;
+                        best_index <= best_index_comb;
                         state <= S_AWARD_COMMIT;
                     end
                 end
 
                 S_AWARD_COMMIT: begin
                     probability_mem[best_index] <= probability_mem[best_index] + 1'b1;
-                    awarded[best_index] <= 1;
+                    awarded[best_index] <= 1'b1;
                     if (missing == 1) begin
                         missing <= 0;
                         state <= S_FINISH;
@@ -182,7 +213,12 @@ module orcus_v2_integer_softmax #(
                     done <= 1;
                     state <= S_IDLE;
                 end
-                default: begin state <= S_IDLE; error <= 1; done <= 1; end
+
+                default: begin
+                    state <= S_IDLE;
+                    error <= 1;
+                    done <= 1;
+                end
             endcase
         end
     end
@@ -190,30 +226,29 @@ endmodule
 
 
 module orcus_v2_integer_rmsnorm #(
-    parameter MAX_LANES = 1023
+    parameter MAX_LANES = 256
 ) (
     input wire clk, input wire rst, input wire start,
     input wire [9:0] length,
     input wire [MAX_LANES*4-1:0] x_packed,
     input wire [MAX_LANES*4-1:0] gamma_packed,
     output reg [MAX_LANES*4-1:0] y_packed,
-    output reg busy, output reg done, output reg error
+    output wire busy, output reg done, output reg error
 );
-    localparam R_IDLE=2'd0, R_SUM=2'd1, R_NORM=2'd2, R_FINISH=2'd3;
+    localparam R_IDLE=2'd0, R_NORMALIZE=2'd1, R_FINISH=2'd2;
     reg [1:0] state;
-    reg signed [3:0] x_mem [0:MAX_LANES-1];
-    reg signed [3:0] gamma_mem [0:MAX_LANES-1];
-    reg [23:0] sum_sq;
-    reg [9:0] index;
+    reg [MAX_LANES*4-1:0] x_q, gamma_q;
+    reg [9:0] length_q, index;
     reg [15:0] denom_q8;
-    integer i;
+
+    integer i, sum_tmp;
     reg signed [4:0] x_tmp, gamma_tmp;
     reg [4:0] abs_x_tmp;
-    reg [23:0] square_tmp;
-    reg [23:0] sum_tmp;
     reg [31:0] scaled_tmp;
     reg [15:0] denom_tmp;
-    integer numerator_tmp, abs_num_tmp, quotient_tmp, remainder_tmp, result_tmp;
+
+    integer lane_x, lane_gamma, numerator_tmp, abs_num_tmp;
+    integer quotient_tmp, remainder_tmp, result_tmp;
 
     function [15:0] isqrt32;
         input [31:0] value;
@@ -235,70 +270,99 @@ module orcus_v2_integer_rmsnorm #(
         end
     endfunction
 
+    function [3:0] rms_lane;
+        input signed [3:0] x_value;
+        input signed [3:0] gamma_value;
+        input [15:0] denominator;
+        integer numerator, magnitude, quotient, remainder, result;
+        begin
+            numerator = x_value * gamma_value * 1024;
+            magnitude = numerator < 0 ? -numerator : numerator;
+            quotient = magnitude / denominator;
+            remainder = magnitude % denominator;
+            if (2 * remainder >= denominator)
+                quotient = quotient + 1;
+            result = numerator < 0 ? -quotient : quotient;
+            if (result > 7) result = 7;
+            if (result < -8) result = -8;
+            rms_lane = result[3:0];
+        end
+    endfunction
+
     assign busy = (state != R_IDLE);
 
     always @(posedge clk) begin
         if (rst) begin
-            state <= R_IDLE; done <= 0; error <= 0;
-            y_packed <= 0; sum_sq <= 0; index <= 0; denom_q8 <= 0;
+            state <= R_IDLE;
+            done <= 0;
+            error <= 0;
+            y_packed <= 0;
+            x_q <= 0;
+            gamma_q <= 0;
+            length_q <= 0;
+            index <= 0;
+            denom_q8 <= 0;
         end else begin
-            done <= 0; error <= 0;
+            done <= 0;
+            error <= 0;
             case (state)
                 R_IDLE: if (start) begin
                     if (length == 0 || length > MAX_LANES) begin
-                        error <= 1; done <= 1;
+                        error <= 1;
+                        done <= 1;
                     end else begin
-                        for (i=0; i<MAX_LANES; i=i+1) begin
-                            x_mem[i] <= $signed(x_packed[i*4 +: 4]);
-                            gamma_mem[i] <= $signed(gamma_packed[i*4 +: 4]);
-                        end
-                        y_packed <= 0; sum_sq <= 0; index <= 0;
-                        state <= R_SUM;
-                    end
-                end
-
-                R_SUM: begin
-                    x_tmp = x_mem[index];
-                    // Avoid mixed signed/unsigned sizing: -1 was coerced to 31,
-                    // yielding 31*31=961. Square an explicit positive magnitude.
-                    abs_x_tmp = (x_tmp < 0) ? -x_tmp : x_tmp;
-                    square_tmp = abs_x_tmp * abs_x_tmp;
-                    sum_tmp = sum_sq + square_tmp;
-                    sum_sq <= sum_tmp;
-                    if (index == length - 1'b1) begin
-                        scaled_tmp = ({8'd0,sum_tmp} << 16) / length;
-                        denom_tmp = isqrt32(scaled_tmp);
-                        denom_q8 <= denom_tmp;
+                        x_q <= x_packed;
+                        gamma_q <= gamma_packed;
+                        y_packed <= 0;
+                        length_q <= length;
                         index <= 0;
-                        if (denom_tmp == 0) state <= R_FINISH;
-                        else state <= R_NORM;
-                    end else begin
-                        index <= index + 1'b1;
+                        sum_tmp = 0;
+                        for (i=0; i<MAX_LANES; i=i+1) begin
+                            if (i < length) begin
+                                x_tmp = $signed(x_packed[i*4 +: 4]);
+                                abs_x_tmp = (x_tmp < 0) ? -x_tmp : x_tmp;
+                                sum_tmp = sum_tmp + abs_x_tmp * abs_x_tmp;
+                            end
+                        end
+                        if (sum_tmp == 0) begin
+                            denom_q8 <= 0;
+                            state <= R_FINISH;
+                        end else begin
+                            scaled_tmp = (sum_tmp << 16) / length;
+                            denom_tmp = isqrt32(scaled_tmp);
+                            denom_q8 <= denom_tmp;
+                            if (denom_tmp == 0)
+                                state <= R_FINISH;
+                            else
+                                state <= R_NORMALIZE;
+                        end
                     end
                 end
 
-                R_NORM: begin
-                    x_tmp = x_mem[index];
-                    gamma_tmp = gamma_mem[index];
-                    numerator_tmp = x_tmp * gamma_tmp * 1024;
-                    abs_num_tmp = numerator_tmp < 0 ? -numerator_tmp : numerator_tmp;
-                    quotient_tmp = abs_num_tmp / denom_q8;
-                    remainder_tmp = abs_num_tmp % denom_q8;
-                    if (2 * remainder_tmp >= denom_q8)
-                        quotient_tmp = quotient_tmp + 1;
-                    result_tmp = numerator_tmp < 0 ? -quotient_tmp : quotient_tmp;
-                    if (result_tmp > 7) result_tmp = 7;
-                    if (result_tmp < -8) result_tmp = -8;
-                    y_packed[index*4 +: 4] <= result_tmp[3:0];
-                    if (index == length - 1'b1) state <= R_FINISH;
-                    else index <= index + 1'b1;
+                R_NORMALIZE: begin
+                    for (i=0; i<8; i=i+1) begin
+                        if ((index + i) < length_q) begin
+                            lane_x = $signed(x_q[(index+i)*4 +: 4]);
+                            lane_gamma = $signed(gamma_q[(index+i)*4 +: 4]);
+                            y_packed[(index+i)*4 +: 4] <= rms_lane(lane_x, lane_gamma, denom_q8);
+                        end
+                    end
+                    if ((index + 10'd8) >= length_q)
+                        state <= R_FINISH;
+                    else
+                        index <= index + 10'd8;
                 end
 
                 R_FINISH: begin
                     done <= 1;
                     state <= R_IDLE;
                 end
-                default: begin state <= R_IDLE; error <= 1; done <= 1; end
+
+                default: begin
+                    state <= R_IDLE;
+                    error <= 1;
+                    done <= 1;
+                end
             endcase
         end
     end

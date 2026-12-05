@@ -19,6 +19,8 @@ from orcus.orcus_v2_golden import (
     run_transformer_v2_golden, global_word_address, decode_global_word_address,
     encode_activation_flit, decode_activation_flit, encode_dma_descriptor,
     decode_dma_descriptor, fixed_priority_grant, prove_contract_range_bounds,
+    DESCRIPTOR_V2_BITS, encode_descriptor_v2, decode_descriptor_v2,
+    validate_descriptor_v2,
 )
 
 
@@ -166,6 +168,81 @@ class OrcusV2GoldenTests(unittest.TestCase):
             decode_dma_descriptor(descriptor)
         with self.assertRaises(ValueError):
             encode_dma_descriptor(0x12, 0x7F8, 0, 16, 1)
+
+
+    def test_rev13_descriptor_v2_round_trips_all_eight_opcodes(self):
+        cases = [
+            (0x01, 0xF, 144, 0, 0, ((1, 0x1000), (0, 0), (0, 0), (0, 0))),
+            (0x02, 0xF, 2, 0, 0, ((0, 0), (0, 2048), (0, 2080), (0, 0))),
+            (0x03, 0x1, 4, 2, 1, ((0, 2048), (0, 0), (0, 0), (0, 0))),
+            (0x04, 0, 32, 0, 0, ((0, 2048), (0, 2176), (0, 2180), (0, 0))),
+            (0x05, 0, 16, 0, 0, ((0, 2048), (0, 2056), (0, 2064), (0, 0))),
+            (0x06, 0, 2, 7, 0, ((0, 2048), (0, 2056), (0, 0), (0, 0))),
+            (0x07, 0, 1, 7, 1, ((0, 2048), (0, 2052), (0, 0), (0, 0))),
+            (0x08, 0, 4, 0, 0, ((0, 2048), (1, 0x4000), (0, 0), (0, 0))),
+        ]
+        for opcode, tile_mask, length, arg0, arg1, slots in cases:
+            with self.subTest(opcode=opcode):
+                word = encode_descriptor_v2(
+                    opcode, tile_mask, length, slots, op_arg0=arg0,
+                    op_arg1=arg1, descriptor_tag=0xA55A,
+                )
+                self.assertEqual(word.bit_length() <= DESCRIPTOR_V2_BITS, True)
+                decoded = decode_descriptor_v2(word)
+                self.assertEqual(decoded["opcode"], opcode)
+                self.assertEqual(decoded["version"], 2)
+                self.assertEqual(decoded["tile_mask"], tile_mask)
+                self.assertEqual(decoded["length"], length)
+                self.assertEqual(decoded["op_arg0"], arg0)
+                self.assertEqual(decoded["op_arg1"], arg1)
+                self.assertEqual(decoded["descriptor_tag"], 0xA55A)
+                self.assertEqual(decoded["slots"], slots)
+
+    def test_rev13_descriptor_v2_rejects_bad_version_flags_and_tags(self):
+        valid = encode_descriptor_v2(
+            0x01, 0xF, 1, ((1, 0x1000), (0, 0), (0, 0), (0, 0))
+        )
+        with self.assertRaises(ValueError):
+            decode_descriptor_v2(valid & ~(0xFF << 8) | (1 << 8))
+        with self.assertRaises(ValueError):
+            decode_descriptor_v2(valid | (1 << 61))
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(
+                0x01, 0xF, 1, ((2, 0x1000), (0, 0), (0, 0), (0, 0))
+            )
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(
+                0x01, 0xF, 1, ((3, 0), (0, 0), (0, 0), (0, 0))
+            )
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(
+                0x01, 0xF, 1, ((1, 0x1001), (0, 0), (0, 0), (0, 0))
+            )
+
+    def test_rev13_descriptor_v2_rejects_bad_opcode_spans_and_overlap(self):
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(
+                0x01, 0xF, 145, ((1, 0x1000), (0, 0), (0, 0), (0, 0))
+            )
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(
+                0x02, 0xF, 2, ((0, 0), (0, 2048), (0, 2056), (0, 0))
+            )
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(
+                0x04, 0, 32, ((0, 2048), (0, 2176), (0, 2176), (0, 0))
+            )
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(
+                0x06, 0, 1, ((0, 2048), (0, 2056), (0, 0), (0, 0)),
+                op_arg0=2,
+            )
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(
+                0x08, 0, 1, ((0, 2048), (2, 0x4000), (0, 0), (0, 0))
+            )
+        with self.assertRaises(ValueError):
+            decode_descriptor_v2(1 << 320)
 
 
 if __name__ == "__main__":

@@ -128,7 +128,7 @@ module orcus_v2_ring_bridge (
                             (descriptor[127:126] != 2'b00) ||
                             (descriptor[65:64] != 0) ||
                             (descriptor[125:64] < 2048) ||
-                            (source_end > 63'd3072) ||
+                            (source_end > 63'd4096) ||
                             (descriptor[191:128] != 64'd0) ||
                             (descriptor[255:192] != 64'd0) ||
                             (descriptor[319:256] != 64'd0) ||

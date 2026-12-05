@@ -34,7 +34,7 @@ module orcus_v2_microsequencer #(
     wire [319:0] command_descriptor;
 
     orcus_v2_descriptor_queue #(.OPCODE_ALLOW_MASK(OPCODE_ALLOW_MASK)) descriptor_queue (
-        .clk(clk), .rst(rst),
+        .clk(clk), .rst(rst), .flush(1'b0),
         .host_valid(host_descriptor_valid),
         .host_ready(host_descriptor_ready),
         .host_descriptor(host_descriptor),

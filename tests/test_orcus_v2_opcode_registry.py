@@ -46,7 +46,7 @@ module tb;
     @(posedge clk); #1; host_valid=0;
     if(!host_error || queued!==1)
       $fatal(1,"unregistered opcode not rejected");
-    $display("PASS M11.3 concrete opcode registry");
+    $display("PASS M11.4 concrete opcode registry");
     $finish;
   end
 endmodule

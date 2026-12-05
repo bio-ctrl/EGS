@@ -2,7 +2,7 @@
 
 # ORCUS v2 M11.0 — Inherited Contract and Open Interface Register
 
-**Status:** REVISION 1.3 FROZEN AT SPECIFICATION LEVEL — inherited M6/M7/M8 arithmetic, Rev 1.2 watchdog/fault/FSM policy, and the 320-bit descriptor-v2 execution interface are normative. Implementation and verification remain separate gates.
+**Status:** REVISION 1.4 FROZEN AT SPECIFICATION LEVEL — full 2,048-byte Bank-1 allocation, inherited M6/M7/M8 arithmetic, Rev 1.2 watchdog/fault/FSM policy, and the unchanged 320-bit descriptor-v2 execution interface are normative. Implementation and verification remain separate gates.
 **Parent specification:** docs/ORCUS_V2_ARCHITECTURE_SPEC.md (M10.6).
 **Rule:** A precedent is normative only within the exact behavior it implements. Do not extrapolate a single-client memory interface into an unvalidated multi-client arbiter.
 
@@ -326,7 +326,7 @@ The descriptor is one unsigned 320-bit little-endian bit vector. The header is b
 For a local byte address (A), first require (A mod 4 = 0), then compute global_word = A >> 2, bank = global_word[10:9], row = global_word[8:0]. The byte aperture is [0,8192); bank 0 occupies [0,2048), bank 1 [2048,4096), bank 2 [4096,6144), bank 3 [6144,8192).
 
 - Bank 0 [0,576) is the assigned weight region. [576,2048) is reserved and inaccessible to v2 opcodes.
-- Bank 1 [2048,3072) is the 1,024-byte M11 working region for activations, ring payloads, vector operands/results and staging. [3072,4096) is reserved and inaccessible to v2 opcodes.
+- Bank 1 [2048,4096) is the full 2,048-byte M11 working region for activations, ring payloads, vector operands/results and staging. No Bank-1 bytes are reserved; every byte remains subject to opcode-specific span, alignment and non-overlap validation.
 - Bank 2 [4096,6144) is the K-cache plane, token (t) at byte address 4096 + 8t, two 32-bit words per token.
 - Bank 3 [6144,8192) is the V-cache plane, token (t) at byte address 6144 + 8t, two 32-bit words per token.
 - A span is valid only if its exclusive end is within the same permitted region. No cross-bank or cross-region span is legal for an individual slot. Arithmetic is performed in at least 64 bits before bounds comparison; wraparound is invalid.
@@ -349,7 +349,7 @@ All byte spans below use checked 64-bit arithmetic. “Unused” means the entir
 
 Additional opcode constraints:
 - 0x01 destination must lie wholly in Bank 0 [0,576); source IOVA and destination are 4-byte aligned.
-- 0x02 weight span is 16×length bytes wholly within Bank 0 [0,576); activation span is 16×length bytes wholly within Bank 1 [2048,3072); result span is 16 bytes wholly within Bank 1. The result buffer is four 32-bit words in tile order 0,1,2,3; each word is the signed-20 accumulator sign-extended to 32 bits.
+- 0x02 weight span is 16×length bytes wholly within Bank 0 [0,576); activation span is 16×length bytes wholly within Bank 1 [2048,4096); result span is 16 bytes wholly within Bank 1. The result buffer is four 32-bit words in tile order 0,1,2,3; each word is the signed-20 accumulator sign-extended to 32 bits.
 - 0x03 slot 0 span is 4×length bytes wholly within Bank 1. Raw mode wraps each word as one 36-bit flit {valid=1,last=(final word),destination=op_arg0,payload=word}. Compute-result mode requires four words in tile order; each word's upper 12 bits must equal sign extension of bit 19. The serializer emits four flits with the same destination and last asserted only on flit 3. The receiver accepts exactly four ordered flits, verifies destination/last/sign extension, and reconstructs packed 80-bit {tile3[19:0],tile2[19:0],tile1[19:0],tile0[19:0]}. Only one ring packet may be in flight; no interleaving is permitted. The four-node ring's ready/valid backpressure and stable-flit-under-stall invariant remain mandatory.
 - 0x04 slot spans must be pairwise non-overlapping and remain in Bank 1. Scores are signed 32-bit; mask bit i is bit i of the mask byte stream, least-significant bit first; output uses eight signed/nonnegative INT4 probability lanes per 32-bit word. Inherited M7/M8 Q0.12 recurrence, rounding and sum-to-seven semantics remain unchanged.
 - 0x05 spans must be pairwise non-overlapping and remain in Bank 1. x and gamma are signed INT4; y is signed INT4; inherited M8 integer RMSNorm rounding/saturation remains unchanged.
@@ -406,3 +406,33 @@ Revision 1.2 §§9.1–9.6 remain normative and unchanged: the exact nine-state 
 ### 10.11 Freeze and evidence status
 
 **M11 contract revision 1.3 is FROZEN at the specification level** for the 320-bit descriptor, all eight opcode slot/length/scalar mappings, address-space tags, local SRAM translation/permissions, compute accumulation/egress, 80-bit ring serialization/deserialization, DMA channels, unified vector command/response, 320-bit queue/host compatibility, completion record/retirement, and Rev 1.2 watchdog/fault/FSM integration. This is an architectural contract freeze, not implementation completion. The queue RTL, golden model, vector wrappers, DMA, operation engines, autonomous sequencer and integrated top must each be implemented and tested against this contract. No autonomous sequencer, end-to-end top, physical bring-up or performance claim is made by this revision.
+
+## 11. M11 contract revision 1.4 — full Bank-1 allocation approval (2026-12-05)
+
+### 11.1 Owner-approved capacity amendment
+
+Revision 1.4 supersedes only the Bank-1 working-region allocation in Revision 1.3. The owner explicitly approves use of the full physical/logical 2,048-byte Bank 1. The global 11-bit word-address mapping and four-bank physical organization do not change.
+
+| Bank | Global word range | Byte aperture | Capacity | Purpose |
+|---|---:|---:|---:|---|
+| 0 | 0–511 | [0,2048) | 2,048 B | Weights and assigned weight image |
+| 1 | 512–1023 | [2048,4096) | 2,048 B | Activation, ring, vector operands/results and staging |
+| 2 | 1024–1535 | [4096,6144) | 2,048 B | K-cache |
+| 3 | 1536–2047 | [6144,8192) | 2,048 B | V-cache |
+
+Total local SRAM remains 8,192 bytes. Bank 0's assigned weight region remains [0,576); its remaining bytes remain reserved. Banks 2 and 3 retain their existing K/V token layouts. DMA, descriptor-v2's 320-bit wire format, address-space tags, host boundary, completion format, ring protocol, and Rev 1.2 watchdog/fault/FSM semantics are unchanged.
+
+### 11.2 Bank-1 permissions and opcode spans
+
+The permitted Bank-1 working region is now [2048,4096), exclusive end. All local spans must remain wholly within that range, be 4-byte aligned, pass 64-bit overflow checks, and obey opcode-specific non-overlap rules. The former [3072,4096) reserved subrange is released for validated Bank-1 operands and results; it is not an unrestricted host aperture.
+
+At maximum SOFTMAX length N=256, the distinct spans require 1,024 B scores + 32 B mask + 128 B packed output = 1,184 B. A legal contiguous layout is scores [2048,3072), mask [3072,3104), output [3104,3232), leaving 864 B in Bank 1. RMSNORM at N=256 requires three distinct 128-B spans =384 B. These are descriptor/golden working-set calculations, not claims of measured physical utilization or operation latency.
+
+### 11.3 Compatibility and verification
+
+Revision 1.4 preserves every Revision 1.3 descriptor bit and opcode rule except the permitted Bank-1 upper bound. Previously valid Rev 1.3 descriptors remain valid. A descriptor using the newly released [3072,4096) range is valid only if all existing alignment, span, overflow, opcode and overlap checks pass. No bank remapping, KV-plane resizing, address aliasing, in-place exception or host KV-spill path is introduced.
+
+The Python golden model and descriptor tests must enforce the full [2048,4096) Bank-1 region, 2,048-byte Bank-1 working capacity, maximum-length SOFTMAX/RMSNORM spans, and fail-closed rejection at or beyond the exclusive end. This contract amendment does not establish the vector wrapper's 512-cycle bound; that remains a separate mandatory RTL/Icarus gate.
+
+**Revision 1.4 freeze status:** owner-approved and frozen at the specification level. Implementation and exact-head verification remain separate gates. PR #64 remains Draft/unmerged until the complete exact-head CI and M11.5 evidence are green.
+

@@ -10,7 +10,7 @@ from orcus.transformer_block import (
     run_transformer_golden as m8_run_transformer_golden,
 )
 from orcus.orcus_v2_golden import (
-    BANK_BYTES, BANK_COUNT, BANK_WORDS, TOTAL_LOCAL_BYTES,
+    BANK_BYTES, BANK_COUNT, BANK_WORDS, BANK1_WORKING_BYTES, TOTAL_LOCAL_BYTES,
     FourBankLocalSRAM, SameAddressCollisionError, WorkingSet,
     candidate_e_working_set, check_candidate_e_capacity, dot_int4,
     integer_softmax_int4, kv_bytes_for_sequence, m4_dot_width,
@@ -20,7 +20,7 @@ from orcus.orcus_v2_golden import (
     encode_activation_flit, decode_activation_flit, encode_dma_descriptor,
     decode_dma_descriptor, fixed_priority_grant, prove_contract_range_bounds,
     DESCRIPTOR_V2_BITS, encode_descriptor_v2, decode_descriptor_v2,
-    validate_descriptor_v2,
+    validate_descriptor_v2, softmax_working_set_bytes, rmsnorm_working_set_bytes,
 )
 
 
@@ -30,8 +30,9 @@ class OrcusV2GoldenTests(unittest.TestCase):
                          (4, 2048, 512, 8192))
         ws = candidate_e_working_set(256)
         self.assertEqual((ws.weights_bytes, ws.working_bytes, ws.kv_bytes, ws.total_bytes),
-                         (576, 1024, 4096, 5696))
+                         (576, 2048, 4096, 6720))
         self.assertTrue(ws.fits)
+        self.assertEqual(ws.working_bytes, BANK1_WORKING_BYTES)
         self.assertTrue(all(check_candidate_e_capacity(n) for n in (10, 64, 256)))
         self.assertFalse(WorkingSet(kv_bytes=8193).fits)
 
@@ -169,6 +170,49 @@ class OrcusV2GoldenTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             encode_dma_descriptor(0x12, 0x7F8, 0, 16, 1)
 
+
+    def test_rev14_bank1_full_capacity_and_vector_working_sets(self):
+        self.assertEqual(BANK1_WORKING_BYTES, 2048)
+        self.assertEqual(softmax_working_set_bytes(10), 52)
+        self.assertEqual(softmax_working_set_bytes(64), 296)
+        self.assertEqual(softmax_working_set_bytes(256), 1184)
+        self.assertEqual(rmsnorm_working_set_bytes(10), 24)
+        self.assertEqual(rmsnorm_working_set_bytes(64), 96)
+        self.assertEqual(rmsnorm_working_set_bytes(256), 384)
+        self.assertEqual(candidate_e_working_set(256).total_bytes, 6720)
+        self.assertTrue(candidate_e_working_set(256).fits)
+        with self.assertRaises(ValueError):
+            softmax_working_set_bytes(257)
+        with self.assertRaises(ValueError):
+            rmsnorm_working_set_bytes(0)
+
+        # Maximum-length SOFTMAX uses a legal non-overlapping 1,184-B layout.
+        descriptor = encode_descriptor_v2(
+            0x04, 0, 256,
+            ((0, 2048), (0, 3072), (0, 3104), (0, 0)),
+        )
+        self.assertEqual(decode_descriptor_v2(descriptor)["length"], 256)
+
+        # The full Bank-1 aperture is addressable up to its exclusive end.
+        ring = encode_descriptor_v2(
+            0x03, 0x1, 256,
+            ((0, 3072), (0, 0), (0, 0), (0, 0)),
+            op_arg0=2,
+        )
+        self.assertEqual(decode_descriptor_v2(ring)["slots"][0], (0, 3072))
+
+        # A 1,024-B span starting four bytes too late crosses 4,096 and fails.
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(
+                0x03, 0x1, 256,
+                ((0, 3076), (0, 0), (0, 0), (0, 0)),
+                op_arg0=2,
+            )
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(
+                0x04, 0, 256,
+                ((0, 2048), (0, 3072), (0, 4096), (0, 0)),
+            )
 
     def test_rev13_descriptor_v2_round_trips_all_eight_opcodes(self):
         cases = [

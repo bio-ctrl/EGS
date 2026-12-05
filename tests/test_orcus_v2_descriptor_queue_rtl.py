@@ -121,6 +121,8 @@ module tb;
                 {2'b00,62'd0},{2'b00,62'd2048},{2'b00,62'd2056},0),0);
             send_desc(make_desc(8'h08,0,16'd1,0,0,16'h0016,
                 {2'b00,62'd2048},{2'b10,62'h4000},0,0),0);
+            send_desc(make_desc(8'h08,0,16'd1,0,0,16'h0017,
+                {2'b00,62'd4096},{2'b01,62'h4000},0,0),0);
         end
         // Queue flush is the sequencer's sticky-ERROR cancellation mechanism.
         @(negedge clk);
@@ -159,7 +161,7 @@ class OrcusV2DescriptorQueueRTLTests(unittest.TestCase):
                 ["vvp", str(sim)], cwd=ROOT, text=True, capture_output=True, check=False,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("PASS M11 Rev 1.3 320-bit descriptor queue validation and atomic FIFO",
+            self.assertIn("PASS M11 Rev 1.4 320-bit descriptor queue validation and atomic FIFO",
                           result.stdout)
 
 

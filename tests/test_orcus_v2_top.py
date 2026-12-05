@@ -49,16 +49,7 @@ TB = r"""module tb;
   wire tile_ingress_valid; reg tile_ingress_ready=1; wire [31:0] tile_ingress_payload;
   wire [1:0] tile_ingress_destination; wire tile_ingress_last;
   wire ring_result_valid; reg ring_result_ready=1; wire [79:0] ring_result;
-  integer timeout; integer rx_count=0; reg [31:0] rx_payloads[0:3]; reg [1:0] rx_destinations[0:3]; reg rx_lasts[0:3];
-  always @(posedge clk) begin
-    if(rst) rx_count <= 0;
-    else if(tile_ingress_valid && tile_ingress_ready && rx_count<4) begin
-      rx_payloads[rx_count] <= tile_ingress_payload;
-      rx_destinations[rx_count] <= tile_ingress_destination;
-      rx_lasts[rx_count] <= tile_ingress_last;
-      rx_count <= rx_count + 1;
-    end
-  end
+  integer timeout;
 
   orcus_v2_top dut(
     .clk(clk),.rst(rst),
@@ -139,7 +130,16 @@ TB_KV = r"""module tb;
   wire tile_ingress_valid; reg tile_ingress_ready=1; wire [31:0] tile_ingress_payload;
   wire [1:0] tile_ingress_destination; wire tile_ingress_last;
   wire ring_result_valid; reg ring_result_ready=1; wire [79:0] ring_result;
-  integer timeout;
+  integer timeout; integer rx_count=0; reg [31:0] rx_payloads[0:3]; reg [1:0] rx_destinations[0:3]; reg rx_lasts[0:3];
+  always @(posedge clk) begin
+    if(rst) rx_count <= 0;
+    else if(tile_ingress_valid && tile_ingress_ready && rx_count<4) begin
+      rx_payloads[rx_count] <= tile_ingress_payload;
+      rx_destinations[rx_count] <= tile_ingress_destination;
+      rx_lasts[rx_count] <= tile_ingress_last;
+      rx_count <= rx_count + 1;
+    end
+  end
 
   orcus_v2_top dut(
     .clk(clk),.rst(rst),.host_valid(host_valid),.host_ready(host_ready),

@@ -59,18 +59,18 @@ def make_case(length, seed):
         descriptor_tag=0x5500 + length,
     )
 
-    writes = [(row, value & 0xFFFFFFFF) for row, value in enumerate(scores)]
+    softmax_writes = [(row, value & 0xFFFFFFFF) for row, value in enumerate(scores)]
     mask_row = (mask_addr - 2048) // 4
-    writes.extend((mask_row + i, value) for i, value in enumerate(mask_words))
+    softmax_writes.extend((mask_row + i, value) for i, value in enumerate(mask_words))
     x_row = (x_addr - 2048) // 4
     gamma_row = (gamma_addr - 2048) // 4
-    writes.extend((x_row + i, value) for i, value in enumerate(x_words))
-    writes.extend((gamma_row + i, value) for i, value in enumerate(gamma_words))
+    rms_writes = [(x_row + i, value) for i, value in enumerate(x_words)]
+    rms_writes.extend((gamma_row + i, value) for i, value in enumerate(gamma_words))
     softmax_readbacks = [((output_addr - 2048) // 4 + i, value) for i, value in enumerate(softmax_words)]
     rms_readbacks = [((y_addr - 2048) // 4 + i, value) for i, value in enumerate(rms_words)]
     return {
         "length": length, "softmax_desc": softmax_desc, "rms_desc": rms_desc,
-        "writes": writes, "softmax_readbacks": softmax_readbacks, "rms_readbacks": rms_readbacks,
+        "softmax_writes": softmax_writes, "rms_writes": rms_writes, "softmax_readbacks": softmax_readbacks, "rms_readbacks": rms_readbacks,
     }
 
 
@@ -132,13 +132,6 @@ TB = r"""module tb;
       if(completed_units !== desc[35:20])
         $fatal(1,"completed_units mismatch opcode=%h got=%0d expected=%0d",desc[7:0],completed_units,desc[35:20]);
       if(cycles > 512) $fatal(1,"watchdog boundary exceeded: %0d",cycles);
-      if(desc[7:0] == 8'h04)
-        $display("DBG_SM total=%0d mask=%h exp1=%0d exp4=%0d exp8=%0d p1=%0d p4=%0d p8=%0d rem1=%0d rem4=%0d rem8=%0d missing=%0d",
-          dut.softmax_core.total_exp,dut.softmax_core.mask_mem,
-          dut.softmax_core.exp_mem[1],dut.softmax_core.exp_mem[4],dut.softmax_core.exp_mem[8],
-          dut.softmax_core.probability_mem[1],dut.softmax_core.probability_mem[4],dut.softmax_core.probability_mem[8],
-          dut.softmax_core.remainder_mem[1],dut.softmax_core.remainder_mem[4],dut.softmax_core.remainder_mem[8],
-          dut.softmax_core.missing);
       $display("CYCLES opcode=%h length=%0d cycles=%0d",desc[7:0],desc[35:20],cycles);
       @(negedge clk);
     end
@@ -165,11 +158,13 @@ endmodule
 def build_tb(cases):
     body = []
     for case in cases:
-        for row, value in case["writes"]:
+        for row, value in case["softmax_writes"]:
             body.append(f"write_bank1(9'd{row},32'h{value:08x});")
         body.append(f"run_command(320'h{case['softmax_desc']:080x});")
         for row, value in case["softmax_readbacks"]:
             body.append(f"expect_word(9'd{row},32'h{value:08x});")
+        for row, value in case["rms_writes"]:
+            body.append(f"write_bank1(9'd{row},32'h{value:08x});")
         body.append(f"run_command(320'h{case['rms_desc']:080x});")
         for row, value in case["rms_readbacks"]:
             body.append(f"expect_word(9'd{row},32'h{value:08x});")

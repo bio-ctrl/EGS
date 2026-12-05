@@ -105,7 +105,7 @@ module orcus_v2_sequencer #(
         .OPCODE_ALLOW_MASK(OPCODE_ALLOW_MASK)
     ) descriptor_queue (
         .clk(clk),
-        .rst(rst),
+        .rst(rst), .flush(state == ST_ERROR),
         .host_valid(host_valid && host_accept_enable),
         .host_ready(queue_host_ready),
         .host_descriptor(host_descriptor),

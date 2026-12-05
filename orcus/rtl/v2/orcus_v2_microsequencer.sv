@@ -1,7 +1,7 @@
 // PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
 // Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
 // No open-source or public redistribution license is granted. All rights reserved.
-// ORCUS v2 M11.3 — bounded descriptor dispatcher with the frozen v1 opcode registry.
+// ORCUS v2 M11.3 — bounded descriptor dispatcher with the frozen v2 descriptor opcode registry.
 // Opcodes 1..8 are registered; unknown opcodes remain fail-closed. The registry
 // assigns operation identities only; operation execution engines are integrated
 // by the ORCUS v2 top-level and are not implied by this dispatch module.
@@ -12,7 +12,7 @@ module orcus_v2_microsequencer #(
     input  wire        rst,
     input  wire        host_descriptor_valid,
     output wire        host_descriptor_ready,
-    input  wire [63:0] host_descriptor,
+    input  wire [319:0] host_descriptor,
     output wire        host_error,
     output wire        dispatch_valid,
     input  wire        dispatch_ready,
@@ -31,7 +31,7 @@ module orcus_v2_microsequencer #(
 
     wire queue_error;
     wire command_valid;
-    wire [63:0] command_descriptor;
+    wire [319:0] command_descriptor;
 
     orcus_v2_descriptor_queue #(.OPCODE_ALLOW_MASK(OPCODE_ALLOW_MASK)) descriptor_queue (
         .clk(clk), .rst(rst),

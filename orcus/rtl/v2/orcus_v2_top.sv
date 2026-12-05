@@ -1,0 +1,285 @@
+// PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+// Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
+// No open-source or public redistribution license is granted. All rights reserved.
+// ORCUS v2 M11.4 integrated top.
+// Host-facing control is limited to atomic 320-bit descriptor submission,
+// completion/fault/status observation, and the external DMA boundary used only
+// by WEIGHT_LOAD initialization reads and final OUTPUT_WRITEBACK writes.
+// No host KV-cache or intermediate activation SRAM ports are exposed.
+// tile_ingress_* and ring_result_* are local tile-fabric datapath interfaces,
+// not host/management interfaces.
+module orcus_v2_top (
+    input  wire         clk,
+    input  wire         rst,
+
+    input  wire         host_valid,
+    output wire         host_ready,
+    input  wire [319:0] host_descriptor,
+    output wire         host_error,
+
+    output wire         dma_ar_valid,
+    input  wire         dma_ar_ready,
+    output wire [61:0]  dma_ar_addr,
+    output wire [4:0]   dma_ar_burst_words,
+    input  wire         dma_r_valid,
+    output wire         dma_r_ready,
+    input  wire [31:0]  dma_r_data,
+    input  wire         dma_r_last,
+    input  wire         dma_r_error,
+    output wire         dma_aw_valid,
+    input  wire         dma_aw_ready,
+    output wire [61:0]  dma_aw_addr,
+    output wire [4:0]   dma_aw_burst_words,
+    output wire         dma_w_valid,
+    input  wire         dma_w_ready,
+    output wire [31:0]  dma_w_data,
+    output wire         dma_w_last,
+    input  wire         dma_b_valid,
+    output wire         dma_b_ready,
+    input  wire         dma_b_error,
+
+    output wire         completion_valid,
+    input  wire         completion_ready,
+    output wire [63:0]  completion_record,
+
+    output wire         fault_valid,
+    output wire [3:0]   fault_code,
+    output wire [7:0]   fault_opcode,
+    output wire [10:0]  fault_global_word_addr,
+    output wire [1:0]   fault_bank,
+    output wire [2:0]   fault_client,
+    output wire [3:0]   state_debug,
+
+    // Local tile-fabric receive boundary. This is not a host activation port.
+    output wire         tile_ingress_valid,
+    input  wire         tile_ingress_ready,
+    output wire [31:0]  tile_ingress_payload,
+    output wire [1:0]   tile_ingress_destination,
+    output wire         tile_ingress_last,
+    output wire         ring_result_valid,
+    input  wire         ring_result_ready,
+    output wire [79:0]  ring_result
+);
+    wire [319:0] engine_descriptor;
+
+    wire weight_load_req, weight_load_ready, weight_load_done, weight_load_error;
+    wire compute_req, compute_ready, compute_done, compute_error;
+    wire ring_transfer_req, ring_transfer_ready, ring_transfer_done, ring_transfer_error;
+    wire softmax_req, softmax_ready, softmax_done, softmax_error;
+    wire rmsnorm_req, rmsnorm_ready, rmsnorm_done, rmsnorm_error;
+    wire kv_append_req, kv_append_ready, kv_append_done, kv_append_error;
+    wire kv_prefix_req, kv_prefix_ready, kv_prefix_done, kv_prefix_error;
+    wire output_writeback_req, output_writeback_ready, output_writeback_done, output_writeback_error;
+    wire [15:0] engine_completed_units;
+
+    wire [7:0] dma_wr_req, compute_wr_req, vector_wr_req, kv_wr_req;
+    wire [71:0] dma_wr_addr, compute_wr_addr, vector_wr_addr, kv_wr_addr;
+    wire [255:0] dma_wr_data, compute_wr_data, vector_wr_data, kv_wr_data;
+    wire [11:0] dma_rd_req, compute_rd_req, ring_rd_req, vector_rd_req, kv_rd_req;
+    wire [107:0] dma_rd_addr, compute_rd_addr, ring_rd_addr, vector_rd_addr, kv_rd_addr;
+    wire [383:0] rd_client_data;
+    wire [7:0] wr_grant;
+    wire [11:0] rd_grant;
+    wire [3:0] collision_fault;
+    wire [11:0] fault_client_id;
+    wire [71:0] fault_address_bus;
+
+    wire [3:0] ring_local_valid, ring_local_ready;
+    wire [143:0] ring_local_flit;
+    wire [3:0] ring_tile_valid, ring_tile_ready;
+    wire [143:0] ring_tile_flit;
+    wire [3:0] ring_link_valid, ring_link_ready;
+    wire [143:0] ring_link_flit;
+    wire ring_rx_valid;
+    wire [31:0] ring_rx_payload;
+    wire [1:0] ring_rx_destination;
+    wire ring_rx_last;
+    wire ring_rx_result_valid;
+    wire [79:0] ring_rx_result;
+
+    wire [15:0] dma_completed_units, compute_completed_units;
+    wire [15:0] ring_completed_units, vector_completed_units, kv_completed_units;
+
+    // The descriptor queue is instantiated inside the sequencer. It accepts
+    // the complete 320-bit command atomically and has no host SRAM/KV aperture.
+    orcus_v2_sequencer sequencer (
+        .clk(clk), .rst(rst),
+        .host_valid(host_valid), .host_ready(host_ready),
+        .host_descriptor(host_descriptor), .host_error(host_error),
+        .engine_descriptor(engine_descriptor),
+        .weight_load_req(weight_load_req), .weight_load_ready(weight_load_ready),
+        .weight_load_done(weight_load_done), .weight_load_error(weight_load_error),
+        .compute_req(compute_req), .compute_ready(compute_ready),
+        .compute_done(compute_done), .compute_error(compute_error),
+        .ring_transfer_req(ring_transfer_req), .ring_transfer_ready(ring_transfer_ready),
+        .ring_transfer_done(ring_transfer_done), .ring_transfer_error(ring_transfer_error),
+        .softmax_req(softmax_req), .softmax_ready(softmax_ready),
+        .softmax_done(softmax_done), .softmax_error(softmax_error),
+        .rmsnorm_req(rmsnorm_req), .rmsnorm_ready(rmsnorm_ready),
+        .rmsnorm_done(rmsnorm_done), .rmsnorm_error(rmsnorm_error),
+        .kv_append_req(kv_append_req), .kv_append_ready(kv_append_ready),
+        .kv_append_done(kv_append_done), .kv_append_error(kv_append_error),
+        .kv_prefix_req(kv_prefix_req), .kv_prefix_ready(kv_prefix_ready),
+        .kv_prefix_done(kv_prefix_done), .kv_prefix_error(kv_prefix_error),
+        .output_writeback_req(output_writeback_req),
+        .output_writeback_ready(output_writeback_ready),
+        .output_writeback_done(output_writeback_done),
+        .output_writeback_error(output_writeback_error),
+        .engine_completed_units(engine_completed_units),
+        .collision_fault(collision_fault), .fault_client_id(fault_client_id),
+        .fault_address_bus(fault_address_bus),
+        .completion_valid(completion_valid), .completion_ready(completion_ready),
+        .completion_record(completion_record),
+        .fault_valid(fault_valid), .fault_code(fault_code),
+        .fault_opcode(fault_opcode), .fault_global_word_addr(fault_global_word_addr),
+        .fault_bank(fault_bank), .fault_client(fault_client),
+        .state_debug(state_debug)
+    );
+
+    // WEIGHT_LOAD and OUTPUT_WRITEBACK share one descriptor-driven DMA master.
+    wire dma_cmd_valid = weight_load_req || output_writeback_req;
+    wire dma_cmd_ready, dma_done, dma_error;
+    assign weight_load_ready = dma_cmd_ready;
+    assign output_writeback_ready = dma_cmd_ready;
+    assign weight_load_done = dma_done;
+    assign output_writeback_done = dma_done;
+    assign weight_load_error = dma_error;
+    assign output_writeback_error = dma_error;
+
+    orcus_v2_dma_engine dma_engine (
+        .clk(clk), .rst(rst), .cmd_valid(dma_cmd_valid), .cmd_ready(dma_cmd_ready),
+        .descriptor(engine_descriptor), .done(dma_done), .error(dma_error),
+        .completed_units(dma_completed_units),
+        .ar_valid(dma_ar_valid), .ar_ready(dma_ar_ready), .ar_addr(dma_ar_addr),
+        .ar_burst_words(dma_ar_burst_words), .r_valid(dma_r_valid), .r_ready(dma_r_ready),
+        .r_data(dma_r_data), .r_last(dma_r_last), .r_error(dma_r_error),
+        .aw_valid(dma_aw_valid), .aw_ready(dma_aw_ready), .aw_addr(dma_aw_addr),
+        .aw_burst_words(dma_aw_burst_words), .w_valid(dma_w_valid), .w_ready(dma_w_ready),
+        .w_data(dma_w_data), .w_last(dma_w_last), .b_valid(dma_b_valid),
+        .b_ready(dma_b_ready), .b_error(dma_b_error),
+        .wr_req(dma_wr_req), .wr_addr(dma_wr_addr), .wr_data(dma_wr_data),
+        .wr_grant(wr_grant), .rd_req(dma_rd_req), .rd_addr(dma_rd_addr),
+        .rd_grant(rd_grant), .rd_client_data(rd_client_data)
+    );
+
+    wire compute_done_i, compute_error_i;
+    assign compute_ready = compute_cmd_ready;
+    wire compute_cmd_ready;
+    assign compute_done = compute_done_i;
+    assign compute_error = compute_error_i;
+
+    orcus_v2_compute_engine compute_engine (
+        .clk(clk), .rst(rst), .cmd_valid(compute_req), .cmd_ready(compute_cmd_ready),
+        .descriptor(engine_descriptor), .done(compute_done_i), .error(compute_error_i),
+        .completed_units(compute_completed_units),
+        .rd_req(compute_rd_req), .rd_addr(compute_rd_addr), .rd_grant(rd_grant),
+        .rd_client_data(rd_client_data),
+        .wr_req(compute_wr_req), .wr_addr(compute_wr_addr), .wr_data(compute_wr_data),
+        .wr_grant(wr_grant)
+    );
+
+    wire ring_done_i, ring_error_i, ring_cmd_ready;
+    assign ring_transfer_ready = ring_cmd_ready;
+    assign ring_transfer_done = ring_done_i;
+    assign ring_transfer_error = ring_error_i;
+
+    orcus_v2_ring_bridge ring_bridge (
+        .clk(clk), .rst(rst), .cmd_valid(ring_transfer_req), .cmd_ready(ring_cmd_ready),
+        .descriptor(engine_descriptor), .done(ring_done_i), .error(ring_error_i),
+        .completed_units(ring_completed_units),
+        .rd_req(ring_rd_req), .rd_addr(ring_rd_addr), .rd_grant(rd_grant),
+        .rd_client_data(rd_client_data),
+        .local_valid(ring_local_valid), .local_ready(ring_local_ready),
+        .local_flit(ring_local_flit), .tile_valid(ring_tile_valid),
+        .tile_ready(ring_tile_ready), .tile_flit(ring_tile_flit),
+        .rx_valid(ring_rx_valid), .rx_ready(tile_ingress_ready),
+        .rx_payload(ring_rx_payload), .rx_destination(ring_rx_destination),
+        .rx_last(ring_rx_last),
+        .rx_result_valid(ring_rx_result_valid), .rx_result_ready(ring_result_ready),
+        .rx_result(ring_rx_result)
+    );
+    assign tile_ingress_valid = ring_rx_valid;
+    assign tile_ingress_payload = ring_rx_payload;
+    assign tile_ingress_destination = ring_rx_destination;
+    assign tile_ingress_last = ring_rx_last;
+    assign ring_result_valid = ring_rx_result_valid;
+    assign ring_result = ring_rx_result;
+
+    wire vector_cmd_ready, vector_done_i, vector_error_i;
+    wire vector_cmd_valid = softmax_req || rmsnorm_req;
+    assign softmax_ready = vector_cmd_ready;
+    assign rmsnorm_ready = vector_cmd_ready;
+    assign softmax_done = vector_done_i;
+    assign rmsnorm_done = vector_done_i;
+    assign softmax_error = vector_error_i;
+    assign rmsnorm_error = vector_error_i;
+
+    orcus_v2_vector_wrapper vector_wrapper (
+        .clk(clk), .rst(rst), .cmd_valid(vector_cmd_valid), .cmd_ready(vector_cmd_ready),
+        .descriptor(engine_descriptor), .done(vector_done_i), .error(vector_error_i),
+        .completed_units(vector_completed_units),
+        .wr_req(vector_wr_req), .wr_addr(vector_wr_addr), .wr_data(vector_wr_data),
+        .wr_grant(wr_grant), .rd_req(vector_rd_req), .rd_addr(vector_rd_addr),
+        .rd_grant(rd_grant), .rd_client_data(rd_client_data)
+    );
+
+    wire kv_error_i;
+    assign kv_append_ready = kv_engine_append_ready;
+    assign kv_prefix_ready = kv_engine_prefix_ready;
+    assign kv_append_done = kv_engine_append_done;
+    assign kv_prefix_done = kv_engine_prefix_done;
+    assign kv_append_error = kv_error_i;
+    assign kv_prefix_error = kv_error_i;
+    wire kv_engine_append_ready, kv_engine_prefix_ready;
+    wire kv_engine_append_done, kv_engine_prefix_done;
+
+    orcus_v2_kv_engine kv_engine (
+        .clk(clk), .rst(rst),
+        .append_valid(kv_append_req), .append_ready(kv_engine_append_ready),
+        .prefix_valid(kv_prefix_req), .prefix_ready(kv_engine_prefix_ready),
+        .descriptor(engine_descriptor), .collision_fault(collision_fault),
+        .append_done(kv_engine_append_done), .prefix_done(kv_engine_prefix_done),
+        .error(kv_error_i), .completed_units(kv_completed_units),
+        .wr_req(kv_wr_req), .wr_addr(kv_wr_addr), .wr_data(kv_wr_data),
+        .wr_grant(wr_grant), .rd_req(kv_rd_req), .rd_addr(kv_rd_addr),
+        .rd_grant(rd_grant), .rd_client_data(rd_client_data)
+    );
+
+    // Four independent banks, one read and one write port per bank. All
+    // engine requesters use their contract-assigned client IDs. Sequencer
+    // dispatch is single-command, and each adapter holds its request stable
+    // until the corresponding grant. No host KV/activation client is present.
+    wire [7:0] sram_wr_req = dma_wr_req | compute_wr_req | vector_wr_req | kv_wr_req;
+    wire [71:0] sram_wr_addr = dma_wr_addr | compute_wr_addr | vector_wr_addr | kv_wr_addr;
+    wire [255:0] sram_wr_data = dma_wr_data | compute_wr_data | vector_wr_data | kv_wr_data;
+    wire [11:0] sram_rd_req = dma_rd_req | compute_rd_req | ring_rd_req | vector_rd_req | kv_rd_req;
+    wire [107:0] sram_rd_addr = dma_rd_addr | compute_rd_addr | ring_rd_addr | vector_rd_addr | kv_rd_addr;
+
+    orcus_v2_activation_ring activation_ring (
+        .clk(clk), .rst(rst), .local_valid(ring_local_valid),
+        .local_ready(ring_local_ready), .local_flit(ring_local_flit),
+        .tile_valid(ring_tile_valid), .tile_ready(ring_tile_ready),
+        .tile_flit(ring_tile_flit), .link_valid(ring_link_valid),
+        .link_flit(ring_link_flit), .link_ready(ring_link_ready)
+    );
+
+    orcus_v2_sram_kv local_sram (
+        .clk(clk), .rst(rst),
+        .wr_req(sram_wr_req), .wr_addr(sram_wr_addr), .wr_data(sram_wr_data),
+        .wr_grant(wr_grant), .rd_req(sram_rd_req), .rd_addr(sram_rd_addr),
+        .rd_grant(rd_grant), .rd_client_data(rd_client_data),
+        .collision_fault(collision_fault), .fault_client_id(fault_client_id),
+        .fault_address_bus(fault_address_bus)
+    );
+
+    always @* begin
+        case (engine_descriptor[7:0])
+            8'h01, 8'h08: engine_completed_units = dma_completed_units;
+            8'h02: engine_completed_units = compute_completed_units;
+            8'h03: engine_completed_units = ring_completed_units;
+            8'h04, 8'h05: engine_completed_units = vector_completed_units;
+            8'h06, 8'h07: engine_completed_units = kv_completed_units;
+            default: engine_completed_units = 16'd0;
+        endcase
+    end
+endmodule

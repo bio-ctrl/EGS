@@ -4899,3 +4899,6 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 
 
 > **EGS-0090 / TOP VECTOR CYCLE COUNTS EXPOSED IN CI LOGS (2026-12-05 UTC):** Updated `tests/test_orcus_v2_top_vector.py` (commit `67d404c2fe5b969441ab3dd684905e3738b324a7`) to print the simulator's successful `TOP_VECTOR_CYCLES` records into the CI log after each sequence-length case, while retaining the 512-cycle assertion and all bit-exact DMA golden checks. This is a test observability change only; it does not change RTL or watchdog behavior. Exact-head rerun pending.
+
+
+> **EGS-0090 / STANDALONE AND TOP VECTOR CYCLE COUNTS MADE VISIBLE (2026-12-05 UTC):** Added successful top-level vector cycle logging to `tests/test_orcus_v2_top_vector.py` (commit `e4678f7d50905ce9e94f4f1994cedab30fa736da`) and confirmed the standalone vector-wrapper regression already prints its simulator cycle output in CI. The top-level test now emits a `TOP_VECTOR_CYCLES` record at the vector completion edge. Latest branch head after both test-only updates: `18e3135c1238b1817d968808396b7c11c863666c`. Exact-head rerun pending.

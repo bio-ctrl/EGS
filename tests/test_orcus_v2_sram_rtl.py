@@ -103,7 +103,6 @@ module tb;
                 $fatal(1, "aborted token incorrectly became prefix-readable");
             $display("PASS M11 KV append abort masking and invalid-token suppression");
             $finish;
-        end
         end else if ($test$plusargs("ABORT_BEAT1")) begin
             @(negedge clk); rst=0;
             append_index=8'd10; append_k=64'h2122232425262728;

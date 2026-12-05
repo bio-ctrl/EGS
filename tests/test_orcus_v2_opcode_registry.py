@@ -13,10 +13,10 @@ TB=r"""`timescale 1ns/1ps
 module tb;
   reg clk=0; always #5 clk=~clk;
   reg rst=1, host_valid=0, dispatch_ready=0;
-  reg [63:0] descriptor=0;
+  reg [319:0] descriptor=0;
   wire [255:0] mask;
   wire host_ready, host_error, dispatch_valid, busy;
-  wire [63:0] dispatch_descriptor;
+  wire [319:0] dispatch_descriptor;
   wire [2:0] queued;
   orcus_v2_opcode_registry registry(.allow_mask(mask));
   orcus_v2_microsequencer dut(
@@ -32,7 +32,12 @@ module tb;
       $fatal(1,"opcode registry mask mismatch");
     repeat(2) @(posedge clk);
     @(negedge clk); rst=0;
-    descriptor={20'd0,4'd1,10'd1,11'd2,11'd1,8'h01};
+    descriptor=320'd0;
+    descriptor[7:0]=8'h01; descriptor[15:8]=8'd2;
+    descriptor[19:16]=4'h1; descriptor[35:20]=16'd1;
+    descriptor[60:45]=16'h0077;
+    descriptor[127:64]={2'b01,62'h1000};
+    descriptor[191:128]={2'b00,62'd0};
     host_valid=1;
     @(posedge clk); #1; host_valid=0;
     if(!dispatch_valid || queued!==1 || dispatch_descriptor!==descriptor)

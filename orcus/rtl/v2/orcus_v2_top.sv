@@ -17,6 +17,14 @@ module orcus_v2_top (
     input  wire [319:0] host_descriptor,
     output wire         host_error,
 
+    // Initialization-only SRAM write aperture. It is permanently locked after
+    // the first accepted descriptor; no host KV/activation access exists in-run.
+    input  wire         init_enable,
+    input  wire         init_valid,
+    output wire         init_ready,
+    input  wire [10:0]  init_global_word_addr,
+    input  wire [31:0]  init_data,
+
     output wire         dma_ar_valid,
     input  wire         dma_ar_ready,
     output wire [61:0]  dma_ar_addr,
@@ -61,6 +69,27 @@ module orcus_v2_top (
     output wire [79:0]  ring_result
 );
     wire [319:0] engine_descriptor;
+    wire sequencer_host_ready;
+    reg inference_started;
+    wire init_window = init_enable && !inference_started &&
+                       (state_debug == 4'd1) && !host_valid;
+    wire [1:0] init_bank = init_global_word_addr[10:9];
+    wire [2:0] init_write_client = {init_bank,1'b1};
+    wire [7:0] init_wr_req;
+    wire [71:0] init_wr_addr;
+    wire [255:0] init_wr_data;
+    assign init_wr_req = (init_valid && init_window) ? (8'b1 << (init_bank*2 + 1)) : 8'd0;
+    assign init_wr_addr = (init_valid && init_window) ?
+        (72'd0 | ({{63{1'b0}},init_global_word_addr[8:0]} << ((init_bank*2 + 1)*9))) : 72'd0;
+    assign init_wr_data = (init_valid && init_window) ?
+        (256'd0 | ({{224{1'b0}},init_data} << ((init_bank*2 + 1)*32))) : 256'd0;
+    assign init_ready = init_window && init_valid && wr_grant[init_bank*2 + 1];
+    assign host_ready = sequencer_host_ready && !init_enable;
+
+    always @(posedge clk) begin
+        if (rst) inference_started <= 1'b0;
+        else if (host_valid && host_ready) inference_started <= 1'b1;
+    end
 
     wire weight_load_req, weight_load_ready, weight_load_done, weight_load_error;
     wire compute_req, compute_ready, compute_done, compute_error;
@@ -104,7 +133,7 @@ module orcus_v2_top (
     // the complete 320-bit command atomically and has no host SRAM/KV aperture.
     orcus_v2_sequencer sequencer (
         .clk(clk), .rst(rst),
-        .host_valid(host_valid), .host_ready(host_ready),
+        .host_valid(host_valid && !init_enable), .host_ready(sequencer_host_ready),
         .host_descriptor(host_descriptor), .host_error(host_error),
         .engine_descriptor(engine_descriptor),
         .weight_load_req(weight_load_req), .weight_load_ready(weight_load_ready),
@@ -249,9 +278,9 @@ module orcus_v2_top (
     // engine requesters use their contract-assigned client IDs. Sequencer
     // dispatch is single-command, and each adapter holds its request stable
     // until the corresponding grant. No host KV/activation client is present.
-    wire [7:0] sram_wr_req = dma_wr_req | compute_wr_req | vector_wr_req | kv_wr_req;
-    wire [71:0] sram_wr_addr = dma_wr_addr | compute_wr_addr | vector_wr_addr | kv_wr_addr;
-    wire [255:0] sram_wr_data = dma_wr_data | compute_wr_data | vector_wr_data | kv_wr_data;
+    wire [7:0] sram_wr_req = dma_wr_req | compute_wr_req | vector_wr_req | kv_wr_req | init_wr_req;
+    wire [71:0] sram_wr_addr = dma_wr_addr | compute_wr_addr | vector_wr_addr | kv_wr_addr | init_wr_addr;
+    wire [255:0] sram_wr_data = dma_wr_data | compute_wr_data | vector_wr_data | kv_wr_data | init_wr_data;
     wire [11:0] sram_rd_req = dma_rd_req | compute_rd_req | ring_rd_req | vector_rd_req | kv_rd_req;
     wire [107:0] sram_rd_addr = dma_rd_addr | compute_rd_addr | ring_rd_addr | vector_rd_addr | kv_rd_addr;
 

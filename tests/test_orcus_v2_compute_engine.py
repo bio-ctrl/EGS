@@ -125,8 +125,8 @@ class OrcusV2ComputeEngineTests(unittest.TestCase):
         tb_text = (TB.replace("INIT_WORDS", sv_init_words())
                      .replace("DESC_ALL_HEX", f"{DESC_ALL:080x}")
                      .replace("DESC_MASKED_HEX", f"{DESC_MASKED:080x}")
-                     .replace("READ_ALL", sv_read_checks(EXPECTED, 200))
-                     .replace("READ_MASKED", sv_read_checks(EXPECTED_MASKED, 204)))
+                     .replace("READ_ALL", sv_read_checks(EXPECTED, 488))
+                     .replace("READ_MASKED", sv_read_checks(EXPECTED_MASKED, 492)))
         with tempfile.TemporaryDirectory() as temp:
             p = Path(temp); tb, sim = p / "tb.sv", p / "sim.out"
             tb.write_text(tb_text)

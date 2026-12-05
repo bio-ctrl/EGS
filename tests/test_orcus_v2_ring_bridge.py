@@ -1,7 +1,7 @@
 # PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
 # Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
 # No open-source or public redistribution license is granted. All rights reserved.
-"""Icarus + Rev 1.3 golden regression for raw and 80-bit activation-ring packets."""
+"""Icarus + Rev 1.4 golden regression for raw and 80-bit activation-ring packets."""
 from __future__ import annotations
 import shutil, subprocess, tempfile, unittest
 from pathlib import Path
@@ -17,13 +17,13 @@ RESULTS = (-1, 0x12345, -524288, 524287)
 RESULT_WORDS = (0xFFFFFFFF, 0x00012345, 0xFFF80000, 0x0007FFFF)
 RESULT_PACKED = sum((v & ((1 << 20) - 1)) << (20 * i) for i, v in enumerate(RESULTS))
 RAW_DESC = encode_descriptor_v2(0x03, 0x1, 3,
-    ((0, 2048), (0, 0), (0, 0), (0, 0)), op_arg0=2, descriptor_tag=0x3301)
+    ((0, 3500), (0, 0), (0, 0), (0, 0)), op_arg0=2, descriptor_tag=0x3301)
 RESULT_DESC = encode_descriptor_v2(0x03, 0x2, 4,
-    ((0, 2064), (0, 0), (0, 0), (0, 0)), op_arg0=3, op_arg1=1,
+    ((0, 4000), (0, 0), (0, 0), (0, 0)), op_arg0=3, op_arg1=1,
     descriptor_tag=0x3302)
 
 def init_writes() -> str:
-    words = list(enumerate(RAW_WORDS, start=0)) + list(enumerate(RESULT_WORDS, start=4))
+    words = list(enumerate(RAW_WORDS, start=363)) + list(enumerate(RESULT_WORDS, start=488))
     return "\n    ".join(f"write_bank1(9'd{row},32'h{word:08x});" for row, word in words)
 
 TB = r"""module tb;

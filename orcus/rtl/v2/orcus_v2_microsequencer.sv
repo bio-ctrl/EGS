@@ -16,7 +16,7 @@ module orcus_v2_microsequencer #(
     output wire        host_error,
     output wire        dispatch_valid,
     input  wire        dispatch_ready,
-    output wire [63:0] dispatch_descriptor,
+    output wire [319:0] dispatch_descriptor,
     output wire [2:0]  queued_descriptors,
     output wire        busy
 );

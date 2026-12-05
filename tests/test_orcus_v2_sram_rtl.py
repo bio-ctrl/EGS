@@ -87,7 +87,7 @@ module tb;
             @(posedge clk); #1;
             $display("PASS M11 collision fault and fail-closed grant suppression");
             $finish;
-        end else if ($test$plusargs("ABORT")) begin
+        end else if ($test$plusargs("ABORT_FIRST_BEAT")) begin
             @(negedge clk); rst=0;
             append_index=8'd9; append_k=64'h0102030405060708;
             append_v=64'h1112131415161718; append_valid=1;
@@ -202,7 +202,7 @@ class OrcusV2SramRTLTests(unittest.TestCase):
             tb, sim = p / "tb.sv", p / "sim.out"
             tb.write_text(TB)
             self._compile(sim, tb)
-            result = subprocess.run(["vvp", str(sim), "+ABORT"], cwd=ROOT,
+            result = subprocess.run(["vvp", str(sim), "+ABORT_FIRST_BEAT"], cwd=ROOT,
                                     text=True, capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn("PASS M11 KV append abort masking and invalid-token suppression",

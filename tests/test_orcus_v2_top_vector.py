@@ -236,13 +236,17 @@ def build_tb(case: dict) -> str:
     body = []
     for row, value in case["init"]:
         body.append(f"init_word(9'd{row},32'h{value:08x});")
-    expected = []
-    for i, value in enumerate(case["softmax_words"]):
-        expected.append(f'if(observed[{i}] !== 32\\'h{value:08x}) $fatal(1,"SOFTMAX DMA golden mismatch word {i}");')
-    for i, value in enumerate(case["rms_words"]):
-        expected.append(f'if(observed[{i}] !== 32\\'h{value:08x}) $fatal(1,"RMSNORM DMA golden mismatch word {i}");')
-    tb = TB.replace("INIT_WORDS", "\n    ".join(body))
-    tb = tb.replace("EXPECT_WORDS", "\n      ".join(expected))
+    softmax_expected = [
+        f"if(observed[{i}] !== 32'h{value:08x}) $fatal(1,\"SOFTMAX DMA golden mismatch word {i}\");"
+        for i, value in enumerate(case["softmax_words"])
+    ]
+    rms_expected = [
+        f"if(observed[{i}] !== 32'h{value:08x}) $fatal(1,\"RMSNORM DMA golden mismatch word {i}\");"
+        for i, value in enumerate(case["rms_words"])
+    ]
+    tb = TB.replace("INIT_WORDS", "\\n    ".join(body))
+    tb = tb.replace("EXPECT_SOFTMAX_WORDS", "\\n        ".join(softmax_expected))
+    tb = tb.replace("EXPECT_RMS_WORDS", "\\n        ".join(rms_expected))
     replacements = {
         "SOFTMAX_DESC": f"{case['softmax_desc']:080x}",
         "SOFTMAX_WB": f"{case['softmax_wb']:080x}",

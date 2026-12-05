@@ -190,6 +190,7 @@ class OrcusV2VectorWrapperTests(unittest.TestCase):
                 ["vvp", str(sim_path)], cwd=ROOT, text=True, capture_output=True, check=False,
             )
             self.assertEqual(run_result.returncode, 0, run_result.stdout + run_result.stderr)
+            print(run_result.stdout, end="")
             self.assertIn("PASS Rev 1.4 vector SRAM wrapper", run_result.stdout)
             cycles = [int(value) for value in re.findall(r"cycles=(\d+)", run_result.stdout)]
             self.assertEqual(len(cycles), 6, run_result.stdout)

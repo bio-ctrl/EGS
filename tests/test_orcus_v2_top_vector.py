@@ -200,11 +200,15 @@ TB = r"""module tb;
     end
   endtask
 
-  task expect_observed(input integer base,input integer count);
+  task expect_observed(input integer count,input integer rms_mode);
     begin
       if(observed_count !== count)
         $fatal(1,"DMA readback count mismatch got=%0d expected=%0d",observed_count,count);
-      EXPECT_WORDS
+      if(rms_mode==0) begin
+        EXPECT_SOFTMAX_WORDS
+      end else begin
+        EXPECT_RMS_WORDS
+      end
       observed_count=0;
     end
   endtask
@@ -215,10 +219,10 @@ TB = r"""module tb;
     INIT_WORDS
     submit_wait(320'hSOFTMAX_DESC,16'hTAG_SM,8'h04);
     submit_wait(320'hSOFTMAX_WB,16'hTAG_SMWB,8'h08);
-    expect_observed(0,SOFTMAX_COUNT);
+    expect_observed(SOFTMAX_COUNT,0);
     submit_wait(320'hRMS_DESC,16'hTAG_RMS,8'h05);
     submit_wait(320'hRMS_WB,16'hTAG_RMSWB,8'h08);
-    expect_observed(0,RMS_COUNT);
+    expect_observed(RMS_COUNT,1);
     if(fault_valid || host_error) $fatal(1,"unexpected top-level vector fault");
     $display("PASS top-level SOFTMAX/RMSNORM length=LEN full-Bank1 and DMA golden readback");
     $finish;

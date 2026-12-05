@@ -4755,3 +4755,6 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 
 
 > **EGS-0085 / RING BRIDGE FIRST Icarus REGRESSION BLOCKED BY TESTBENCH UNDECLARED WRITE BUS (2026-12-04 UTC):** Exact-source push Run #265 / ID `47470689094` on branch head `b0029358eb461d744392cfa4e21b25c27e6e23ec` failed only while elaborating the new ring testbench: its SRAM bus OR-combine referenced `dma_wr_req`, `dma_wr_addr` and `dma_wr_data` without declaring/tieing off those unused bridge write signals. The ring bridge itself has no SRAM write port, so the testbench should tie those terms to zero and use only its external initialization writer. Compileall, Yosys accumulator SAT and all 31 M10 tests passed; existing 36 ORCUS v2 tests passed. This is a testbench wiring defect, not a ring functional result. Ring bridge remains unverified pending correction and exact-head rerun. PR #64 remains Draft/open/unmerged; PR #50 untouched; NEM isolated; Ceres untouched; no force-push or merge.
+
+
+> **EGS-0085 / RING TESTBENCH WRITE-BUS TIE-OFF CORRECTED (2026-12-04 UTC):** Corrected `tests/test_orcus_v2_ring_bridge.py` to tie the unused DMA write-request/address/data vectors to zero; the bridge uses only SRAM read client 2 and has no write port. Correction commit: `feba4616aa3565bb5e143cd7141a4b548fe863ef`. No synthesizable RTL changed. Exact-head Icarus rerun pending.

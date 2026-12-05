@@ -70,7 +70,7 @@ module orcus_v2_kv_engine (
         .clk(clk), .rst(rst),
         .append_valid(state == ST_APPEND), .append_ready(ctrl_append_ready),
         .append_token_index(token_index_q), .abort_append(abort_append),
-        .invalidate_token(|collision_fault), .invalidate_token_index(token_index_q),
+        .invalidate_token(abort_append), .invalidate_token_index(token_index_q),
         .append_k_data(append_k_q), .append_v_data(append_v_q),
         .append_done(ctrl_append_done),
         .prefix_req_valid(prefix_valid && prefix_ready),
@@ -134,7 +134,10 @@ module orcus_v2_kv_engine (
             prefix_done <= 0;
             error <= 0;
 
-            case (state)
+            if ((|collision_fault) && append_active) begin
+                state <= ST_IDLE;
+                error <= 1;
+            end else case (state)
                 ST_IDLE: begin
                     if (append_valid && append_ready) begin
                         token_index_q <= descriptor[43:36];

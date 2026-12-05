@@ -180,6 +180,14 @@ TB = r"""module tb;
       $display("TRACE compute_accept desc=%h",dut.engine_descriptor);
     if(!rst && dut.compute_done)
       $display("TRACE compute_done units=%0d error=%b",dut.compute_completed_units,dut.compute_error);
+    if(!rst && dut.vector_cmd_valid && dut.vector_cmd_ready)
+      $display("TRACE vector_accept opcode=%h sm_valid=%b rms_valid=%b descriptor=%h",
+        dut.engine_descriptor[7:0],dut.vector_wrapper.sm_descriptor_valid,
+        dut.vector_wrapper.rms_descriptor_valid,dut.engine_descriptor);
+    if(!rst && (dut.vector_done_i || dut.vector_error_i))
+      $display("TRACE vector_terminal done=%b error=%b sm_done=%b sm_error=%b rms_done=%b rms_error=%b",
+        dut.vector_done_i,dut.vector_error_i,dut.vector_wrapper.sm_done,dut.vector_wrapper.sm_error,
+        dut.vector_wrapper.rms_done,dut.vector_wrapper.rms_error);
   end
 
   always @(negedge clk) begin
@@ -237,7 +245,13 @@ TB = r"""module tb;
       end
       if(completion_record[15:0] !== tag || completion_record[23:16] !== opcode ||
          completion_record[25:24] !== 0 || completion_record[31:26] !== 0)
-        $fatal(1,"top completion/fault mismatch opcode=%h record=%h",opcode,completion_record);
+        begin
+          $display("DBG completion opcode=%h record=%h wrapper_state=%0d sm_valid=%b rms_valid=%b sm_done=%b sm_error=%b rms_done=%b rms_error=%b",
+            opcode,completion_record,dut.vector_wrapper.state,dut.vector_wrapper.sm_descriptor_valid,
+            dut.vector_wrapper.rms_descriptor_valid,dut.vector_wrapper.sm_done,dut.vector_wrapper.sm_error,
+            dut.vector_wrapper.rms_done,dut.vector_wrapper.rms_error);
+          $fatal(1,"top completion/fault mismatch opcode=%h record=%h",opcode,completion_record);
+        end
       @(negedge clk); completion_ready=1;
       @(posedge clk); #1; completion_ready=0;
     end

@@ -67,7 +67,7 @@ class DescriptorQueueTests(unittest.TestCase):
       self.assertEqual(c.returncode,0,c.stdout+c.stderr)
       r=subprocess.run(["vvp",str(sim)],cwd=ROOT,text=True,capture_output=True)
       self.assertEqual(r.returncode,0,r.stdout+r.stderr)
-      self.assertIn("PASS M11.3 bounded descriptor queue",r.stdout)
+      self.assertIn("PASS M11.4 320-bit descriptor queue",r.stdout)
 
   def test_microsequencer_holds_dispatch_until_ready(self):
     tb_text=r"""`timescale 1ns/1ps
@@ -116,6 +116,6 @@ endmodule
       self.assertEqual(c.returncode,0,c.stdout+c.stderr)
       r=subprocess.run(["vvp",str(sim)],cwd=ROOT,text=True,capture_output=True)
       self.assertEqual(r.returncode,0,r.stdout+r.stderr)
-      self.assertIn("PASS M11.3 microsequencer dispatch",r.stdout)
+      self.assertIn("PASS M11.4 microsequencer dispatch",r.stdout)
 
 if __name__=="__main__": unittest.main()

@@ -17,7 +17,7 @@ TB = r"""`timescale 1ns/1ps
 module tb;
     reg clk = 0;
     always #5 clk = ~clk;
-    reg rst = 1;
+    reg rst = 1, flush = 0;
     reg host_valid = 0;
     wire host_ready;
     reg [319:0] host_descriptor = 0;
@@ -28,7 +28,7 @@ module tb;
     wire [2:0] occupancy;
 
     orcus_v2_descriptor_queue dut(
-        .clk(clk), .rst(rst), .host_valid(host_valid),
+        .clk(clk), .rst(rst), .flush(flush), .host_valid(host_valid),
         .host_ready(host_ready), .host_descriptor(host_descriptor),
         .host_error(host_error), .command_valid(command_valid),
         .command_ready(command_ready), .command_descriptor(command_descriptor),
@@ -122,6 +122,13 @@ module tb;
             send_desc(make_desc(8'h08,0,16'd1,0,0,16'h0016,
                 {2'b00,62'd2048},{2'b10,62'h4000},0,0),0);
         end
+        // Queue flush is the sequencer's sticky-ERROR cancellation mechanism.
+        send_desc(make_desc(8'h01,4'h1,16'd1,0,0,16'h0020,
+            {2'b01,62'h1000},{2'b00,62'd0},0,0),1);
+        @(negedge clk); flush=1;
+        @(posedge clk); #1; flush=0;
+        if(occupancy !== 3'd0 || command_valid !== 1'b0)
+            $fatal(1, "ERROR flush did not discard queued descriptors");
         $display("PASS M11 Rev 1.3 320-bit descriptor queue validation and atomic FIFO");
         $finish;
     end

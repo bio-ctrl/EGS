@@ -2,7 +2,7 @@
 
 # ORCUS v2 M11.0 — Inherited Contract and Open Interface Register
 
-**Status:** PARTIALLY FROZEN — inherited M6/M7/M8 arithmetic and M4.2 SRAM-port semantics recorded; new M11 packet/descriptor and multi-client arbitration contracts remain OPEN.
+**Status:** REVISION 1.3 FROZEN AT SPECIFICATION LEVEL — inherited M6/M7/M8 arithmetic, Rev 1.2 watchdog/fault/FSM policy, and the 320-bit descriptor-v2 execution interface are normative. Implementation and verification remain separate gates.
 **Parent specification:** docs/ORCUS_V2_ARCHITECTURE_SPEC.md (M10.6).
 **Rule:** A precedent is normative only within the exact behavior it implements. Do not extrapolate a single-client memory interface into an unvalidated multi-client arbiter.
 
@@ -290,3 +290,119 @@ The state topology and global fault preemption are frozen. The selected-engine r
 This subsection resolves the earlier EGS-0077 two-bit `fault_client` field, which cannot represent both masters involved in a collision. The sticky first-fault register uses `fault_client_id[2:0]` for collision records, with the exact per-bank encoding from §9.1: `{write_client_id, read_client_id[1:0]}`. This three-bit field supersedes the earlier `fault_client[1:0]` proposal for collision diagnostics. The selected collision bank is retained in `fault_bank[1:0]`; the global address is `{fault_bank, fault_address_bus[bank*18 +: 9]}` (read-address half). Since a reported collision requires read and write addresses to be equal, this is the common offending global word address.
 
 If multiple bits of `collision_fault[3:0]` are asserted on the same sample edge, the sequencer selects the lowest-numbered bank (bank 0 has highest capture priority, then 1, 2, 3). It captures that bank's three-bit client ID and common address atomically with the collision code and current opcode. The selected per-bank diagnostic slices must be sampled on the same rising edge as the fault vector. Later faults cannot overwrite the first-fault record until synchronous reset.
+
+
+## 10. M11 contract revision 1.3 — 320-bit descriptor v2 and execution-interface freeze (2026-12-05)
+
+**Architectural-owner approval:** The architectural owner explicitly approved the 320-bit descriptor-v2 direction, consisting of a 64-bit common header and four 64-bit tagged address slots. This revision supersedes §7.4's 64-bit v1 descriptor for M11 execution. The v1 encoder/layout is retained as historical compatibility documentation only; the M11.4 v2 queue accepts only version 2. There is no implicit v1-to-v2 reinterpretation and no indirect-parameter-record mode.
+
+### 10.1 Exact 320-bit wire layout
+
+The descriptor is one unsigned 320-bit little-endian bit vector. The header is bits [63:0]. Slot 0 is [127:64], slot 1 [191:128], slot 2 [255:192], and slot 3 [319:256]. Within each 64-bit slot, bits [63:62] are address_space and bits [61:0] are an unsigned byte_address.
+
+**Header:**
+
+| Bits | Width | Field | Normative value/meaning |
+|---|---:|---|---|
+| [7:0] | 8 | opcode | Exactly one registered opcode 0x01–0x08 |
+| [15:8] | 8 | descriptor_version | Exactly 2 |
+| [19:16] | 4 | tile_mask | Operation-specific rules in §10.3 |
+| [35:20] | 16 | length | Opcode-specific units in §10.3; nonzero |
+| [43:36] | 8 | op_arg0 | Opcode-specific scalar |
+| [44] | 1 | op_arg1 | Opcode-specific one-bit scalar |
+| [60:45] | 16 | descriptor_tag | Host correlation tag; not required to be unique across time, but must not be reused while outstanding |
+| [63:61] | 3 | flags | Must be zero; nonzero is rejected |
+
+**Address-space tags:**
+
+- `00`: local ORCUS SRAM byte address. Address must be 4-byte aligned and less than 8,192; every accessed byte must remain within the permitted bank/region and the 8,192-byte logical aperture.
+- `01`: external host/DRAM IOVA byte address. Address must be 4-byte aligned and addition of the transfer span must not overflow the unsigned 62-bit address. The platform IOMMU/host boundary resolves IOVA; the descriptor is not a physical address.
+- `10`: MMIO tag reserved for a separately versioned control-aperture contract. All eight M11 data opcodes reject MMIO slots.
+- `11`: invalid; reject.
+- Every slot unused by the opcode must be exactly 64'h0. Required slots must carry the address-space tag stated in §10.3. No operation may silently reinterpret a tag.
+
+### 10.2 Local SRAM translation and region permissions
+
+For a local byte address (A), first require (A mod 4 = 0), then compute global_word = A >> 2, bank = global_word[10:9], row = global_word[8:0]. The byte aperture is [0,8192); bank 0 occupies [0,2048), bank 1 [2048,4096), bank 2 [4096,6144), bank 3 [6144,8192).
+
+- Bank 0 [0,576) is the assigned weight region. [576,2048) is reserved and inaccessible to v2 opcodes.
+- Bank 1 [2048,3072) is the 1,024-byte M11 working region for activations, ring payloads, vector operands/results and staging. [3072,4096) is reserved and inaccessible to v2 opcodes.
+- Bank 2 [4096,6144) is the K-cache plane, token (t) at byte address 4096 + 8t, two 32-bit words per token.
+- Bank 3 [6144,8192) is the V-cache plane, token (t) at byte address 6144 + 8t, two 32-bit words per token.
+- A span is valid only if its exclusive end is within the same permitted region. No cross-bank or cross-region span is legal for an individual slot. Arithmetic is performed in at least 64 bits before bounds comparison; wraparound is invalid.
+- Multi-slot read/write spans must not overlap unless an opcode explicitly defines in-place operation. None of opcodes 0x01–0x08 defines in-place operation, so overlapping operand/output spans are rejected.
+
+### 10.3 Normative opcode slot, scalar, tile and length mapping
+
+All byte spans below use checked 64-bit arithmetic. “Unused” means the entire slot is zero. For each opcode, all unspecified scalar fields are zero.
+
+| Opcode | Slot 0 | Slot 1 | Slot 2 | Slot 3 | Scalars / tile mask | Length and limits |
+|---|---|---|---|---|---|---|
+| 0x01 WEIGHT_LOAD | External IOVA source | Local Bank-0 destination | unused | unused | tile_mask nonzero; op_arg0=0; op_arg1=0 | 1–144 32-bit words; source/destination span = 4×length bytes; tile_mask identifies consumers of the shared resident weight block, not replication |
+| 0x02 COMPUTE | Local Bank-0 weights | Local Bank-1 activations | Local Bank-1 result buffer | unused | tile_mask nonzero; op_arg0=0; op_arg1=0 | 1–36 K rows; each row consumes 16 bytes from each input (one 32-bit word per tile); result is exactly four 32-bit words (16 bytes), one sign-extended signed-20 result per tile |
+| 0x03 RING_TRANSFER | Local Bank-1 payload buffer | unused | unused | unused | tile_mask exactly one injection-tile bit; op_arg0 destination tile 0–3; op_arg1=0 raw 32-bit words or 1 canonical 80-bit compute-result packet | raw mode: 1–256 flits; compute-result mode: exactly 4 flits |
+| 0x04 SOFTMAX | Local Bank-1 signed-32 score vector | Local Bank-1 allowed-mask bitset | Local Bank-1 packed-INT4 probability output | unused | tile_mask=0; op_arg0=0; op_arg1=0 | 1–256 keys; slot spans are 4×length, 4×ceil(length/32), and 4×ceil(length/8) bytes respectively |
+| 0x05 RMSNORM | Local Bank-1 packed-INT4 x | Local Bank-1 packed-INT4 gamma | Local Bank-1 packed-INT4 y | unused | tile_mask=0; op_arg0=0; op_arg1=0 | 1–256 INT4 lanes; each span = 4×ceil(length/8) bytes |
+| 0x06 KV_APPEND | Local Bank-1 K source | Local Bank-1 V source | unused | unused | tile_mask=0; op_arg0=token index 0–255; op_arg1=0 | length exactly 2 32-bit words per plane; each source span is 8 bytes; destination K/V locations are implied by token index in Banks 2/3 |
+| 0x07 KV_PREFIX_READ | Local Bank-1 K destination | Local Bank-1 V destination | unused | unused | tile_mask=0; op_arg0=token index 0–255; op_arg1=prefix_half 0 or 1 | length exactly 1 32-bit word per plane; each destination span is 4 bytes; source K/V locations are implied by token index and prefix_half |
+| 0x08 OUTPUT_WRITEBACK | Local Bank-1 source | External IOVA destination | unused | unused | tile_mask=0; op_arg0=0; op_arg1=0 | 1–256 32-bit words; source/destination span = 4×length bytes |
+
+Additional opcode constraints:
+- 0x01 destination must lie wholly in Bank 0 [0,576); source IOVA and destination are 4-byte aligned.
+- 0x02 weight span is 16×length bytes wholly within Bank 0 [0,576); activation span is 16×length bytes wholly within Bank 1 [2048,3072); result span is 16 bytes wholly within Bank 1. The result buffer is four 32-bit words in tile order 0,1,2,3; each word is the signed-20 accumulator sign-extended to 32 bits.
+- 0x03 slot 0 span is 4×length bytes wholly within Bank 1. Raw mode wraps each word as one 36-bit flit {valid=1,last=(final word),destination=op_arg0,payload=word}. Compute-result mode requires four words in tile order; each word's upper 12 bits must equal sign extension of bit 19. The serializer emits four flits with the same destination and last asserted only on flit 3. The receiver accepts exactly four ordered flits, verifies destination/last/sign extension, and reconstructs packed 80-bit {tile3[19:0],tile2[19:0],tile1[19:0],tile0[19:0]}. Only one ring packet may be in flight; no interleaving is permitted. The four-node ring's ready/valid backpressure and stable-flit-under-stall invariant remain mandatory.
+- 0x04 slot spans must be pairwise non-overlapping and remain in Bank 1. Scores are signed 32-bit; mask bit i is bit i of the mask byte stream, least-significant bit first; output uses eight signed/nonnegative INT4 probability lanes per 32-bit word. Inherited M7/M8 Q0.12 recurrence, rounding and sum-to-seven semantics remain unchanged.
+- 0x05 spans must be pairwise non-overlapping and remain in Bank 1. x and gamma are signed INT4; y is signed INT4; inherited M8 integer RMSNorm rounding/saturation remains unchanged.
+- 0x06 source spans must be pairwise non-overlapping and remain in Bank 1. Append controller writes two K words to Bank 2 and two V words to Bank 3; token-valid is cleared before writes and committed only after all four grants; abort masks both write requests and leaves the token invalid.
+- 0x07 destinations must be distinct, 4-byte aligned Bank-1 words. Prefix reads only valid tokens and returns the selected half-word from both K and V planes.
+- 0x08 source must lie wholly in Bank 1 and destination must be external IOVA. No partial success is reported as success; a failed DMA response produces a failed completion with completed_units reporting only fully acknowledged words.
+
+### 10.4 Compute accumulation and output egress freeze
+
+The compute command processes K rows in ascending address order. Each K row contains four 32-bit weight words and four 32-bit activation words, one word for each tile. The existing 2×2 compute primitive's eight signed-INT4 lane products are summed per tile; the sequencer-side compute wrapper adds each row's signed result into four independent signed 20-bit accumulators. Accumulators are cleared before row 0 and are retained across all K rows. No wrap or saturation is permitted; the golden remains unbounded and RTL range checks must prove no overflow. For one 8-lane row, each tile's exact dot range is [-448,+512]; with K<=36, the total range is [-16,128,+18,432], inside signed 20-bit. After the final row, output egress writes four sign-extended 32-bit words to slot 2 in tile order. Egress is issued through the existing DMA/Weight-Load SRAM write client (client 1), with the descriptor wrapper holding the write request/data stable until grant. The operation completes only after all four result words are granted and committed.
+
+### 10.5 Ring serialization/deserialization freeze
+
+The ring flit remains 36 bits: payload [31:0], destination [33:32], last [34], valid [35]. Ready remains external. Raw mode emits one flit per local 32-bit word. Compute-result mode emits four flits, each carrying one sign-extended 20-bit tile result in its low 32-bit payload; upper 12 payload bits must equal payload[19] sign extension. The receiver reconstructs the 80-bit packed result from four flits in tile order. Since the current ring has no transaction IDs, the sequencer permits one ring packet at a time and does not interleave descriptors. A packet is complete only after the final flit is accepted at the destination tile; all payload and control bits remain stable while stalled.
+
+### 10.6 External DMA master contract
+
+The DMA boundary is platform-neutral and uses 32-bit data beats:
+- Read address channel: ar_valid/ar_ready, 62-bit IOVA, 5-bit burst_words (1–16). Read response: r_valid/r_ready, 32-bit data, r_last, r_error. Exactly one read burst may be outstanding.
+- Write address channel: aw_valid/aw_ready, 62-bit IOVA, 5-bit burst_words (1–16). Write data: w_valid/w_ready, 32-bit data, w_last. Write response: b_valid/b_ready, b_error. Exactly one write burst may be outstanding.
+- Addresses are 4-byte aligned; a burst may not cross a 4-KiB boundary. Responses are consumed exactly once. Any response error aborts the descriptor and reports a DMA error; no unacknowledged write is reported complete. Request address/length/data remain stable while valid && !ready.
+- DMA requests are split into bursts of at most 16 words. No physical-address assumption, cache-coherency guarantee, AXI protocol claim or platform IOMMU implementation is implied; a platform adapter must implement the contract.
+- Cancellation stops new bursts and drains any accepted response before retiring a failed/cancelled descriptor. No automatic retry.
+
+### 10.7 Unified vector command/response contract
+
+Softmax and RMSNorm wrappers expose a common command shell: cmd_valid, cmd_ready, cmd_opcode (0x04/0x05), cmd_length, operand addresses, result address; busy, done, error; and a single result-commit indication. Acceptance occurs only on cmd_valid && cmd_ready. cmd_ready is high only while idle; command fields remain stable until acceptance. After acceptance, the wrapper owns operand capture/read sequencing and output commit; done pulses for one cycle only after all result words have been committed. error pulses for one cycle on invalid engine input or arithmetic integrity failure and is fatal when raised after a descriptor has been accepted. The wrapper must be designed to complete within the fixed 512-cycle watchdog class for the maximum allowed lengths; the current iterative vector RTL is not thereby certified to meet this bound and must be reworked/validated before integration. Existing start/busy/done/error modules are primitive arithmetic engines, not yet compliant unified wrappers.
+
+### 10.8 Descriptor queue and host submission compatibility
+
+The v2 queue is four entries deep, each entry exactly 320 bits. Host submission is atomic: host_valid && host_ready captures all 320 bits on one rising edge; host_ready is low only when all four entries are occupied. command_valid/command_ready dequeue the complete 320-bit descriptor. The host must hold the entire descriptor stable while host_valid && !host_ready. Queue reset clears pointers/count/status, not SRAM. The queue accepts descriptor_version=2 only; v1 64-bit descriptors are unsupported on this port and must be rejected by the host software/driver before submission. There is no implicit zero-extension, truncation or indirect parameter record. Queue-side validation checks version, opcode, reserved flags, required/unused slot tags, alignment, overflow, opcode-specific lengths/scalars/tile masks, region permissions and pairwise overlap before enqueue. A rejected submission is not accepted and pulses host_error for one cycle; no engine side effect occurs.
+
+### 10.9 Completion record and retirement contract
+
+Every descriptor accepted into the execution queue produces exactly one 64-bit completion record. Completion output is completion_valid/completion_ready; the producer holds valid and all record bits stable until handshake. Record layout:
+
+| Bits | Width | Field |
+|---|---:|---|
+| [15:0] | 16 | descriptor_tag |
+| [23:16] | 8 | opcode |
+| [25:24] | 2 | status: 0 success, 1 rejected after dequeue, 2 execution fault, 3 cancelled |
+| [31:26] | 6 | error_code: 0 none, 1 collision, 2 timeout, 3 internal integrity, 4 DMA response, 5 engine error, 6 descriptor-local semantic rejection |
+| [47:32] | 16 | completed_units in the opcode's declared length unit |
+| [58:48] | 11 | fault_global_word_addr; zero unless error_code=1 |
+| [60:59] | 2 | fault_bank; zero unless error_code=1 |
+| [63:61] | 3 | fault_client_id; zero unless error_code=1 |
+
+The completion FIFO is four entries deep. RETIRE waits for completion FIFO space; the completion record is enqueued once and never duplicated. A descriptor rejected at host submission by queue validation was never accepted and is reported by host_error, not by a completion record. A descriptor dequeued and rejected by sequencer semantic revalidation produces one status=1 record. A successful descriptor produces status=0 only after all required output writes/commits. An execution fatal produces status=2 for the active descriptor, preserves Rev 1.2 sticky first-fault diagnostics and enters sticky ERROR; queued but unissued descriptors are cancelled and do not receive success records. Reset clears control/queue/completion validity and first-fault metadata, not SRAM contents.
+
+### 10.10 Watchdog, fault and FSM integration
+
+Revision 1.2 §§9.1–9.6 remain normative and unchanged: the exact nine-state topology, first-fault-wins diagnostics, lowest-numbered collision-bank selection, fault codes, and fixed thresholds/counting semantics remain in force. The active execution watchdog starts on the first engine-acceptance edge and counts active execution edges until completion; RESOURCE_WAIT and RETIRE backpressure are not counted. Completion on the Nth threshold edge wins over timeout. The operation maximums in §10.3 and bounded DMA bursts are selected to fit the fixed watchdog classes; vector wrapper implementation must demonstrate that bound before it can be connected. Collision sampled during any active execution phase preempts normal progression and enters sticky ERROR on that edge.
+
+### 10.11 Freeze and evidence status
+
+**M11 contract revision 1.3 is FROZEN at the specification level** for the 320-bit descriptor, all eight opcode slot/length/scalar mappings, address-space tags, local SRAM translation/permissions, compute accumulation/egress, 80-bit ring serialization/deserialization, DMA channels, unified vector command/response, 320-bit queue/host compatibility, completion record/retirement, and Rev 1.2 watchdog/fault/FSM integration. This is an architectural contract freeze, not implementation completion. The queue RTL, golden model, vector wrappers, DMA, operation engines, autonomous sequencer and integrated top must each be implemented and tested against this contract. No autonomous sequencer, end-to-end top, physical bring-up or performance claim is made by this revision.

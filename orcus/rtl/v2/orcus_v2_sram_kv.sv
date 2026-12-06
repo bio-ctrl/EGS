@@ -575,7 +575,7 @@ module orcus_v2_kv_append_prefix (
     wire effective_abort = append_active && (abort_append || invalidate_active_token);
     wire prefix_token_invalidating = (invalidate_token && (invalidate_token_index == prefix_index_q)) || (append_valid && append_ready && (append_token_index == prefix_index_q)) || (effective_abort && (append_index_q == prefix_index_q));
     assign append_ready = (append_state == APP_IDLE) && !abort_append &&
-                          !vrow_lock_pending &&
+                          !vrow_lock_pending && !krow_lock_pending &&
                           !(invalidate_token && (invalidate_token_index == append_token_index));
     assign prefix_req_ready = !prefix_active && token_valid[prefix_token_index] && !(invalidate_token && (invalidate_token_index == prefix_token_index)) && !(append_valid && append_ready && (append_token_index == prefix_token_index));
 

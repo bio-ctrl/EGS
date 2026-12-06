@@ -52,6 +52,10 @@ module orcus_v2_sequencer #(
     input  wire         output_writeback_ready,
     input  wire         output_writeback_done,
     input  wire         output_writeback_error,
+    output wire         postprocess_req,
+    input  wire         postprocess_ready,
+    input  wire         postprocess_done,
+    input  wire         postprocess_error,
     input  wire [15:0]  engine_completed_units,
 
     input  wire [3:0]   collision_fault,
@@ -88,6 +92,9 @@ module orcus_v2_sequencer #(
     localparam [7:0] OP_KV_APPEND = 8'h06;
     localparam [7:0] OP_KV_PREFIX_READ = 8'h07;
     localparam [7:0] OP_OUTPUT_WRITEBACK = 8'h08;
+    localparam [7:0] OP_REQUANTIZE_INT4 = 8'h09;
+    localparam [7:0] OP_RESIDUAL_ADD_INT4 = 8'h0A;
+    localparam [7:0] OP_ATTENTION_CONTEXT_MIX = 8'h0B;
 
     reg [3:0] state;
     reg [319:0] active_descriptor;
@@ -171,6 +178,11 @@ module orcus_v2_sequencer #(
                 selected_done = output_writeback_done;
                 selected_error = output_writeback_error;
             end
+            OP_REQUANTIZE_INT4, OP_RESIDUAL_ADD_INT4, OP_ATTENTION_CONTEXT_MIX: begin
+                selected_ready = postprocess_ready;
+                selected_done = postprocess_done;
+                selected_error = postprocess_error;
+            end
             default: begin
                 selected_ready = 1'b0;
                 selected_done = 1'b0;
@@ -189,6 +201,10 @@ module orcus_v2_sequencer #(
     assign kv_append_req = (state == ST_ISSUE) && (active_opcode == OP_KV_APPEND);
     assign kv_prefix_req = (state == ST_ISSUE) && (active_opcode == OP_KV_PREFIX_READ);
     assign output_writeback_req = (state == ST_ISSUE) && (active_opcode == OP_OUTPUT_WRITEBACK);
+    assign postprocess_req = (state == ST_ISSUE) &&
+        ((active_opcode == OP_REQUANTIZE_INT4) ||
+         (active_opcode == OP_RESIDUAL_ADD_INT4) ||
+         (active_opcode == OP_ATTENTION_CONTEXT_MIX));
 
     assign queue_command_ready = (state == ST_IDLE_FETCH) && !fault_valid;
     assign state_debug = state;
@@ -310,7 +326,7 @@ module orcus_v2_sequencer #(
                     ST_VALIDATE: begin
                         if ((active_version != 8'd2) ||
                             (active_opcode < OP_WEIGHT_LOAD) ||
-                            (active_opcode > OP_OUTPUT_WRITEBACK) ||
+                            (active_opcode > OP_ATTENTION_CONTEXT_MIX) ||
                             (active_length == 0) || (active_flags != 0)) begin
                             pending_completion_record <= {
                                 3'd0, 2'd0, 11'd0, 16'd0,
@@ -326,7 +342,10 @@ module orcus_v2_sequencer #(
                     ST_DECODE: begin
                         if ((active_opcode == OP_COMPUTE) ||
                             (active_opcode == OP_SOFTMAX) ||
-                            (active_opcode == OP_RMSNORM))
+                            (active_opcode == OP_RMSNORM) ||
+                            (active_opcode == OP_REQUANTIZE_INT4) ||
+                            (active_opcode == OP_RESIDUAL_ADD_INT4) ||
+                            (active_opcode == OP_ATTENTION_CONTEXT_MIX))
                             watchdog_limit <= 11'd512;
                         else
                             watchdog_limit <= 11'd1024;

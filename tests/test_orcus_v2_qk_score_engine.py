@@ -168,3 +168,4 @@ class OrcusV2QKScoreEngineTests(unittest.TestCase):
                              run_result.stdout + run_result.stderr)
             self.assertIn("PASS Rev 1.5.2 QK_SCORE 256-key", run_result.stdout)
             print(run_result.stdout, end="")
+            print(run_result.stdout, end="")

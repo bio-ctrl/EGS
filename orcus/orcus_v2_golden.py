@@ -558,6 +558,8 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
         probability_bytes = ((length + 7) // 8) * 4
         probabilities = local(0, probability_bytes, LOCAL_REGIONS_V2["working"])
         values = local(1, length * 8, LOCAL_REGIONS_V2["kv_v"])
+        if values & 0x7:
+            raise ValueError("ATTENTION_CONTEXT_MIX V-cache row base must be 8-byte aligned")
         output_bytes = ((op_arg0 + 7) // 8) * 4
         output = local(2, output_bytes, LOCAL_REGIONS_V2["working"])
         require_unused(3)

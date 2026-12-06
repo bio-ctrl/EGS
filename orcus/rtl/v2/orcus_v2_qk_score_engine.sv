@@ -90,7 +90,6 @@ module orcus_v2_qk_score_engine (
         reg signed [15:0] raw_dot;
         reg signed [31:0] numerator;
         reg signed [31:0] scaled;
-        reg [15:0] denom_q8;
         reg [31:0] magnitude;
         reg [31:0] rounded_magnitude;
         integer lane;
@@ -105,28 +104,28 @@ module orcus_v2_qk_score_engine (
                 end
             end
 
-            case (feature_count)
-                5'd1: denom_q8=16'd256;
-                5'd2: denom_q8=16'd362;
-                5'd3: denom_q8=16'd443;
-                5'd4: denom_q8=16'd512;
-                5'd5: denom_q8=16'd572;
-                5'd6: denom_q8=16'd627;
-                5'd7: denom_q8=16'd677;
-                5'd8: denom_q8=16'd724;
-                5'd9: denom_q8=16'd768;
-                5'd10: denom_q8=16'd809;
-                5'd11: denom_q8=16'd849;
-                5'd12: denom_q8=16'd886;
-                5'd13: denom_q8=16'd923;
-                5'd14: denom_q8=16'd957;
-                5'd15: denom_q8=16'd991;
-                default: denom_q8=16'd1024;
-            endcase
-
             numerator = $signed({{16{raw_dot[15]}},raw_dot}) <<< 8;
             magnitude = numerator[31] ? (~numerator + 32'd1) : numerator;
-            rounded_magnitude = (magnitude + (denom_q8 >> 1)) / denom_q8;
+            // Constant divisors preserve the exact Q8 rounding rule while
+            // avoiding a run-time variable divider in the score datapath.
+            case (feature_count)
+                5'd1:  rounded_magnitude=(magnitude + 32'd128) / 32'd256;
+                5'd2:  rounded_magnitude=(magnitude + 32'd181) / 32'd362;
+                5'd3:  rounded_magnitude=(magnitude + 32'd221) / 32'd443;
+                5'd4:  rounded_magnitude=(magnitude + 32'd256) / 32'd512;
+                5'd5:  rounded_magnitude=(magnitude + 32'd286) / 32'd572;
+                5'd6:  rounded_magnitude=(magnitude + 32'd313) / 32'd627;
+                5'd7:  rounded_magnitude=(magnitude + 32'd338) / 32'd677;
+                5'd8:  rounded_magnitude=(magnitude + 32'd362) / 32'd724;
+                5'd9:  rounded_magnitude=(magnitude + 32'd384) / 32'd768;
+                5'd10: rounded_magnitude=(magnitude + 32'd404) / 32'd809;
+                5'd11: rounded_magnitude=(magnitude + 32'd424) / 32'd849;
+                5'd12: rounded_magnitude=(magnitude + 32'd443) / 32'd886;
+                5'd13: rounded_magnitude=(magnitude + 32'd461) / 32'd923;
+                5'd14: rounded_magnitude=(magnitude + 32'd478) / 32'd957;
+                5'd15: rounded_magnitude=(magnitude + 32'd495) / 32'd991;
+                default: rounded_magnitude=(magnitude + 32'd512) / 32'd1024;
+            endcase
             scaled = numerator[31] ? -$signed(rounded_magnitude) :
                                       $signed(rounded_magnitude);
 

@@ -576,7 +576,7 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
                 or feature_offset + op_arg0 > 16):
             raise ValueError("ATTENTION_CONTEXT_MIX feature/tile/length rule violated")
         probability_bytes = ((length + 7) // 8) * 4
-        local(0, probability_bytes, LOCAL_REGIONS_V2["working"])
+        probabilities = local(0, probability_bytes, LOCAL_REGIONS_V2["working"])
         values = local(1, length * 8, LOCAL_REGIONS_V2["kv_v"])
         if values & 0x7:
             raise ValueError("ATTENTION_CONTEXT_MIX V-cache row base must be 8-byte aligned")

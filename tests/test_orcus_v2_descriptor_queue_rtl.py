@@ -1,7 +1,7 @@
 # PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
 # Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
 # No open-source or public redistribution license is granted. All rights reserved.
-"""Icarus regression for the M11 Revision 1.4 320-bit descriptor queue."""
+"""Icarus regression for the M11 Revision 1.5 320-bit descriptor queue."""
 from __future__ import annotations
 
 import shutil
@@ -101,6 +101,13 @@ module tb;
             {2'b00,62'd4088},{2'b00,62'd4092},0,0),1);
         send_desc(make_desc(8'h08,0,16'd2,0,0,16'h0008,
             {2'b00,62'd4088},{2'b01,62'h4000},0,0),1);
+        // Rev 1.5 post-processing descriptor contracts.
+        send_desc(make_desc(8'h09,0,16'd16,0,0,16'h0009,
+            {2'b00,62'd2048},{2'b00,62'd2112},{2'b00,62'd2128},0),1);
+        send_desc(make_desc(8'h0A,0,16'd16,0,0,16'h000A,
+            {2'b00,62'd2048},{2'b00,62'd2056},{2'b00,62'd2064},0),1);
+        send_desc(make_desc(8'h0B,0,16'd10,8'd4,0,16'h000B,
+            {2'b00,62'd2048},{2'b00,62'd6144},{2'b00,62'd2052},0),1);
 
         // Fail-closed schema, address-space, alignment, span and overlap cases.
         begin : invalid_cases
@@ -123,6 +130,9 @@ module tb;
                 {2'b00,62'd2048},{2'b10,62'h4000},0,0),0);
             send_desc(make_desc(8'h08,0,16'd1,0,0,16'h0017,
                 {2'b00,62'd4096},{2'b01,62'h4000},0,0),0);
+            // A 4-byte-aligned half-row address is invalid for atomic V-row reads.
+            send_desc(make_desc(8'h0B,0,16'd1,8'd1,0,16'h0018,
+                {2'b00,62'd2048},{2'b00,62'd6148},{2'b00,62'd2052},0),0);
         end
         // Queue flush is the sequencer's sticky-ERROR cancellation mechanism.
         @(negedge clk);
@@ -136,7 +146,7 @@ module tb;
         @(posedge clk); #1; flush=0;
         if(occupancy !== 3'd0 || command_valid !== 1'b0)
             $fatal(1, "ERROR flush did not discard queued descriptors");
-        $display("PASS M11 Rev 1.4 320-bit descriptor queue validation and atomic FIFO");
+        $display("PASS M11 Rev 1.5 320-bit descriptor queue validation and atomic FIFO");
         $finish;
     end
 endmodule

@@ -124,7 +124,7 @@ module orcus_v2_qk_score_engine (
                 default: denom_q8=16'd1024;
             endcase
 
-            numerator = raw_dot <<< 8;
+            numerator = $signed({{16{raw_dot[15]}},raw_dot}) <<< 8;
             magnitude = numerator[31] ? (~numerator + 32'd1) : numerator;
             rounded_magnitude = (magnitude + (denom_q8 >> 1)) / denom_q8;
             scaled = numerator[31] ? -$signed(rounded_magnitude) :

@@ -56,6 +56,8 @@ module orcus_v2_descriptor_queue #(
     wire [19:0] bytes_packed_int4 = ((({4'd0,length} + 20'd7) >> 3) << 2);
     wire [19:0] bytes_context_values = {length,3'b000};
     wire [19:0] bytes_context_output = ((({12'd0,host_descriptor[43:36]} + 20'd7) >> 3) << 2);
+    wire [3:0] context_feature_offset = {flags, op_arg1};
+    wire [8:0] context_feature_end = {5'd0, context_feature_offset} + {1'b0, op_arg0};
 
     function local_span;
         input [61:0] address;
@@ -98,7 +100,7 @@ module orcus_v2_descriptor_queue #(
     reg semantic_valid;
     always @* begin
         semantic_valid = 1'b0;
-        if ((version == 8'd2) && (length != 0) && (flags == 0) && opcode_known) begin
+        if ((version == 8'd2) && (length != 0) && ((flags == 0) || (opcode == 8'h0B)) && opcode_known) begin
             case (opcode)
                 8'h01: semantic_valid =
                     (tile_mask != 0) && (op_arg0 == 0) && !op_arg1 &&
@@ -192,7 +194,8 @@ module orcus_v2_descriptor_queue #(
                     !spans_overlap(addr1, bytes_packed_int4, addr2, bytes_packed_int4);
 
                 8'h0B: semantic_valid =
-                    (tile_mask == 0) && (op_arg0 >= 1) && (op_arg0 <= 16) && !op_arg1 &&
+                    (tile_mask == 0) && (op_arg0 >= 1) && (op_arg0 <= 16) &&
+                    (context_feature_end <= 9'd16) &&
                     (length <= 256) && (space0 == 2'b00) &&
                     (space1 == 2'b00) && (space2 == 2'b00) && slot3_zero &&
                     local_span(addr0, bytes_packed_int4, 14'd2048, 14'd4096) &&

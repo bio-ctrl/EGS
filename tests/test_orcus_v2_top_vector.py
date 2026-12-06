@@ -28,6 +28,7 @@ SOURCES = [
     RTL / "orcus_v2_ring_bridge.sv",
     RTL / "orcus_v2_activation_ring.sv",
     RTL / "orcus_v2_kv_engine.sv",
+    RTL / "orcus_v2_postprocess_engine.sv",
     RTL / "orcus_v2_top.sv",
 ]
 

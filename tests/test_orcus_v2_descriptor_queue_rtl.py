@@ -64,7 +64,14 @@ module tb;
             @(posedge clk); #1;
             if (should_accept) begin
                 if (host_error !== 1'b0 || occupancy !== 3'd1 || command_valid !== 1'b1)
-                    $fatal(1, "valid descriptor not enqueued op=%h error=%b occupancy=%d", d[7:0], host_error, occupancy);
+                    $fatal(1, "valid descriptor not enqueued op=%h error=%b occupancy=%d semantic=%b known=%b tile=%h arg0=%0d arg1=%b len=%0d addr0=%0d addr1=%0d addr2=%0d bpack=%0d bctx=%0d bout=%0d span0=%b span1=%b span2=%b span_overlap=%b",
+                        d[7:0],host_error,occupancy,dut.semantic_valid,dut.opcode_known,
+                        dut.tile_mask,dut.op_arg0,dut.op_arg1,dut.length,dut.addr0,dut.addr1,dut.addr2,
+                        dut.bytes_packed_int4,dut.bytes_context_values,dut.bytes_context_output,
+                        dut.local_span(dut.addr0,dut.bytes_packed_int4,13'd2048,13'd4096),
+                        dut.local_span(dut.addr1,dut.bytes_context_values,13'd6144,13'd8192),
+                        dut.local_span(dut.addr2,dut.bytes_context_output,13'd2048,13'd4096),
+                        dut.spans_overlap(dut.addr0,dut.bytes_packed_int4,dut.addr2,dut.bytes_context_output));
                 if (command_descriptor !== d)
                     $fatal(1, "queued descriptor was not preserved atomically");
             end else begin

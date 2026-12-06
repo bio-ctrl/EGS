@@ -219,3 +219,47 @@ The sequencer dispatches one descriptor engine at a time. Under that invariant, 
 | 0x0A RESIDUAL_ADD_INT4 | 64 packed input-word reads × 2 request/capture cycles + 32 output words × 2 write-grant slots + 16 setup/retirement | 208 cycles |
 
 These are architectural schedule estimates, not measured results. The Icarus regression must report actual acceptance-to-retirement cycles at lengths 10, 64 and 256 and assert <=512 for every opcode. Any future concurrent engine dispatch invalidates the no-contention assumption and requires a new arbitration/watchdog budget.
+
+
+## 10. Revision 1.5.2 — Q·K, head slicing and activation staging execution mapping
+
+Normative authority: docs/ORCUS_M11_0_CONTRACT_FREEZE.md §14. The 320-bit version-2 wire format is unchanged. This mapping is backward-compatible with the zero-mode legacy descriptors and the Rev 1.5.1 atomic Bank-3 V-row interface.
+
+### 10.1 Exact header fields
+
+| Bits | Field | Rule |
+|---|---|---|
+| [7:0] | opcode | 0x02 COMPUTE, 0x03 RING_TRANSFER, 0x0B ATTENTION_CONTEXT_MIX |
+| [15:8] | version | 2 |
+| [19:16] | tile_mask | Existing source/target tile policy |
+| [35:20] | length | Key count or transfer word count |
+| [43:36] | op_arg0 | Legacy scalar or operation-specific packed scalar |
+| [44] | op_arg1 | Legacy selector or low feature-offset bit |
+| [60:45] | descriptor_tag | Unchanged 16-bit completion tag |
+| [63:61] | flags | Zero except 0x0B feature-offset high bits |
+| [127:64] | slot0 | Tagged 62-bit byte address |
+| [191:128] | slot1 | Tagged 62-bit byte address |
+| [255:192] | slot2 | Tagged 62-bit byte address |
+| [319:256] | slot3 | Tagged 62-bit byte address |
+
+### 10.2 0x02 Q·K score descriptor
+
+Mode selector: op_arg1=1. op_arg0[7:4]=feature_offset; op_arg0[3:0]=feature_count−1. length=key_count. slot0 is a Bank-1 16-lane Q row (8 B); slot1 is a Bank-2 K-cache row span (8 B/token); slot2 is a Bank-1 signed-32 score vector (4 B/key); slot3 is a Bank-1 four-byte score-control record (score_shift byte followed by three zeros). The engine computes one M8-scaled Q·K score per key row in ascending token order. The independent Python oracle uses unbounded integer dot products, integer square-root scaling, ties-away rounding and signed-32 output validation.
+
+The legacy 0x02 mode (op_arg1=0, op_arg0=0) keeps the Rev 1.4 weight/activation/result mapping unchanged.
+
+### 10.3 0x0B head-specific feature offset
+
+op_arg0=feature_count. feature_offset={flags[2:0],op_arg1}. feature_count is 1–16 and feature_offset+feature_count<=16. slot0 probability span, slot1 aligned Bank-3 V-row span, slot2 Bank-1 context output, slot3 zero remain unchanged. Rev 1.5.1 descriptors have all four offset bits zero and therefore retain the original offset-zero result exactly.
+
+### 10.4 0x03 ring-to-Bank-1 staging
+
+Activation staging is selected by op_arg1=0 and nonzero slot1. slot0 is source Bank-1 byte base, slot1 is destination Bank-1 byte base on op_arg0 destination tile, length is 1–256 32-bit words, and slots2/3 are zero. tile_mask identifies one source tile. Each accepted 36-bit flit is committed exactly once to destination Bank-1 at slot1+4×word_index; valid data remains stable during ready-low stalls. The legacy ring transfer with slot1=(LOCAL,0), including the existing compute-result mode, remains unchanged.
+
+### 10.5 Verification requirements
+
+- Golden descriptor encode/decode round trips must include legacy and new modes, malformed feature ranges, bank-crossing spans, and reserved-field misuse.
+- Golden Q·K vectors must match the inherited M8 _scaled_score and score_shift sequence exactly for negative, zero and positive dots, feature offsets 0/5 and key counts 1/10/64/256.
+- Context mix must compare nonzero feature offsets against an independently sliced M8 Attn×V oracle.
+- Ring staging must verify ordering, exactly-once writes, stable flit under backpressure, correct destination tile and no host activation payloads.
+- The 512-cycle watchdog remains normative; measured RTL cycles and top-level SAT evidence are required before implementation acceptance.

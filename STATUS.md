@@ -4920,3 +4920,6 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 
 
 > **EGS-0091 / REV 1.5 FIRST EXACT-HEAD CI FOUND ONE NEGATIVE-TEST FIXTURE ERROR (2026-12-06 UTC):** Run #313 / ID `47587754271` on commit `53d358b0367d829aa5bb2e6819637e522bc88555` passed compileall, architecture matrix generation, M10.5 report generation, Yosys accumulator-bound SAT and all M10 tests. ORCUS v2 golden tests ran 47 cases; 46 passed and one failed because the RESIDUAL_ADD_INT4 negative descriptor fixture used three adjacent non-overlapping spans, so the test incorrectly expected rejection. This is a test-fixture defect, not a golden/validator failure. The RTL and Rev 1.4 tests otherwise passed, including existing top-level vector watchdog regressions. Next: correct the residual-add overlap fixture to use a genuinely overlapping span and rerun exact-head CI. Phase 1 is not yet green; no Phase 2 RTL work authorized or started.
+
+
+> **EGS-0091 / RESIDUAL-ADD NEGATIVE FIXTURE CORRECTED (2026-12-06 UTC):** Follow-up feature-branch commit `a6a88984d37d1a9f273282f325f4e2354ba608af` changes only `tests/test_orcus_v2_golden.py`: the invalid RESIDUAL_ADD_INT4 descriptor now aliases slot 2 with slot 1, so the non-overlap validator must reject it. No RTL or contract semantics changed. Exact-head rerun is pending; Phase 1 remains open and Phase 2 has not started.

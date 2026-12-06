@@ -182,6 +182,10 @@ TB_KV = r"""module tb;
       timeout=0;
       while(completion_valid !== 1'b1 && timeout<120) begin @(posedge clk); #1; timeout=timeout+1; end
       if(completion_valid !== 1'b1) $fatal(1,"completion timeout opcode=%h",opcode);
+      if (opcode == 8'h02)
+        $display("QKDBG state=%0d range=%b base=%0d count=%0d token0=%b token1=%b qk_error=%b",
+          dut.qk_score_engine.state,dut.krow_range_valid,dut.krow_base_index,dut.krow_count,
+          dut.kv_engine.controller.token_valid[0],dut.kv_engine.controller.token_valid[1],dut.qk_error_i);
       if(completion_record[15:0] !== tag || completion_record[23:16] !== opcode ||
          completion_record[25:24] !== 0 || completion_record[31:26] !== 0)
         $fatal(1,"completion mismatch opcode=%h record=%h",opcode,completion_record);

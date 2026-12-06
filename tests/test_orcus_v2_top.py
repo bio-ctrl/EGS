@@ -350,6 +350,7 @@ class OrcusV2TopTests(unittest.TestCase):
             self.assertEqual(run_result.returncode, 0,
                              run_result.stdout + run_result.stderr)
             self.assertIn("PASS top QK_SCORE committed Bank-2 K rows", run_result.stdout)
+            print(run_result.stdout, end="")
 
     def test_top_qk_score_256_keys_through_real_bank2_within_512_cycles(self):
         query = (1, -2, 3, -4, 5, -6, 7, -8, 1, 2, 3, 4, 5, 6, 7, -8)
@@ -377,10 +378,10 @@ class OrcusV2TopTests(unittest.TestCase):
         for token in range(256):
             append_desc = encode_descriptor_v2(
                 0x06, 0, 2, ((0, 2048), (0, 2056), (0, 0), (0, 0)),
-                op_arg0=token, descriptor_tag=0x5500 + token,
+                op_arg0=token, descriptor_tag=0x5000 + token,
             )
             append_lines.append(
-                f"    submit_wait(320'h{append_desc:080x},16'h{0x5500 + token:04x},8'h06);"
+                f"    submit_wait(320'h{append_desc:080x},16'h{0x5000 + token:04x},8'h06);"
             )
         old_init = """    init_word(0,32'h11223344);
     init_word(1,32'h55667788);
@@ -410,7 +411,7 @@ class OrcusV2TopTests(unittest.TestCase):
             "    $display(\"QK_TOP_CYCLES keys=256 cycles=%0d\",qk_elapsed);",
             "    $display(\"PASS top QK_SCORE 256 committed Bank-2 rows, score writes and ring readback\");",
         ])
-        tb = TB_KV.replace(old_init, "\\n".join(new_lines))
+        tb = TB_KV.replace(old_init, "\n".join(new_lines))
         self.assertNotEqual(tb, TB_KV, "QK 256-key top testbench insertion point was not found")
         with tempfile.TemporaryDirectory() as temp:
             temp_path = Path(temp)

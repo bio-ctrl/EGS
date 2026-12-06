@@ -99,13 +99,14 @@ module orcus_v2_top (
     wire kv_append_req, kv_append_ready, kv_append_done, kv_append_error;
     wire kv_prefix_req, kv_prefix_ready, kv_prefix_done, kv_prefix_error;
     wire output_writeback_req, output_writeback_ready, output_writeback_done, output_writeback_error;
+    wire postprocess_req, postprocess_ready, postprocess_done, postprocess_error;
     reg [15:0] engine_completed_units;
 
-    wire [7:0] dma_wr_req, compute_wr_req, vector_wr_req, kv_wr_req;
-    wire [71:0] dma_wr_addr, compute_wr_addr, vector_wr_addr, kv_wr_addr;
-    wire [255:0] dma_wr_data, compute_wr_data, vector_wr_data, kv_wr_data;
-    wire [11:0] dma_rd_req, compute_rd_req, ring_rd_req, vector_rd_req, kv_rd_req;
-    wire [107:0] dma_rd_addr, compute_rd_addr, ring_rd_addr, vector_rd_addr, kv_rd_addr;
+    wire [7:0] dma_wr_req, compute_wr_req, vector_wr_req, kv_wr_req, postprocess_wr_req;
+    wire [71:0] dma_wr_addr, compute_wr_addr, vector_wr_addr, kv_wr_addr, postprocess_wr_addr;
+    wire [255:0] dma_wr_data, compute_wr_data, vector_wr_data, kv_wr_data, postprocess_wr_data;
+    wire [11:0] dma_rd_req, compute_rd_req, ring_rd_req, vector_rd_req, kv_rd_req, postprocess_rd_req;
+    wire [107:0] dma_rd_addr, compute_rd_addr, ring_rd_addr, vector_rd_addr, kv_rd_addr, postprocess_rd_addr;
     wire [383:0] rd_client_data;
     wire [7:0] wr_grant;
     wire [11:0] rd_grant;
@@ -154,6 +155,8 @@ module orcus_v2_top (
         .output_writeback_ready(output_writeback_ready),
         .output_writeback_done(output_writeback_done),
         .output_writeback_error(output_writeback_error),
+        .postprocess_req(postprocess_req), .postprocess_ready(postprocess_ready),
+        .postprocess_done(postprocess_done), .postprocess_error(postprocess_error),
         .engine_completed_units(engine_completed_units),
         .collision_fault(collision_fault), .fault_client_id(fault_client_id),
         .fault_address_bus(fault_address_bus),
@@ -262,12 +265,33 @@ module orcus_v2_top (
     wire kv_engine_append_ready, kv_engine_prefix_ready;
     wire kv_engine_append_done, kv_engine_prefix_done;
 
-    // Temporary idle tie-offs for the new Bank-3 reservation interface;
-    // the Rev 1.5 post-processing engine is connected in the next integration edit.
-    wire vrow_lock_pending = 1'b0;
-    wire [7:0] vrow_base_index = 8'd0;
-    wire [8:0] vrow_count = 9'd1;
+    // The active descriptor defines the token range queried against the
+    // KV controller's committed-token metadata before a V-row reservation.
+    wire vrow_lock_pending;
+    wire [61:0] active_slot1_address = engine_descriptor[189:128];
+    wire [7:0] vrow_base_index = (active_slot1_address - 62'd6144) >> 3;
+    wire [8:0] vrow_count = engine_descriptor[28:20];
     wire vrow_range_valid;
+    wire vrow_lock_grant, vrow_lock_release, vrow_req, vrow_ready, vrow_valid;
+    wire [7:0] vrow_index;
+    wire [63:0] vrow_data;
+
+    orcus_v2_postprocess_engine postprocess_engine (
+        .clk(clk), .rst(rst), .cmd_valid(postprocess_req), .cmd_ready(postprocess_ready),
+        .descriptor(engine_descriptor), .done(postprocess_done), .error(postprocess_error),
+        .completed_units(postprocess_completed_units),
+        .rd_req(postprocess_rd_req), .rd_addr(postprocess_rd_addr),
+        .rd_grant(rd_grant), .rd_client_data(rd_client_data),
+        .wr_req(postprocess_wr_req), .wr_addr(postprocess_wr_addr),
+        .wr_data(postprocess_wr_data), .wr_grant(wr_grant),
+        .vrow_lock_req(vrow_lock_pending), .vrow_lock_grant(vrow_lock_grant),
+        .vrow_lock_release(vrow_lock_release), .vrow_req(vrow_req),
+        .vrow_index(vrow_index), .vrow_ready(vrow_ready),
+        .vrow_valid(vrow_valid), .vrow_data(vrow_data),
+        .vrow_range_valid(vrow_range_valid)
+    );
+
+    wire [15:0] postprocess_completed_units;
 
     orcus_v2_kv_engine kv_engine (
         .clk(clk), .rst(rst),
@@ -288,11 +312,11 @@ module orcus_v2_top (
     // engine requesters use their contract-assigned client IDs. Sequencer
     // dispatch is single-command, and each adapter holds its request stable
     // until the corresponding grant. No host KV/activation client is present.
-    wire [7:0] sram_wr_req = dma_wr_req | compute_wr_req | vector_wr_req | kv_wr_req | init_wr_req;
-    wire [71:0] sram_wr_addr = dma_wr_addr | compute_wr_addr | vector_wr_addr | kv_wr_addr | init_wr_addr;
-    wire [255:0] sram_wr_data = dma_wr_data | compute_wr_data | vector_wr_data | kv_wr_data | init_wr_data;
-    wire [11:0] sram_rd_req = dma_rd_req | compute_rd_req | ring_rd_req | vector_rd_req | kv_rd_req;
-    wire [107:0] sram_rd_addr = dma_rd_addr | compute_rd_addr | ring_rd_addr | vector_rd_addr | kv_rd_addr;
+    wire [7:0] sram_wr_req = dma_wr_req | compute_wr_req | vector_wr_req | kv_wr_req | postprocess_wr_req | init_wr_req;
+    wire [71:0] sram_wr_addr = dma_wr_addr | compute_wr_addr | vector_wr_addr | kv_wr_addr | postprocess_wr_addr | init_wr_addr;
+    wire [255:0] sram_wr_data = dma_wr_data | compute_wr_data | vector_wr_data | kv_wr_data | postprocess_wr_data | init_wr_data;
+    wire [11:0] sram_rd_req = dma_rd_req | compute_rd_req | ring_rd_req | vector_rd_req | kv_rd_req | postprocess_rd_req;
+    wire [107:0] sram_rd_addr = dma_rd_addr | compute_rd_addr | ring_rd_addr | vector_rd_addr | kv_rd_addr | postprocess_rd_addr;
 
     orcus_v2_activation_ring activation_ring (
         .clk(clk), .rst(rst), .local_valid(ring_local_valid),
@@ -309,8 +333,10 @@ module orcus_v2_top (
         .rd_grant(rd_grant), .rd_client_data(rd_client_data),
         .collision_fault(collision_fault), .fault_client_id(fault_client_id),
         .fault_address_bus(fault_address_bus),
-        .vrow_lock_req(1'b0), .vrow_lock_grant(), .vrow_lock_release(1'b0),
-        .vrow_req(1'b0), .vrow_index(8'd0), .vrow_ready(), .vrow_valid(), .vrow_data()
+        .vrow_lock_req(vrow_lock_pending), .vrow_lock_grant(vrow_lock_grant),
+        .vrow_lock_release(vrow_lock_release), .vrow_req(vrow_req),
+        .vrow_index(vrow_index), .vrow_ready(vrow_ready),
+        .vrow_valid(vrow_valid), .vrow_data(vrow_data)
     );
 
     always @* begin
@@ -320,6 +346,7 @@ module orcus_v2_top (
             8'h03: engine_completed_units = ring_completed_units;
             8'h04, 8'h05: engine_completed_units = vector_completed_units;
             8'h06, 8'h07: engine_completed_units = kv_completed_units;
+            8'h09, 8'h0A, 8'h0B: engine_completed_units = postprocess_completed_units;
             default: engine_completed_units = 16'd0;
         endcase
     end

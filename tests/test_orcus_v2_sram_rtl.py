@@ -39,6 +39,10 @@ module tb;
     wire [3:0] collision_fault;
     wire [11:0] fault_client_id;
     wire [71:0] fault_address_bus;
+    reg vrow_lock_req = 0, vrow_lock_release = 0, vrow_req = 0;
+    reg [7:0] vrow_index = 0;
+    wire vrow_lock_grant, vrow_ready, vrow_valid;
+    wire [63:0] vrow_data;
     reg abort_append = 0;
     reg invalidate_token = 0;
     reg [7:0] invalidate_token_index = 0;
@@ -56,11 +60,17 @@ module tb;
         .wr_data(wr_data), .wr_grant(wr_grant), .rd_req(rd_req),
         .rd_addr(rd_addr), .rd_grant(rd_grant), .rd_client_data(rd_data),
         .collision_fault(collision_fault), .fault_client_id(fault_client_id),
-        .fault_address_bus(fault_address_bus));
+        .fault_address_bus(fault_address_bus),
+        .vrow_lock_req(vrow_lock_req), .vrow_lock_grant(vrow_lock_grant),
+        .vrow_lock_release(vrow_lock_release), .vrow_req(vrow_req),
+        .vrow_index(vrow_index), .vrow_ready(vrow_ready),
+        .vrow_valid(vrow_valid), .vrow_data(vrow_data));
     orcus_v2_kv_append_prefix kv(.clk(clk), .rst(rst),
         .append_valid(append_valid), .append_ready(append_ready),
         .append_token_index(append_index), .abort_append(abort_append),
         .invalidate_token(invalidate_token), .invalidate_token_index(invalidate_token_index),
+        .vrow_lock_pending(vrow_lock_req), .vrow_base_index(append_index),
+        .vrow_count(9'd1), .vrow_range_valid(),
         .append_k_data(append_k),
         .append_v_data(append_v), .append_done(append_done),
         .prefix_req_valid(prefix_req_valid), .prefix_req_ready(prefix_req_ready),
@@ -128,6 +138,26 @@ module tb;
         append_v=64'h99aabbccddeeff00; append_valid=1;
         @(posedge clk); #1; append_valid=0;
         wait (append_done); #1;
+        // Reserve Bank 3 and atomically read both V words for token 5.
+        @(negedge clk); vrow_index=8'd5; vrow_lock_req=1;
+        #1;
+        if (vrow_lock_grant !== 1'b1)
+            $fatal(1, "idle Bank-3 V-row reservation was not granted");
+        @(posedge clk); #1; vrow_lock_req=0;
+        if (vrow_ready !== 1'b1)
+            $fatal(1, "V-row interface did not enter reserved state");
+        ext_wr_req[6]=1; ext_rd_req[9]=1;
+        #1;
+        if (wr_grant[7:6] !== 2'b00 || rd_grant[11:9] !== 3'b000)
+            $fatal(1, "legacy Bank-3 clients were not backpressured during V-row lock");
+        @(negedge clk); vrow_req=1;
+        @(posedge clk); #1; vrow_req=0;
+        if (vrow_valid !== 1'b1 || vrow_data !== 64'h99AABBCCDDEEFF00)
+            $fatal(1, "atomic V-row read mismatch valid=%b data=%h",vrow_valid,vrow_data);
+        @(negedge clk); ext_wr_req[6]=0; ext_rd_req[9]=0; vrow_lock_release=1;
+        @(posedge clk); #1; vrow_lock_release=0;
+        if (vrow_ready !== 1'b0)
+            $fatal(1, "V-row reservation did not release");
         // Read lower 32-bit word from both K and V planes.
         @(negedge clk); prefix_index=8'd5; prefix_half=0; prefix_req_valid=1;
         @(posedge clk); #1; prefix_req_valid=0;

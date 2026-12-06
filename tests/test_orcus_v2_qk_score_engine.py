@@ -41,7 +41,7 @@ def build_tb() -> str:
     ).replace("/*EXPECTED_INIT*/", "\n".join(lines[259:]))
 
 
-TB = r"""\x60timescale 1ns/1ps
+TB = r"""`timescale 1ns/1ps
 module tb;
     reg clk=0; always #5 clk=~clk;
     reg rst=1, cmd_valid=0;

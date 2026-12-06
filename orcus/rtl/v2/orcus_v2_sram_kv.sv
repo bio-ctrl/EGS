@@ -533,6 +533,7 @@ module orcus_v2_kv_append_prefix (
     input  wire [63:0]  append_k_data,
     input  wire [63:0]  append_v_data,
     input  wire         vrow_lock_pending,
+    input  wire         krow_lock_pending,
     input  wire [7:0]   vrow_base_index,
     input  wire [8:0]   vrow_count,
     output reg          vrow_range_valid,

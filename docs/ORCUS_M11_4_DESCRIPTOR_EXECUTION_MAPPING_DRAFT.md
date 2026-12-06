@@ -190,14 +190,14 @@ The watchdog remains 512 cycles. The required execution architecture stages up t
 
 | Component | Worst-case contract allowance |
 |---|---:|
-| Probability prefetch: 32 words × at most 3 grant slots | 96 cycles |
+| Probability prefetch: 32 words × (3 grant slots + 1 response-capture edge) | 128 cycles |
 | Bank-3 reservation acquisition | 3 cycles |
 | V-row stream: 256 rows × one accepted row/cycle | 256 cycles |
 | Output commit: 2 words × at most 2 grant slots | 4 cycles |
 | Setup, accumulation initialization, pipeline fill/drain, release and retirement | 16 cycles |
-| **Analytical total** | **375 cycles** |
+| **Analytical total** | **407 cycles** |
 | **Unchanged watchdog** | **512 cycles** |
-| **Analytical margin** | **137 cycles** |
+| **Analytical margin** | **105 cycles** |
 
 These values are a conservative contract budget under the arbitration and 16-lane parallel-MAC assumptions, not measured RTL cycles. Phase 2A must report measured acceptance-to-retirement counts and pass the <=512 assertion at key_count=256 before claiming watchdog compliance.
 
@@ -207,3 +207,15 @@ These values are a conservative contract budget under the arbitration and 16-lan
 - Existing KV append still writes each K/V row as two 32-bit beats; existing KV prefix still returns its selected 32-bit half. The new V-row read is an additional internal path, not a replacement for those clients.
 - The SRAM implementation is expected to organize Bank 3 as paired 256×32-bit low/high lanes so a single token index reads both lanes in parallel. Synthesis must establish actual BRAM/memory inference, resources and timing; no physical-port or PPA result is implied by this mapping.
 - Phase 2A remains responsible for RTL, descriptor validation, reservation/backpressure integration, 0x09–0x0B engines, standalone/top-level Icarus regressions and exact-head CI. Phase 2B remains separately gated by explicit owner authorization.
+
+
+### 8.5 0x09 and 0x0A 512-cycle schedule bounds
+
+The sequencer dispatches one descriptor engine at a time. Under that invariant, no other descriptor engine competes for Bank-1 ports during these operations.
+
+| Opcode | Length-256 schedule allowance | Analytical bound |
+|---|---|---:|
+| 0x09 REQUANTIZE_INT4 | 4 parameter reads × 2 cycles + 256 pipelined accumulator grants + 32 response-drain edges + 32 output words × 2 write-grant slots + 16 setup/retirement | 376 cycles |
+| 0x0A RESIDUAL_ADD_INT4 | 64 packed input-word reads × 2 request/capture cycles + 32 output words × 2 write-grant slots + 16 setup/retirement | 208 cycles |
+
+These are architectural schedule estimates, not measured results. The Icarus regression must report actual acceptance-to-retirement cycles at lengths 10, 64 and 256 and assert <=512 for every opcode. Any future concurrent engine dispatch invalidates the no-contention assumption and requires a new arbitration/watchdog budget.

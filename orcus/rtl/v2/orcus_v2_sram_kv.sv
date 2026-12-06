@@ -534,6 +534,9 @@ module orcus_v2_kv_append_prefix (
     input  wire [63:0]  append_v_data,
     input  wire         vrow_lock_pending,
     input  wire         krow_lock_pending,
+    input  wire [7:0]   krow_base_index,
+    input  wire [8:0]   krow_count,
+    output reg          krow_range_valid,
     input  wire [7:0]   vrow_base_index,
     input  wire [8:0]   vrow_count,
     output reg          vrow_range_valid,
@@ -577,7 +580,20 @@ module orcus_v2_kv_append_prefix (
     assign prefix_req_ready = !prefix_active && token_valid[prefix_token_index] && !(invalidate_token && (invalidate_token_index == prefix_token_index)) && !(append_valid && append_ready && (append_token_index == prefix_token_index));
 
     integer vrow_scan;
+    integer krow_scan;
     always @* begin
+        krow_range_valid = 1'b1;
+        if (({1'b0,krow_base_index} + krow_count) > 9'd256 || krow_count == 0) begin
+            krow_range_valid = 1'b0;
+        end else begin
+            for (krow_scan = 0; krow_scan < 256; krow_scan = krow_scan + 1) begin
+                if (krow_scan < krow_count) begin
+                    if (!token_valid[krow_base_index + krow_scan])
+                        krow_range_valid = 1'b0;
+                end
+            end
+        end
+
         vrow_range_valid = 1'b1;
         if (({1'b0,vrow_base_index} + vrow_count) > 9'd256 || vrow_count == 0) begin
             vrow_range_valid = 1'b0;

@@ -180,16 +180,19 @@ def build_tb() -> tuple[str, list[int]]:
       @(negedge clk); host_descriptor=desc; host_valid=1; #1;
       if(host_ready !== 1'b1) $fatal(1,"context-mix descriptor not ready");
       @(posedge clk); #1; host_valid=0;
+      if(host_error) $fatal(1,"context-mix descriptor rejected by queue at acceptance");
       timeout=0;
       while(!(dut.postprocess_req && dut.postprocess_ready) &&
             completion_valid !== 1'b1 && timeout<40) begin
         @(negedge clk); #1; timeout=timeout+1;
       end
       if(!(dut.postprocess_req && dut.postprocess_ready))
-        $fatal(1,"context-mix engine was not issued state=%0d active_opcode=%h active_desc=%h host_error=%b completion=%b record=%h fault=%b pp_ready=%b pp_state=%0d range_valid=%b",
+        $fatal(1,"context-mix engine was not issued state=%0d active_opcode=%h active_desc=%h host_error=%b completion=%b record=%h fault=%b pp_ready=%b pp_state=%0d range_valid=%b queue_occ=%0d queue_valid=%b queue_ready=%b accept_enable=%b",
           state_debug,dut.engine_descriptor[7:0],dut.engine_descriptor,
           host_error,completion_valid,completion_record,fault_valid,
-          dut.postprocess_ready,dut.postprocess_engine.state,dut.vrow_range_valid);
+          dut.postprocess_ready,dut.postprocess_engine.state,dut.vrow_range_valid,
+          dut.sequencer.queue_occupancy,dut.sequencer.queue_command_valid,
+          dut.sequencer.queue_command_ready,dut.sequencer.host_accept_enable);
       @(posedge clk); #1; timeout=0;
       while(dut.postprocess_done !== 1'b1 && timeout<520) begin
         @(posedge clk); #1; timeout=timeout+1;

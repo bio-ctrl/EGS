@@ -58,6 +58,10 @@ jobs:
         run: python -m orcus.m10_benchmark_v2 > /tmp/orcus-m10-benchmark-v2.json
       - name: Prove M11 accumulator range bounds with Yosys SAT
         run: yosys -p "read_verilog -formal -sv formal/orcus_v2_accumulator_bounds.sv; prep -top orcus_v2_accumulator_bounds; sat -prove proof_ok 1 -verify"
+      - name: Yosys front-end checks for Rev 1.5 post-process engine and Bank-3 SRAM
+        run: |
+          yosys -p "read_verilog -sv orcus/rtl/v2/orcus_v2_postprocess_engine.sv; hierarchy -check -top orcus_v2_postprocess_engine; proc; check"
+          yosys -p "read_verilog -sv orcus/rtl/v2/orcus_v2_sram_kv.sv; hierarchy -check -top orcus_v2_sram_kv; proc; check"
       - name: Run all M10 unit tests
         run: python -m unittest discover -s tests -p 'test_m10*.py' -v
       - name: Run ORCUS v2 golden scaffold tests

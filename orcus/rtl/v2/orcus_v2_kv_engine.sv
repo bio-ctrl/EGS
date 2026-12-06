@@ -28,6 +28,9 @@ module orcus_v2_kv_engine (
     input  wire [383:0] rd_client_data,
     input  wire         vrow_lock_pending,
     input  wire         krow_lock_pending,
+    input  wire [7:0]   krow_base_index,
+    input  wire [8:0]   krow_count,
+    output wire         krow_range_valid,
     input  wire [7:0]   vrow_base_index,
     input  wire [8:0]   vrow_count,
     output wire         vrow_range_valid
@@ -56,6 +59,7 @@ module orcus_v2_kv_engine (
     reg [31:0] prefix_k_q, prefix_v_q;
 
     wire ctrl_append_ready, ctrl_prefix_ready;
+    wire ctrl_krow_range_valid;
     wire ctrl_append_done, ctrl_prefix_valid;
     wire [31:0] ctrl_prefix_k, ctrl_prefix_v;
     wire [7:0] ctrl_wr_req;
@@ -69,6 +73,7 @@ module orcus_v2_kv_engine (
     wire abort_append = (|collision_fault) && append_active;
 
     assign append_ready = (state == ST_IDLE) && ctrl_append_ready;
+    assign krow_range_valid = ctrl_krow_range_valid;
     assign prefix_ready = (state == ST_IDLE) && ctrl_prefix_ready;
 
     orcus_v2_kv_append_prefix controller (
@@ -77,6 +82,8 @@ module orcus_v2_kv_engine (
         .append_token_index(token_index_q), .abort_append(abort_append),
         .vrow_lock_pending(vrow_lock_pending),
         .krow_lock_pending(krow_lock_pending),
+        .krow_base_index(krow_base_index), .krow_count(krow_count),
+        .krow_range_valid(ctrl_krow_range_valid),
         .vrow_base_index(vrow_base_index), .vrow_count(vrow_count),
         .vrow_range_valid(vrow_range_valid),
         .invalidate_token(abort_append), .invalidate_token_index(token_index_q),

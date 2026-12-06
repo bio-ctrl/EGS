@@ -128,6 +128,7 @@ module orcus_v2_top (
     wire [79:0] ring_rx_result;
 
     wire [15:0] dma_completed_units, compute_completed_units;
+    wire [15:0] legacy_compute_completed_units, qk_completed_units;
     wire [15:0] ring_completed_units, vector_completed_units, kv_completed_units;
 
     // The descriptor queue is instantiated inside the sequencer. It accepts
@@ -194,20 +195,60 @@ module orcus_v2_top (
         .rd_grant(rd_grant), .rd_client_data(rd_client_data)
     );
 
-    wire compute_done_i, compute_error_i;
-    wire compute_cmd_ready;
-    assign compute_ready = compute_cmd_ready;
-    assign compute_done = compute_done_i;
-    assign compute_error = compute_error_i;
+    wire qk_mode = (engine_descriptor[7:0] == 8'h02) && engine_descriptor[44];
+    wire compute_done_i, compute_error_i, compute_cmd_ready;
+    wire qk_done_i, qk_error_i, qk_cmd_ready;
+    wire [11:0] qk_rd_req;
+    wire [107:0] qk_rd_addr;
+    wire [7:0] qk_wr_req;
+    wire [71:0] qk_wr_addr;
+    wire [255:0] qk_wr_data;
+    wire qk_krow_lock_req, qk_krow_lock_grant, qk_krow_lock_release;
+    wire qk_krow_req, qk_krow_ready, qk_krow_valid;
+    wire [7:0] qk_krow_index;
+    wire [63:0] qk_krow_data;
+
+    wire [11:0] legacy_compute_rd_req;
+    wire [107:0] legacy_compute_rd_addr;
+    wire [7:0] legacy_compute_wr_req;
+    wire [71:0] legacy_compute_wr_addr;
+    wire [255:0] legacy_compute_wr_data;
+
+    assign compute_ready = qk_mode ? qk_cmd_ready : compute_cmd_ready;
+    assign compute_done = qk_mode ? qk_done_i : compute_done_i;
+    assign compute_error = qk_mode ? qk_error_i : compute_error_i;
+    assign compute_completed_units = qk_mode ? qk_completed_units :
+                                                  legacy_compute_completed_units;
+    assign compute_rd_req = qk_mode ? qk_rd_req : legacy_compute_rd_req;
+    assign compute_rd_addr = qk_mode ? qk_rd_addr : legacy_compute_rd_addr;
+    assign compute_wr_req = qk_mode ? qk_wr_req : legacy_compute_wr_req;
+    assign compute_wr_addr = qk_mode ? qk_wr_addr : legacy_compute_wr_addr;
+    assign compute_wr_data = qk_mode ? qk_wr_data : legacy_compute_wr_data;
+    assign krow_lock_pending = qk_krow_lock_req;
 
     orcus_v2_compute_engine compute_engine (
-        .clk(clk), .rst(rst), .cmd_valid(compute_req), .cmd_ready(compute_cmd_ready),
+        .clk(clk), .rst(rst), .cmd_valid(compute_req && !qk_mode), .cmd_ready(compute_cmd_ready),
         .descriptor(engine_descriptor), .done(compute_done_i), .error(compute_error_i),
-        .completed_units(compute_completed_units),
-        .rd_req(compute_rd_req), .rd_addr(compute_rd_addr), .rd_grant(rd_grant),
+        .completed_units(legacy_compute_completed_units),
+        .rd_req(legacy_compute_rd_req), .rd_addr(legacy_compute_rd_addr), .rd_grant(rd_grant),
         .rd_client_data(rd_client_data),
-        .wr_req(compute_wr_req), .wr_addr(compute_wr_addr), .wr_data(compute_wr_data),
-        .wr_grant(wr_grant)
+        .wr_req(legacy_compute_wr_req), .wr_addr(legacy_compute_wr_addr),
+        .wr_data(legacy_compute_wr_data), .wr_grant(wr_grant)
+    );
+
+    orcus_v2_qk_score_engine qk_score_engine (
+        .clk(clk), .rst(rst), .cmd_valid(compute_req && qk_mode), .cmd_ready(qk_cmd_ready),
+        .descriptor(engine_descriptor), .done(qk_done_i), .error(qk_error_i),
+        .completed_units(qk_completed_units),
+        .rd_req(qk_rd_req), .rd_addr(qk_rd_addr), .rd_grant(rd_grant),
+        .rd_client_data(rd_client_data),
+        .wr_req(qk_wr_req), .wr_addr(qk_wr_addr), .wr_data(qk_wr_data),
+        .wr_grant(wr_grant),
+        .krow_lock_req(qk_krow_lock_req), .krow_lock_grant(qk_krow_lock_grant),
+        .krow_lock_release(qk_krow_lock_release), .krow_req(qk_krow_req),
+        .krow_index(qk_krow_index), .krow_ready(qk_krow_ready),
+        .krow_valid(qk_krow_valid), .krow_data(qk_krow_data),
+        .krow_range_valid(krow_range_valid)
     );
 
     wire ring_done_i, ring_error_i, ring_cmd_ready;
@@ -270,7 +311,7 @@ module orcus_v2_top (
     wire [61:0] active_slot1_address = engine_descriptor[189:128];
     wire vrow_lock_pending;
     // Reserved for the forthcoming opcode-0x02 QK_SCORE engine; no QK engine is integrated yet.
-    wire krow_lock_pending = 1'b0;
+    wire krow_lock_pending;
     wire [7:0] krow_base_index = (engine_descriptor[7:0] == 8'h02 && engine_descriptor[44]) ?
                                  ((active_slot1_address - 62'd4096) >> 3) : 8'd0;
     wire [8:0] krow_count = (engine_descriptor[7:0] == 8'h02 && engine_descriptor[44]) ?
@@ -345,9 +386,10 @@ module orcus_v2_top (
         .rd_grant(rd_grant), .rd_client_data(rd_client_data),
         .collision_fault(collision_fault), .fault_client_id(fault_client_id),
         .fault_address_bus(fault_address_bus),
-        .krow_lock_req(1'b0), .krow_lock_release(1'b0),
-        .krow_req(1'b0), .krow_index(8'd0),
-        .krow_lock_grant(), .krow_ready(), .krow_valid(), .krow_data(),
+        .krow_lock_req(qk_krow_lock_req), .krow_lock_release(qk_krow_lock_release),
+        .krow_req(qk_krow_req), .krow_index(qk_krow_index),
+        .krow_lock_grant(qk_krow_lock_grant), .krow_ready(qk_krow_ready),
+        .krow_valid(qk_krow_valid), .krow_data(qk_krow_data),
         .vrow_lock_req(vrow_lock_pending), .vrow_lock_grant(vrow_lock_grant),
         .vrow_lock_release(vrow_lock_release), .vrow_req(vrow_req),
         .vrow_index(vrow_index), .vrow_ready(vrow_ready),

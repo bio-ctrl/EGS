@@ -73,7 +73,7 @@ TB = r"""module tb;
       @(negedge clk); init_wr_req=0; init_wr_addr=0; init_wr_data=0;
       init_wr_req[3]=1; init_wr_addr[27 +: 9]=word_addr; init_wr_data[96 +: 32]=value;
       #1; if(wr_grant[3] !== 1'b1) $fatal(1,"Bank-1 initialization write not granted");
-      @(posedge clk); #1; init_wr_req=0;
+      @(posedge clk); #1; init_wr_req=0; init_wr_addr=0; init_wr_data=0;
     end
   endtask
 
@@ -82,7 +82,7 @@ TB = r"""module tb;
       @(negedge clk); init_wr_req=0; init_wr_addr=0; init_wr_data=0;
       init_wr_req[7]=1; init_wr_addr[63 +: 9]=word_addr; init_wr_data[224 +: 32]=value;
       #1; if(wr_grant[7] !== 1'b1) $fatal(1,"Bank-3 initialization write not granted");
-      @(posedge clk); #1; init_wr_req=0;
+      @(posedge clk); #1; init_wr_req=0; init_wr_addr=0; init_wr_data=0;
     end
   endtask
 

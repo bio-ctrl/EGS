@@ -64,6 +64,9 @@ module orcus_v2_postprocess_engine (
     reg [8:0] source0_base_q, source1_base_q, source2_base_q;
     reg [7:0] vrow_base_q;
     reg [8:0] accumulator_index_q;
+    reg [8:0] accumulator_issue_index_q;
+    reg [8:0] accumulator_capture_index_q;
+    reg accumulator_capture_pending;
     reg [8:0] word_index_q;
     reg [8:0] parameter_index_q;
     reg [8:0] probability_word_index_q;
@@ -89,6 +92,10 @@ module orcus_v2_postprocess_engine (
     reg [3:0] left_nibble, right_nibble;
     reg signed [4:0] residual_sum_work;
     reg [63:0] context_output_work;
+
+    wire [15:0] accumulator_group_end =
+        (((word_index_q + 1'b1) << 3) > length_q) ?
+        length_q : ((word_index_q + 1'b1) << 3);
 
     assign cmd_ready = (state == ST_IDLE);
     assign vrow_lock_req = (state == ST_VROW_LOCK_WAIT);
@@ -179,13 +186,13 @@ module orcus_v2_postprocess_engine (
     always @* begin
         rd_req = 12'd0;
         rd_addr = 108'd0;
-        if ((state == ST_PARAM_REQ) || (state == ST_ACC_REQ) ||
-            (state == ST_RES_LEFT_REQ) || (state == ST_RES_RIGHT_REQ) ||
-            (state == ST_PROB_REQ)) begin
+        if ((state == ST_PARAM_REQ) || (state == ST_RES_LEFT_REQ) ||
+            (state == ST_RES_RIGHT_REQ) || (state == ST_PROB_REQ) ||
+            ((state == ST_ACC_REQ) && (accumulator_issue_index_q < accumulator_group_end))) begin
             rd_req[5] = 1'b1;
             case (state)
                 ST_PARAM_REQ:     rd_addr[45 +: 9] = source1_base_q + parameter_index_q;
-                ST_ACC_REQ:       rd_addr[45 +: 9] = source0_base_q + accumulator_index_q;
+                ST_ACC_REQ:       rd_addr[45 +: 9] = source0_base_q + accumulator_issue_index_q;
                 ST_RES_LEFT_REQ:  rd_addr[45 +: 9] = source0_base_q + word_index_q;
                 ST_RES_RIGHT_REQ: rd_addr[45 +: 9] = source1_base_q + word_index_q;
                 ST_PROB_REQ:      rd_addr[45 +: 9] = source0_base_q + probability_word_index_q;
@@ -219,6 +226,9 @@ module orcus_v2_postprocess_engine (
             source2_base_q <= 0;
             vrow_base_q <= 0;
             accumulator_index_q <= 0;
+            accumulator_issue_index_q <= 0;
+            accumulator_capture_index_q <= 0;
+            accumulator_capture_pending <= 0;
             word_index_q <= 0;
             parameter_index_q <= 0;
             probability_word_index_q <= 0;
@@ -252,6 +262,9 @@ module orcus_v2_postprocess_engine (
                         accumulator_format_q <= descriptor[43:36];
                         feature_count_q <= descriptor[40:36];
                         accumulator_index_q <= 0;
+                        accumulator_issue_index_q <= 0;
+                        accumulator_capture_index_q <= 0;
+                        accumulator_capture_pending <= 0;
                         word_index_q <= 0;
                         parameter_index_q <= 0;
                         probability_word_index_q <= 0;
@@ -311,6 +324,8 @@ module orcus_v2_postprocess_engine (
                         state <= ST_IDLE;
                     end else begin
                         accumulator_index_q <= 0;
+                        accumulator_issue_index_q <= 0;
+                        accumulator_capture_pending <= 0;
                         word_index_q <= 0;
                         output_word_q <= 0;
                         state <= ST_ACC_REQ;
@@ -318,27 +333,32 @@ module orcus_v2_postprocess_engine (
                 end
 
                 ST_ACC_REQ: begin
-                    if (rd_grant[5])
-                        state <= ST_ACC_CAP;
-                end
-
-                ST_ACC_CAP: begin
-                    if ((accumulator_format_q == 0) &&
-                        (rd_client_data[191:180] != {12{rd_client_data[179]} })) begin
-                        error <= 1'b1;
-                        state <= ST_IDLE;
+                    // Pipelined Bank-1 reads: one accumulator request may be
+                    // accepted each cycle. The previous synchronous response
+                    // is consumed in parallel with the next grant.
+                    if (rd_grant[5]) begin
+                        accumulator_capture_pending <= 1'b1;
+                        accumulator_capture_index_q <= accumulator_issue_index_q;
+                        accumulator_issue_index_q <= accumulator_issue_index_q + 1'b1;
                     end else begin
-                        output_word_q[accumulator_index_q[2:0]*4 +: 4] <=
-                            requantize_lane($signed(rd_client_data[160 +: 32]),
-                                            quantization_record_q[63:0],
-                                            quantization_record_q[71:64],
-                                            quantization_record_q[79:72]);
-                        accumulator_index_q <= accumulator_index_q + 1'b1;
-                        if ((accumulator_index_q[2:0] == 3'd7) ||
-                            (accumulator_index_q == length_q - 1'b1)) begin
-                            state <= ST_REQUANT_WRITE;
+                        accumulator_capture_pending <= 1'b0;
+                    end
+
+                    if (accumulator_capture_pending) begin
+                        if ((accumulator_format_q == 0) &&
+                            (rd_client_data[191:180] != {12{rd_client_data[179]} })) begin
+                            error <= 1'b1;
+                            accumulator_capture_pending <= 1'b0;
+                            state <= ST_IDLE;
                         end else begin
-                            state <= ST_ACC_REQ;
+                            output_word_q[accumulator_capture_index_q[2:0]*4 +: 4] <=
+                                requantize_lane($signed(rd_client_data[160 +: 32]),
+                                                quantization_record_q[63:0],
+                                                quantization_record_q[71:64],
+                                                quantization_record_q[79:72]);
+                            accumulator_index_q <= accumulator_index_q + 1'b1;
+                            if (accumulator_index_q + 1'b1 == accumulator_group_end)
+                                state <= ST_REQUANT_WRITE;
                         end
                     end
                 end

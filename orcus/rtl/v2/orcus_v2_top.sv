@@ -268,6 +268,8 @@ module orcus_v2_top (
     // The active descriptor defines the token range queried against the
     // KV controller's committed-token metadata before a V-row reservation.
     wire vrow_lock_pending;
+    // Reserved for the forthcoming opcode-0x02 QK_SCORE engine; no QK engine is integrated yet.
+    wire krow_lock_pending = 1'b0;
     wire [61:0] active_slot1_address = engine_descriptor[189:128];
     wire [7:0] vrow_base_index = (engine_descriptor[7:0] == 8'h0B) ?
                                  ((active_slot1_address - 62'd6144) >> 3) : 8'd0;
@@ -306,6 +308,7 @@ module orcus_v2_top (
         .wr_grant(wr_grant), .rd_req(kv_rd_req), .rd_addr(kv_rd_addr),
         .rd_grant(rd_grant), .rd_client_data(rd_client_data),
         .vrow_lock_pending(vrow_lock_pending),
+        .krow_lock_pending(krow_lock_pending),
         .vrow_base_index(vrow_base_index), .vrow_count(vrow_count),
         .vrow_range_valid(vrow_range_valid)
     );
@@ -335,6 +338,9 @@ module orcus_v2_top (
         .rd_grant(rd_grant), .rd_client_data(rd_client_data),
         .collision_fault(collision_fault), .fault_client_id(fault_client_id),
         .fault_address_bus(fault_address_bus),
+        .krow_lock_req(1'b0), .krow_lock_release(1'b0),
+        .krow_req(1'b0), .krow_index(8'd0),
+        .krow_lock_grant(), .krow_ready(), .krow_valid(), .krow_data(),
         .vrow_lock_req(vrow_lock_pending), .vrow_lock_grant(vrow_lock_grant),
         .vrow_lock_release(vrow_lock_release), .vrow_req(vrow_req),
         .vrow_index(vrow_index), .vrow_ready(vrow_ready),

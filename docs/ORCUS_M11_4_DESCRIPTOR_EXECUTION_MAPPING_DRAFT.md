@@ -158,3 +158,52 @@ Normative authority is `docs/ORCUS_M11_0_CONTRACT_FREEZE.md` §12. This section 
 **Compatibility:** descriptor remains 320 bits/version 2; Bank-1 remains [2048,4096); existing opcode identities 0x01–0x08, their fields and their Rev 1.4 behavior are unchanged. The inherited watchdog policy is unchanged; no new cycle result is asserted. The new opcodes are not executable until the Phase 2 registry, queue, engines, sequencer and top-level integration are implemented and validated.
 
 **Domain boundaries:** the quantization record constrains multiplier to unsigned 64-bit even though the legacy host helper uses arbitrary-precision integers; the descriptor producer must reject values outside that range. Context mix is bounded by the existing 8-byte/token V-cache row to 16 features per operation. These are explicit Rev 1.5 descriptor constraints, not claims about arbitrary M8 model widths.
+
+
+## 8. Revision 1.5.1 execution mapping — atomic Bank-3 V-row read
+
+**Normative authority:** `docs/ORCUS_M11_0_CONTRACT_FREEZE.md` Revision 1.5.1 §13. This section supplements the Rev 1.5 opcode map and does not alter the Rev 1.4 opcode mappings 0x01–0x08.
+
+### 8.1 Bank-3 address translation
+
+- Bank-3 byte aperture remains [6144,8192), with 256 rows × 8 bytes.
+- For a V-row byte address A, require A >= 6144, A < 8192 and (A−6144) mod 8 = 0. The token index is (A−6144)/8.
+- Token t maps to Bank-3 32-bit word offsets 2t (low) and 2t+1 (high), both read atomically by the dedicated V-row port.
+- The 64-bit return is {word[2t+1], word[2t]}; low word carries features 0–7 and high word features 8–15, with least-significant nibble first within each word.
+- The descriptor slot span remains exactly 8×key_count bytes, checked with 64-bit exclusive-end arithmetic against 8192. Rows are consumed in ascending token order.
+
+### 8.2 SRAM request/response and reservation mapping
+
+The context-mix execution wrapper uses the following internal transaction sequence:
+
+1. Validate the complete Bank-3 V-row span and confirm every token in the requested range is committed/valid.
+2. Assert `vrow_lock_req` until `vrow_lock_grant` is observed. The request is the fourth Bank-3 read-arbitration class; it receives a grant after at most three intervening successful Bank-3 read grants under sustained contention.
+3. While the reservation request is pending, Bank-3 write grants are withheld. After grant, the V-row client owns Bank-3 service until release; legacy Bank-3 read/write clients are backpressured and must hold requests stable.
+4. For each key k, assert `vrow_req` with `vrow_index=base_token_index+k`. A request is accepted on `vrow_req && vrow_ready` at a rising edge. One cycle later, `vrow_valid` accompanies the atomic 64-bit `vrow_data` response. Requests may be issued on consecutive cycles and responses remain ordered.
+5. Release the reservation only after consuming the final response. The lock never transfers data to the host.
+
+The existing three legacy Bank-3 read-client IDs and two write-client IDs are unchanged. Outside the reservation, Bank-3 reads use four-way round robin (legacy clients 0–2 plus V-row reservation client 3); the two write clients retain their existing round-robin policy. During the reservation, all legacy Bank-3 read and write grants are suppressed. Other banks remain independently arbitrated.
+
+### 8.3 0x0B cycle-budget mapping
+
+The watchdog remains 512 cycles. The required execution architecture stages up to 32 probability words from Bank 1, then streams up to 256 V rows through the reserved 64-bit interface while updating up to 16 signed feature accumulators in parallel. The maximum output is two Bank-1 words.
+
+| Component | Worst-case contract allowance |
+|---|---:|
+| Probability prefetch: 32 words × at most 3 grant slots | 96 cycles |
+| Bank-3 reservation acquisition | 3 cycles |
+| V-row stream: 256 rows × one accepted row/cycle | 256 cycles |
+| Output commit: 2 words × at most 2 grant slots | 4 cycles |
+| Setup, accumulation initialization, pipeline fill/drain, release and retirement | 16 cycles |
+| **Analytical total** | **375 cycles** |
+| **Unchanged watchdog** | **512 cycles** |
+| **Analytical margin** | **137 cycles** |
+
+These values are a conservative contract budget under the arbitration and 16-lane parallel-MAC assumptions, not measured RTL cycles. Phase 2A must report measured acceptance-to-retirement counts and pass the <=512 assertion at key_count=256 before claiming watchdog compliance.
+
+### 8.4 Backward compatibility and implementation gates
+
+- Rev 1.4 opcodes 0x01–0x08 retain their existing slot mappings, meanings, Bank-3 logical word addresses, 32-bit payloads, request/grant semantics and 8-byte/token KV layout.
+- Existing KV append still writes each K/V row as two 32-bit beats; existing KV prefix still returns its selected 32-bit half. The new V-row read is an additional internal path, not a replacement for those clients.
+- The SRAM implementation is expected to organize Bank 3 as paired 256×32-bit low/high lanes so a single token index reads both lanes in parallel. Synthesis must establish actual BRAM/memory inference, resources and timing; no physical-port or PPA result is implied by this mapping.
+- Phase 2A remains responsible for RTL, descriptor validation, reservation/backpressure integration, 0x09–0x0B engines, standalone/top-level Icarus regressions and exact-head CI. Phase 2B remains separately gated by explicit owner authorization.

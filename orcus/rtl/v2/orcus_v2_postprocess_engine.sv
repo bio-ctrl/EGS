@@ -94,7 +94,7 @@ module orcus_v2_postprocess_engine (
     assign vrow_lock_req = (state == ST_VROW_LOCK_WAIT);
     assign vrow_lock_release = (state == ST_VROW_RELEASE);
     assign vrow_req = (state == ST_VROW_STREAM) &&
-                      (vrow_issue_count_q < {1'b0,length_q[7:0]});
+                      (vrow_issue_count_q < length_q);
     assign vrow_index = vrow_base_q + vrow_issue_count_q[7:0];
 
     function [3:0] requantize_lane;
@@ -155,7 +155,7 @@ module orcus_v2_postprocess_engine (
         reg signed [17:0] rounded_value;
         begin
             magnitude = accumulator[15] ?
-                        (~{1'b0,accumulator} + 17'd1) : {1'b0,accumulator};
+                        -$signed({accumulator[15],accumulator}) : {1'b0,accumulator};
             quotient = magnitude / 17'd7;
             remainder = magnitude % 17'd7;
             if ((remainder * 2) >= 7)
@@ -246,7 +246,7 @@ module orcus_v2_postprocess_engine (
                         source1_base_q <= (descriptor[189:128] - 62'd2048) >> 2;
                         source2_base_q <= (descriptor[253:192] - 62'd2048) >> 2;
                         accumulator_format_q <= descriptor[43:36];
-                        feature_count_q <= descriptor[43:36][4:0];
+                        feature_count_q <= descriptor[40:36];
                         accumulator_index_q <= 0;
                         word_index_q <= 0;
                         parameter_index_q <= 0;
@@ -272,7 +272,7 @@ module orcus_v2_postprocess_engine (
                                 state <= ST_IDLE;
                             end else begin
                                 vrow_base_q <= (descriptor[189:128] - 62'd6144) >> 3;
-                                feature_count_q <= descriptor[43:36][4:0];
+                                feature_count_q <= descriptor[40:36];
                                 probability_words_q <= (descriptor[35:20] + 16'd7) >> 3;
                                 output_words_q <= (descriptor[43:36] + 8'd7) >> 3;
                                 state <= ST_PROB_REQ;

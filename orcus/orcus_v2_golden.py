@@ -444,8 +444,8 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
             raise ValueError(f"{name} must be unsigned {width}-bit")
     if opcode not in DESCRIPTOR_V2_OPCODE_SET:
         raise ValueError("unknown opcode; descriptor rejected fail-closed")
-    if length == 0 or flags != 0:
-        raise ValueError("zero length or nonzero reserved flags")
+    if length == 0 or (flags != 0 and opcode != 0x0B):
+        raise ValueError("zero length or nonzero reserved flags outside 0x0B")
     if not isinstance(slots, (tuple, list)) or len(slots) != 4:
         raise ValueError("descriptor-v2 requires exactly four address slots")
     decoded = tuple(_descriptor_v2_slot(slot) for slot in slots)
@@ -476,21 +476,39 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
         _v2_iova_span(source, length * 4)
         destination = local(1, length * 4, LOCAL_REGIONS_V2["weights"])
         require_unused(2, 3)
-    elif opcode == 0x02:  # COMPUTE
-        if tile_mask == 0 or op_arg0 or op_arg1 or length > 36:
-            raise ValueError("COMPUTE scalar/tile/K-row rule violated")
-        local(0, length * 16, LOCAL_REGIONS_V2["weights"])
-        activation = local(1, length * 16, LOCAL_REGIONS_V2["working"])
-        result = local(2, 16, LOCAL_REGIONS_V2["working"])
-        require_unused(3)
-        _v2_nonoverlap(((activation, activation + length * 16), (result, result + 16)))
-    elif opcode == 0x03:  # RING_TRANSFER
+    elif opcode == 0x02:  # COMPUTE / QK_SCORE
+        if op_arg1 == 0:
+            if tile_mask == 0 or op_arg0 or length > 36:
+                raise ValueError("legacy COMPUTE scalar/tile/K-row rule violated")
+            local(0, length * 16, LOCAL_REGIONS_V2["weights"])
+            activation = local(1, length * 16, LOCAL_REGIONS_V2["working"])
+            result = local(2, 16, LOCAL_REGIONS_V2["working"])
+            require_unused(3)
+            _v2_nonoverlap(((activation, activation + length * 16), (result, result + 16)))
+        else:
+            feature_offset = (op_arg0 >> 4) & 0xF
+            feature_count = (op_arg0 & 0xF) + 1
+            if tile_mask == 0 or length > 256 or feature_offset + feature_count > 16:
+                raise ValueError("QK_SCORE tile/key/feature rule violated")
+            query = local(0, 8, LOCAL_REGIONS_V2["working"])
+            local(1, length * 8, LOCAL_REGIONS_V2["kv_k"])
+            scores = local(2, length * 4, LOCAL_REGIONS_V2["working"])
+            control = local(3, 4, LOCAL_REGIONS_V2["working"])
+            _v2_nonoverlap(((query, query + 8), (scores, scores + length * 4),
+                            (control, control + 4)))
+    elif opcode == 0x03:  # RING_TRANSFER / BANK1_STAGE
         if tile_mask not in (1, 2, 4, 8) or op_arg0 > 3 or length > 256:
             raise ValueError("RING_TRANSFER tile/destination/length rule violated")
-        if op_arg1 == 1 and length != 4:
-            raise ValueError("compute-result ring packet must contain exactly four flits")
-        source = local(0, length * 4, LOCAL_REGIONS_V2["working"])
-        require_unused(1, 2, 3)
+        local(0, length * 4, LOCAL_REGIONS_V2["working"])
+        if op_arg1 == 1:
+            if length != 4:
+                raise ValueError("legacy compute-result ring packet must contain exactly four flits")
+            require_unused(1, 2, 3)
+        elif decoded[1] == (DESCRIPTOR_V2_SPACE_LOCAL, 0):
+            require_unused(1, 2, 3)
+        else:
+            local(1, length * 4, LOCAL_REGIONS_V2["working"])
+            require_unused(2, 3)
     elif opcode == 0x04:  # SOFTMAX
         if tile_mask or op_arg0 or op_arg1 or length > 256:
             raise ValueError("SOFTMAX scalar/tile/key-count rule violated")
@@ -553,10 +571,12 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
         require_unused(3)
         _v2_nonoverlap(((left, left + size), (right, right + size), (output, output + size)))
     elif opcode == 0x0B:  # ATTENTION_CONTEXT_MIX
-        if tile_mask or not 1 <= op_arg0 <= 16 or op_arg1 or length > 256:
-            raise ValueError("ATTENTION_CONTEXT_MIX scalar/tile/length rule violated")
+        feature_offset = (flags << 1) | op_arg1
+        if (tile_mask or not 1 <= op_arg0 <= 16 or length > 256
+                or feature_offset + op_arg0 > 16):
+            raise ValueError("ATTENTION_CONTEXT_MIX feature/tile/length rule violated")
         probability_bytes = ((length + 7) // 8) * 4
-        probabilities = local(0, probability_bytes, LOCAL_REGIONS_V2["working"])
+        local(0, probability_bytes, LOCAL_REGIONS_V2["working"])
         values = local(1, length * 8, LOCAL_REGIONS_V2["kv_v"])
         if values & 0x7:
             raise ValueError("ATTENTION_CONTEXT_MIX V-cache row base must be 8-byte aligned")
@@ -604,27 +624,79 @@ def saturating_residual_add_int4(
     return tuple(saturate_int4(x + y) for x, y in zip(a, b))
 
 
+def qk_score_int4(
+    query: Sequence[int], key_rows: Sequence[Sequence[int]], *,
+    feature_offset: int = 0, feature_count: Optional[int] = None,
+    score_shift: int = 0,
+) -> tuple[int, ...]:
+    """Rev 1.5.2 Q·K scores with exact inherited M8 scaling and rounding."""
+    q, rows = tuple(query), tuple(tuple(row) for row in key_rows)
+    width = feature_count if feature_count is not None else len(q) - feature_offset
+    if len(q) != 16 or not rows or len(rows) > 256:
+        raise ValueError("Q must contain 16 lanes and K rows must be in [1, 256]")
+    if (type(feature_offset) is not int or not 0 <= feature_offset <= 15
+            or type(width) is not int or not 1 <= width <= 16
+            or feature_offset + width > 16):
+        raise ValueError("QK feature slice must fit within 16 lanes")
+    if type(score_shift) is not int or not 0 <= score_shift <= 30:
+        raise ValueError("score_shift must be in [0, 30]")
+    if any(len(row) != 16 for row in rows):
+        raise ValueError("each K row must contain exactly 16 lanes")
+    if any(type(x) is not int or not INT4_MIN <= x <= INT4_MAX
+           for x in q + tuple(x for row in rows for x in row)):
+        raise ValueError("Q and K operands must be signed INT4")
+    denom_q8 = isqrt(width << 16)
+    scores = []
+    for row in rows:
+        raw = sum(q[feature_offset + j] * row[feature_offset + j]
+                  for j in range(width))
+        scaled = round_divide_away(raw << 8, denom_q8)
+        scores.append(round_shift_away(scaled, score_shift))
+    return tuple(scores)
+
+
+def ring_stage_activation(
+    source_words: Sequence[int], destination_words: Sequence[int],
+    destination_word_offset: int,
+) -> tuple[int, ...]:
+    """Rev 1.5.2 ordered model of ring writes into a destination Bank-1 image."""
+    src, dst = tuple(source_words), tuple(destination_words)
+    if not src or len(src) > 256:
+        raise ValueError("ring staging requires 1..256 source words")
+    if any(type(x) is not int or not 0 <= x <= 0xFFFFFFFF for x in src + dst):
+        raise ValueError("ring staging words must be unsigned 32-bit")
+    if type(destination_word_offset) is not int or destination_word_offset < 0:
+        raise ValueError("destination_word_offset must be nonnegative")
+    if destination_word_offset + len(src) > len(dst):
+        raise ValueError("ring staging destination span exceeds Bank-1 image")
+    result = list(dst)
+    result[destination_word_offset:destination_word_offset + len(src)] = src
+    return tuple(result)
+
+
 def attention_context_mix_int4(
     probabilities: Sequence[int], value_rows: Sequence[Sequence[int]],
-    feature_count: Optional[int] = None,
+    feature_count: Optional[int] = None, *, feature_offset: int = 0,
 ) -> tuple[int, ...]:
-    """Rev 1.5 M8 Attn×V: weighted sum / 7, ties-away, then INT4 saturation."""
+    """Rev 1.5.2 M8 Attn×V over a selected head feature slice."""
     probs, rows = tuple(probabilities), tuple(tuple(row) for row in value_rows)
     if not probs or len(probs) != len(rows) or len(probs) > 256:
         raise ValueError("probabilities and V rows must have equal length in [1, 256]")
     if any(type(p) is not int or not 0 <= p <= 7 for p in probs) or sum(probs) != 7:
         raise ValueError("probabilities must be INT4 values in [0, 7] summing to 7")
     width = feature_count if feature_count is not None else (len(rows[0]) if rows else 0)
-    if type(width) is not int or not 1 <= width <= 16:
-        raise ValueError("feature_count must be in [1, 16]")
-    if any(len(row) < width for row in rows):
-        raise ValueError("each V row must contain feature_count values")
+    if (type(width) is not int or not 1 <= width <= 16
+            or type(feature_offset) is not int or not 0 <= feature_offset <= 15
+            or feature_offset + width > 16):
+        raise ValueError("feature_count/feature_offset must select a slice within 16 lanes")
+    if any(len(row) < feature_offset + width for row in rows):
+        raise ValueError("each V row must contain the selected feature slice")
     if any(type(x) is not int or not INT4_MIN <= x <= INT4_MAX
-           for row in rows for x in row[:width]):
+           for row in rows for x in row[feature_offset:feature_offset + width]):
         raise ValueError("V values must be signed INT4")
     output = []
     for feature in range(width):
-        accumulator = sum(probs[k] * rows[k][feature] for k in range(len(probs)))
+        accumulator = sum(probs[k] * rows[k][feature_offset + feature] for k in range(len(probs)))
         if not -(1 << 15) <= accumulator < (1 << 15):
             raise ValueError("context accumulator exceeds signed 16-bit range")
         output.append(saturate_int4(round_divide_away(accumulator, 7)))
@@ -669,5 +741,6 @@ def decode_descriptor_v2(word: int) -> dict:
                            descriptor_tag, slots, flags)
     return {"opcode": opcode, "version": version, "tile_mask": tile_mask,
             "length": length, "op_arg0": op_arg0, "op_arg1": op_arg1,
+            "feature_offset": ((flags << 1) | op_arg1) if opcode == 0x0B else 0,
             "descriptor_tag": descriptor_tag, "flags": flags,
             "slots": tuple(slots)}

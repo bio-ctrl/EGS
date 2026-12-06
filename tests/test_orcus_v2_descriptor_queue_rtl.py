@@ -107,7 +107,7 @@ module tb;
         send_desc(make_desc(8'h0A,0,16'd16,0,0,16'h000A,
             {2'b00,62'd2048},{2'b00,62'd2056},{2'b00,62'd2064},0),1);
         send_desc(make_desc(8'h0B,0,16'd10,8'd4,0,16'h000B,
-            {2'b00,62'd2048},{2'b00,62'd6144},{2'b00,62'd2052},0),1);
+            {2'b00,62'd2048},{2'b00,62'd6144},{2'b00,62'd2056},0),1);
 
         // Fail-closed schema, address-space, alignment, span and overlap cases.
         begin : invalid_cases
@@ -132,7 +132,7 @@ module tb;
                 {2'b00,62'd4096},{2'b01,62'h4000},0,0),0);
             // A 4-byte-aligned half-row address is invalid for atomic V-row reads.
             send_desc(make_desc(8'h0B,0,16'd1,8'd1,0,16'h0018,
-                {2'b00,62'd2048},{2'b00,62'd6148},{2'b00,62'd2052},0),0);
+                {2'b00,62'd2048},{2'b00,62'd6148},{2'b00,62'd2056},0),0);
         end
         // Queue flush is the sequencer's sticky-ERROR cancellation mechanism.
         @(negedge clk);

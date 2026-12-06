@@ -262,6 +262,13 @@ module orcus_v2_top (
     wire kv_engine_append_ready, kv_engine_prefix_ready;
     wire kv_engine_append_done, kv_engine_prefix_done;
 
+    // Temporary idle tie-offs for the new Bank-3 reservation interface;
+    // the Rev 1.5 post-processing engine is connected in the next integration edit.
+    wire vrow_lock_pending = 1'b0;
+    wire [7:0] vrow_base_index = 8'd0;
+    wire [8:0] vrow_count = 9'd1;
+    wire vrow_range_valid;
+
     orcus_v2_kv_engine kv_engine (
         .clk(clk), .rst(rst),
         .append_valid(kv_append_req), .append_ready(kv_engine_append_ready),
@@ -271,7 +278,10 @@ module orcus_v2_top (
         .error(kv_error_i), .completed_units(kv_completed_units),
         .wr_req(kv_wr_req), .wr_addr(kv_wr_addr), .wr_data(kv_wr_data),
         .wr_grant(wr_grant), .rd_req(kv_rd_req), .rd_addr(kv_rd_addr),
-        .rd_grant(rd_grant), .rd_client_data(rd_client_data)
+        .rd_grant(rd_grant), .rd_client_data(rd_client_data),
+        .vrow_lock_pending(vrow_lock_pending),
+        .vrow_base_index(vrow_base_index), .vrow_count(vrow_count),
+        .vrow_range_valid(vrow_range_valid)
     );
 
     // Four independent banks, one read and one write port per bank. All
@@ -298,7 +308,9 @@ module orcus_v2_top (
         .wr_grant(wr_grant), .rd_req(sram_rd_req), .rd_addr(sram_rd_addr),
         .rd_grant(rd_grant), .rd_client_data(rd_client_data),
         .collision_fault(collision_fault), .fault_client_id(fault_client_id),
-        .fault_address_bus(fault_address_bus)
+        .fault_address_bus(fault_address_bus),
+        .vrow_lock_req(1'b0), .vrow_lock_grant(), .vrow_lock_release(1'b0),
+        .vrow_req(1'b0), .vrow_index(8'd0), .vrow_ready(), .vrow_valid(), .vrow_data()
     );
 
     always @* begin

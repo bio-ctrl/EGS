@@ -22,7 +22,7 @@ from orcus.orcus_v2_golden import (
     DESCRIPTOR_V2_BITS, encode_descriptor_v2, decode_descriptor_v2,
     validate_descriptor_v2, softmax_working_set_bytes, rmsnorm_working_set_bytes,
     requantize_accumulators_int4, saturating_residual_add_int4,
-    attention_context_mix_int4,
+    attention_context_mix_int4, qk_score_int4, ring_stage_activation,
 )
 
 
@@ -317,10 +317,44 @@ class OrcusV2GoldenTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             saturating_residual_add_int4((8,), (0,))
 
+    def test_rev152_qk_scores_match_inherited_m8_scaling(self):
+        query = (1, -2, 3, -4, 5, -6, 7, -8, 1, 2, 3, 4, 5, 6, 7, -8)
+        keys = (
+            (7, -6, 5, -4, 3, -2, 1, 0, -1, 2, -3, 4, -5, 6, -7, 1),
+            (-8, 7, -6, 5, -4, 3, -2, 1, 0, -1, 2, -3, 4, -5, 6, -7),
+        )
+        got = qk_score_int4(query, keys, feature_offset=5, feature_count=5, score_shift=1)
+        from math import isqrt
+        from orcus.orcus_v2_golden import round_divide_away, round_shift_away
+        expected = []
+        for row in keys:
+            raw = sum(query[5+i] * row[5+i] for i in range(5))
+            scaled = round_divide_away(raw << 8, isqrt(5 << 16))
+            expected.append(round_shift_away(scaled, 1))
+        self.assertEqual(got, tuple(expected))
+        with self.assertRaises(ValueError):
+            qk_score_int4(query, keys, feature_offset=14, feature_count=3)
+        with self.assertRaises(ValueError):
+            qk_score_int4(query, keys, feature_offset=0, feature_count=5, score_shift=31)
+
+    def test_rev152_ring_activation_staging_is_ordered_and_exactly_once(self):
+        initial = (0,) * 16
+        payload = (0x12345678, 0x89ABCDEF, 0x0BADF00D)
+        staged = ring_stage_activation(payload, initial, 5)
+        self.assertEqual(staged[5:8], payload)
+        self.assertEqual(staged[:5], initial[:5])
+        self.assertEqual(staged[8:], initial[8:])
+        with self.assertRaises(ValueError):
+            ring_stage_activation(payload, initial, 14)
+
     def test_rev15_attention_context_mix_matches_m8_integer_rule(self):
         probabilities = (4, 3)
         values = ((-8, 7, 1), (7, -8, -1))
         self.assertEqual(attention_context_mix_int4(probabilities, values, 3), (-2, 1, 0))
+        wide_rows = ((-8, 7, 1, 6, -5, 4), (7, -8, -1, -6, 5, -4))
+        self.assertEqual(attention_context_mix_int4(probabilities, wide_rows, 2, feature_offset=3),
+                         attention_context_mix_int4(probabilities,
+                             tuple(row[3:5] for row in wide_rows), 2))
         # Exercise the full 256-key signed-16 accumulator bound and output saturation.
         probs = (7,) + (0,) * 255
         rows = ((-8, 7, 0),) + ((0, 0, 0),) * 255

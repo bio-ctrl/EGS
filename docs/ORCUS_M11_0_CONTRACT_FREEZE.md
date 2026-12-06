@@ -574,3 +574,72 @@ The 512-cycle execution class also applies to 0x09 and 0x0A. The implementation 
 - **0x09 REQUANTIZE_INT4, length 256:** four quantization-record reads use eight request/capture cycles; 256 accumulator reads are pipelined at one grant per cycle, with one response-drain edge per packed output word (32 cycles); 32 output-word commits require at most 64 grant slots under two-client Bank-1 write round robin; allow 16 cycles for setup, pipeline and retirement. Analytical bound: 8 + 256 + 32 + 64 + 16 = **376 cycles**.
 - **0x0A RESIDUAL_ADD_INT4, length 256:** 32 packed words from each input are read sequentially (64 requests × 2 request/capture cycles = 128 cycles); 32 output-word commits require at most 64 grant slots; allow 16 cycles for setup and retirement. Analytical bound: 128 + 64 + 16 = **208 cycles**.
 - These are schedule calculations, not measured RTL results. The single-command assumption must remain true in top-level integration; any future concurrent engine dispatch or additional Bank-1 requester must trigger a renewed arbitration/watchdog analysis. Icarus acceptance-to-retirement logs and the unchanged 512-cycle assertion remain mandatory.
+
+
+## 14. M11 contract revision 1.5.2 — autonomous score, head slicing and ring staging
+
+**Approval record:** The architectural owner approved Contract Revision 1.5.2 and the three datapath amendments on 2026-12-06 UTC. This revision supplements Rev 1.5.1. The descriptor remains exactly 320 bits, version 2, with the same header and four 64-bit address slots. The 512-cycle watchdog, Rev 1.4 opcode meanings 0x01–0x08, Rev 1.5.1 atomic Bank-3 V-row reservation contract, bank capacities, and existing descriptor-tag semantics are preserved.
+
+### 14.1 Exact 320-bit descriptor layout — unchanged wire format
+
+| Bits | Width | Field | Revision 1.5.2 meaning |
+|---|---:|---|---|
+| [7:0] | 8 | opcode | Existing registry |
+| [15:8] | 8 | version | 2 |
+| [19:16] | 4 | tile_mask | Existing tile selection |
+| [35:20] | 16 | length | Operation-specific count |
+| [43:36] | 8 | op_arg0 | Operation-specific scalar |
+| [44] | 1 | op_arg1 | Operation-specific mode/offset bit |
+| [60:45] | 16 | descriptor_tag | Unchanged opaque completion tag |
+| [63:61] | 3 | flags | Reserved zero except the 0x0B feature-offset extension below |
+| [127:64] | 64 | slot0 | Address-space tag [63:62], byte address [61:0] |
+| [191:128] | 64 | slot1 | Same |
+| [255:192] | 64 | slot2 | Same |
+| [319:256] | 64 | slot3 | Same |
+
+All addresses are byte addresses. Local Bank-1, Bank-2 and Bank-3 ranges remain [2048,4096), [4096,6144), and [6144,8192), respectively. Address-space tags retain their Rev 1.3 meanings. Descriptor version stays 2; no field is widened, moved, or removed.
+
+### 14.2 Opcode 0x02 COMPUTE — autonomous Q·K score mode
+
+The legacy MLP COMPUTE descriptor is unchanged: op_arg1=0, op_arg0=0, slot0=Bank-0 weights, slot1=Bank-1 activations, slot2=Bank-1 result, slot3 zero.
+
+The new Q·K mode is selected only when opcode=0x02 and op_arg1=1:
+- op_arg0[7:4] = feature_offset (0–15).
+- op_arg0[3:0] = feature_count_minus_one (0–15), so feature_count is 1–16.
+- length = key_count (1–256).
+- slot0 = local Bank-1 query vector base; exactly 8 bytes contain 16 signed INT4 lanes.
+- slot1 = local Bank-2 K-cache base; exactly 8×key_count bytes contain consecutive 16-feature signed-INT4 token rows.
+- slot2 = local Bank-1 score output base; exactly 4×key_count bytes contain signed 32-bit scores in ascending key order.
+- slot3 = local Bank-1 4-byte score-control record: byte 0 is score_shift in [0,30]; bytes 1–3 must be zero.
+- feature_offset + feature_count must be <=16. Q and K rows use the same selected feature slice. All local spans must be in their named bank regions; Bank-1 Q, score output and control spans must not overlap.
+- For each key row, compute the unbounded mathematical signed dot product over the selected INT4 slice, scale exactly as M8: denom_q8=isqrt(feature_count<<16), scaled=round_divide_away(raw<<8,denom_q8), score=round_shift_away(scaled,score_shift). Store the signed score as a 32-bit two's-complement value. No Python wrap or saturation is permitted.
+- The operation is an internal SRAM-to-SRAM/compute datapath. Q, K or score payloads must not cross the host boundary. One key score per accepted service cycle is the required throughput target; the descriptor watchdog remains 512 cycles. Actual acceptance-to-retirement timing must be measured in RTL before claiming the bound.
+
+### 14.3 Opcode 0x0B ATTENTION_CONTEXT_MIX — head-specific feature slice
+
+- op_arg0 remains feature_count (1–16).
+- The 4-bit feature_offset is encoded as {flags[2:0], op_arg1}; numeric value = (flags << 1) | op_arg1, range 0–15.
+- feature_offset + feature_count must be <=16.
+- slot0 probabilities, slot1 Bank-3 V-row span, slot2 output and slot3 zero retain their Rev 1.5.1 meanings and address bounds.
+- For each output lane j in [0,feature_count), consume V lane feature_offset+j. Probability quantization, signed weighted accumulation, divide-by-seven ties-away rounding and INT4 saturation are bit-identical to Rev 1.5.1.
+- For old Rev 1.5/1.5.1 descriptors, op_arg1=0 and flags=0, so feature_offset=0 and behavior is unchanged. Only opcode 0x0B interprets these four bits; all other opcodes continue to require flags=0 and retain their prior op_arg1 meanings.
+
+### 14.4 Opcode 0x03 RING_TRANSFER — Bank-1 activation staging mode
+
+Legacy ring transfer remains unchanged when slot1=(LOCAL,0): slot0 is the source Bank-1 span, op_arg0 is destination tile ID, op_arg1 retains the legacy compute-result selector, and slots2/3 are zero.
+
+The new activation-staging form is selected when opcode=0x03, op_arg1=0, and slot1 is nonzero:
+- tile_mask identifies exactly one source tile; op_arg0 is the destination tile ID 0–3.
+- length is the number of 32-bit activation words (1–256).
+- slot0 is the source tile's Bank-1 byte base; slot1 is the destination tile's Bank-1 byte base; both spans are length×4 bytes and remain within Bank-1 [2048,4096).
+- slots2 and 3 are zero. Source and destination addresses may be numerically equal because they belong to distinct tile-local Bank-1 memories.
+- Each flit carries one 32-bit word plus destination tile ID and last marker. The receiver writes the payload into the destination tile's Bank-1 word at slot1 + 4×word_index only on a valid/ready handshake. Backpressure holds the complete flit stable; each accepted word is written exactly once and in order. Completion occurs only after the final destination Bank-1 write commits.
+- This path is on-chip. It is not host DMA and may not use host intermediate-activation buffers.
+
+### 14.5 Compatibility, watchdog and verification boundary
+
+- Descriptor version, total width, field positions, four slot encodings, descriptor_tag, and opcode identities are unchanged.
+- Rev 1.4 opcodes 0x01–0x08 retain all legacy behavior unless the exact new mode selector above is asserted for opcode 0x02 or 0x03. Old descriptors select legacy behavior by their existing zero-valued mode fields and zero slot1.
+- Rev 1.5.1 opcode 0x0B descriptors remain feature_offset=0 by construction and remain bit-exact.
+- No change is made to the 512-cycle watchdog or completion-wins-on-terminal-edge policy. The new Q·K and ring staging modes must each demonstrate <=512 cycles for every supported descriptor length; 0x0B remains subject to its separately frozen 407-cycle analytical budget and <=512 measured RTL gate.
+- Specification/golden completion does not establish RTL implementation, SAT proof, host-boundary accounting, exact-head CI, full M5.3/M6/M8 inference, or hardware behavior. Those are separate acceptance gates.

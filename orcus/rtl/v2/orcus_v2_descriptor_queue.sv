@@ -56,6 +56,9 @@ module orcus_v2_descriptor_queue #(
     wire [19:0] bytes_packed_int4 = ((({4'd0,length} + 20'd7) >> 3) << 2);
     wire [19:0] bytes_context_values = {length,3'b000};
     wire [19:0] bytes_context_output = ((({12'd0,host_descriptor[43:36]} + 20'd7) >> 3) << 2);
+    wire [4:0] qk_feature_count = {1'b0,op_arg0[3:0]} + 5'd1;
+    wire [4:0] qk_feature_end = {1'b0,op_arg0[7:4]} + qk_feature_count;
+    wire [19:0] bytes_qk_scores = {length,2'b00};
     wire [3:0] context_feature_offset = {flags, op_arg1};
     wire [8:0] context_feature_end = {5'd0, context_feature_offset} + {1'b0, op_arg0};
 
@@ -109,14 +112,26 @@ module orcus_v2_descriptor_queue #(
                     iova_span(addr0, bytes_words) &&
                     local_span(addr1, bytes_words, 14'd0, 14'd576);
 
-                8'h02: semantic_valid =
-                    (tile_mask != 0) && (op_arg0 == 0) && !op_arg1 &&
-                    (length <= 36) && (space0 == 2'b00) &&
-                    (space1 == 2'b00) && (space2 == 2'b00) && slot3_zero &&
-                    local_span(addr0, bytes_krow, 14'd0, 14'd576) &&
-                    local_span(addr1, bytes_krow, 14'd2048, 14'd4096) &&
-                    local_span(addr2, 20'd16, 14'd2048, 14'd4096) &&
-                    !spans_overlap(addr1, bytes_krow, addr2, 20'd16);
+                8'h02: semantic_valid = !op_arg1 ?
+                    ((tile_mask != 0) && (op_arg0 == 0) &&
+                     (length <= 36) && (space0 == 2'b00) &&
+                     (space1 == 2'b00) && (space2 == 2'b00) && slot3_zero &&
+                     local_span(addr0, bytes_krow, 14'd0, 14'd576) &&
+                     local_span(addr1, bytes_krow, 14'd2048, 14'd4096) &&
+                     local_span(addr2, 20'd16, 14'd2048, 14'd4096) &&
+                     !spans_overlap(addr1, bytes_krow, addr2, 20'd16)) :
+                    ((tile_mask != 0) && (length <= 256) &&
+                     (qk_feature_end <= 5'd16) &&
+                     (space0 == 2'b00) && (space1 == 2'b00) &&
+                     (space2 == 2'b00) && (space3 == 2'b00) &&
+                     local_span(addr0, 20'd8, 14'd2048, 14'd4096) &&
+                     local_span(addr1, bytes_context_values, 14'd4096, 14'd6144) &&
+                     (addr1[2:0] == 3'b000) &&
+                     local_span(addr2, bytes_qk_scores, 14'd2048, 14'd4096) &&
+                     local_span(addr3, 20'd4, 14'd2048, 14'd4096) &&
+                     !spans_overlap(addr0, 20'd8, addr2, bytes_qk_scores) &&
+                     !spans_overlap(addr0, 20'd8, addr3, 20'd4) &&
+                     !spans_overlap(addr2, bytes_qk_scores, addr3, 20'd4));
 
                 8'h03: semantic_valid =
                     ((tile_mask == 4'b0001) || (tile_mask == 4'b0010) ||

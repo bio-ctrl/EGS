@@ -36,6 +36,10 @@ class OrcusV2PostprocessSynthesisTests(unittest.TestCase):
     def test_four_bank_sram_with_64bit_vrow_port_is_yosys_synthesizable(self):
         self._synthesize(RTL / "orcus_v2_sram_kv.sv", "orcus_v2_sram_kv")
 
+    def test_qk_score_execution_engine_is_yosys_synthesizable(self):
+        self._synthesize(RTL / "orcus_v2_qk_score_engine.sv",
+                         "orcus_v2_qk_score_engine")
+
 
 if __name__ == "__main__":
     unittest.main()

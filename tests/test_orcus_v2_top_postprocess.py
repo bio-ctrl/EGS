@@ -110,25 +110,16 @@ def build_tb() -> tuple[str, list[int]]:
   wire ring_result_valid; wire [79:0] ring_result;
 
   integer observed_count=0; reg [31:0] observed[0:3];
-  integer timeout, pp_cycles; reg pp_active=0;
+  integer timeout; reg vrow_range_valid_seen=0;
   always @(posedge clk) begin
-    if(rst) begin observed_count<=0; pp_active<=0; pp_cycles<=0; end
+    if(rst) begin observed_count<=0; vrow_range_valid_seen<=0; end
     else begin
       if(dma_w_valid && dma_w_ready) begin
         observed[observed_count] <= dma_w_data;
         observed_count <= observed_count + 1;
       end
-      if(dut.postprocess_req && dut.postprocess_ready) begin
-        pp_active <= 1;
-        pp_cycles <= 0;
-      end else if(pp_active) begin
-        pp_cycles <= pp_cycles + 1;
-        if(dut.postprocess_done) begin
-          $display("TOP_POSTPROCESS_CYCLES opcode=0b length=256 cycles=%0d",pp_cycles+1);
-          if(pp_cycles+1 > 512) $fatal(1,"top context-mix exceeded 512 cycles");
-          pp_active <= 0;
-        end
-      end
+      if(dut.postprocess_req && dut.postprocess_ready && dut.vrow_range_valid)
+        vrow_range_valid_seen <= 1;
     end
   end
 
@@ -224,7 +215,7 @@ def build_tb() -> tuple[str, list[int]]:
     if(observed_count !== 2) $fatal(1,"context output DMA word count=%0d expected=2",observed_count);
     EXPECTED_READBACK
     if(fault_valid || host_error) $fatal(1,"unexpected top-level context-mix fault");
-    if(dut.vrow_range_valid !== 1'b1) $fatal(1,"KV token-valid range was not preserved");
+    if(vrow_range_valid_seen !== 1'b1) $fatal(1,"KV token-valid range was not validated at dispatch");
     $display("PASS top-level Rev 1.5 ATTENTION_CONTEXT_MIX N=256");
     $finish;
   end

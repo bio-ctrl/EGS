@@ -178,7 +178,7 @@ class OrcusV2DescriptorQueueRTLTests(unittest.TestCase):
                 ["vvp", str(sim)], cwd=ROOT, text=True, capture_output=True, check=False,
             )
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("PASS M11 Rev 1.4 320-bit descriptor queue validation and atomic FIFO",
+            self.assertIn("PASS M11 Rev 1.5 320-bit descriptor queue validation and atomic FIFO",
                           result.stdout)
 
 

@@ -298,7 +298,7 @@ class OrcusV2TopTests(unittest.TestCase):
       $fatal(1,"KV V-prefix ring readback mismatch got=%h",rx_payloads[1]);
     if(fault_valid || host_error) $fatal(1,"unexpected KV top fault");
     $display("PASS top local KV append/prefix and ring readback");"""
-        new_init = "\\n".join(
+        new_init = "\n".join(
             [f"    init_word({i},32'h{word:08x});" for i, word in enumerate(words[:11])]
             + [
                 "    submit_wait(320'hAPPEND_DESC,16'h4401,8'h06);",

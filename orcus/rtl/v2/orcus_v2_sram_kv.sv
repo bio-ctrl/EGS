@@ -333,12 +333,6 @@ module orcus_v2_sram_kv (
         end
     endgenerate
 
-    // The V-row port exists only on Bank 3. Other banks have no such client.
-    assign vrow_lock_grant = g_bank3_vrow.vrow_lock_grant_i;
-    assign vrow_ready = g_bank3_vrow.vrow_lock_active && !rst;
-    assign vrow_valid = g_bank3_vrow.vrow_valid_q;
-    assign vrow_data = g_bank3_vrow.vrow_data_q;
-
 endmodule
 
 

@@ -18,6 +18,14 @@ module orcus_v2_sram_kv (
     input  wire [107:0] rd_addr,
     output reg  [11:0]  rd_grant,
     output wire [383:0] rd_client_data,
+    input  wire         krow_lock_req,
+    output wire         krow_lock_grant,
+    input  wire         krow_lock_release,
+    input  wire         krow_req,
+    input  wire [7:0]   krow_index,
+    output wire         krow_ready,
+    output wire         krow_valid,
+    output wire [63:0]  krow_data,
     input  wire         vrow_lock_req,
     output wire         vrow_lock_grant,
     input  wire         vrow_lock_release,
@@ -32,7 +40,7 @@ module orcus_v2_sram_kv (
 );
     genvar bank;
     generate
-        for (bank = 0; bank < 3; bank = bank + 1) begin : g_legacy_bank
+        for (bank = 0; bank < 2; bank = bank + 1) begin : g_legacy_bank
             (* ram_style = "block" *) reg [31:0] mem [0:511];
             reg [31:0] client_data [0:2];
             reg wr_rr;
@@ -155,6 +163,181 @@ module orcus_v2_sram_kv (
             assign rd_client_data[(bank*3)*32 +: 32] = client_data[0];
             assign rd_client_data[(bank*3+1)*32 +: 32] = client_data[1];
             assign rd_client_data[(bank*3+2)*32 +: 32] = client_data[2];
+        end
+    endgenerate
+
+    // Bank 2 is the K-cache plane. Its legacy 32-bit interface keeps the
+    // existing client IDs and word numbering, while the reserved K-row port
+    // reads both 32-bit lanes from one token index on the same clock edge.
+    generate
+        begin : g_bank2_krow
+            (* ram_style = "block" *) reg [31:0] k_mem_low  [0:255];
+            (* ram_style = "block" *) reg [31:0] k_mem_high [0:255];
+            reg [31:0] client_data [0:2];
+            reg wr_rr;
+            reg [1:0] rd_rr;
+            reg krow_lock_active;
+            reg [1:0] wr_candidate;
+            reg [3:0] rd_candidate;
+            reg [8:0] wr_candidate_addr, rd_candidate_addr;
+            reg wr_valid, rd_valid, bank_collision;
+            reg [1:0] rd_selected_id;
+            reg [63:0] krow_data_q;
+            reg krow_valid_q;
+            wire krow_lock_grant_i;
+
+            always @* begin
+                wr_candidate = 2'b00;
+                rd_candidate = 4'b0000;
+                wr_candidate_addr = 9'd0;
+                rd_candidate_addr = 9'd0;
+                wr_valid = 1'b0;
+                rd_valid = 1'b0;
+                bank_collision = 1'b0;
+                rd_selected_id = 2'd0;
+
+                // A pending or active K-row reservation blocks new Bank-2
+                // writes, preserving a stable committed-row snapshot.
+                if (!krow_lock_req && !krow_lock_active) begin
+                    if (!wr_rr) begin
+                        if (wr_req[4]) begin
+                            wr_candidate[0] = 1'b1;
+                            wr_candidate_addr = wr_addr[36 +: 9];
+                        end else if (wr_req[5]) begin
+                            wr_candidate[1] = 1'b1;
+                            wr_candidate_addr = wr_addr[45 +: 9];
+                        end
+                    end else begin
+                        if (wr_req[5]) begin
+                            wr_candidate[1] = 1'b1;
+                            wr_candidate_addr = wr_addr[45 +: 9];
+                        end else if (wr_req[4]) begin
+                            wr_candidate[0] = 1'b1;
+                            wr_candidate_addr = wr_addr[36 +: 9];
+                        end
+                    end
+                end
+                wr_valid = |wr_candidate;
+
+                // Four-way round robin: legacy Bank-2 read clients 0..2
+                // plus the dedicated atomic K-row reservation requester.
+                if (!krow_lock_active) begin
+                    case (rd_rr)
+                        2'd0: begin
+                            if (rd_req[6]) begin rd_candidate[0]=1'b1; rd_candidate_addr=rd_addr[54 +: 9]; end
+                            else if (rd_req[7]) begin rd_candidate[1]=1'b1; rd_candidate_addr=rd_addr[63 +: 9]; end
+                            else if (rd_req[8]) begin rd_candidate[2]=1'b1; rd_candidate_addr=rd_addr[72 +: 9]; end
+                            else if (krow_lock_req) rd_candidate[3]=1'b1;
+                        end
+                        2'd1: begin
+                            if (rd_req[7]) begin rd_candidate[1]=1'b1; rd_candidate_addr=rd_addr[63 +: 9]; end
+                            else if (rd_req[8]) begin rd_candidate[2]=1'b1; rd_candidate_addr=rd_addr[72 +: 9]; end
+                            else if (krow_lock_req) rd_candidate[3]=1'b1;
+                            else if (rd_req[6]) begin rd_candidate[0]=1'b1; rd_candidate_addr=rd_addr[54 +: 9]; end
+                        end
+                        2'd2: begin
+                            if (rd_req[8]) begin rd_candidate[2]=1'b1; rd_candidate_addr=rd_addr[72 +: 9]; end
+                            else if (krow_lock_req) rd_candidate[3]=1'b1;
+                            else if (rd_req[6]) begin rd_candidate[0]=1'b1; rd_candidate_addr=rd_addr[54 +: 9]; end
+                            else if (rd_req[7]) begin rd_candidate[1]=1'b1; rd_candidate_addr=rd_addr[63 +: 9]; end
+                        end
+                        default: begin
+                            if (krow_lock_req) rd_candidate[3]=1'b1;
+                            else if (rd_req[6]) begin rd_candidate[0]=1'b1; rd_candidate_addr=rd_addr[54 +: 9]; end
+                            else if (rd_req[7]) begin rd_candidate[1]=1'b1; rd_candidate_addr=rd_addr[63 +: 9]; end
+                            else if (rd_req[8]) begin rd_candidate[2]=1'b1; rd_candidate_addr=rd_addr[72 +: 9]; end
+                        end
+                    endcase
+                end
+                rd_valid = |rd_candidate;
+                if (rd_candidate[0]) rd_selected_id = 2'd0;
+                else if (rd_candidate[1]) rd_selected_id = 2'd1;
+                else if (rd_candidate[2]) rd_selected_id = 2'd2;
+                else rd_selected_id = 2'd3;
+
+                bank_collision = wr_valid && rd_valid &&
+                                 !rd_candidate[3] &&
+                                 (wr_candidate_addr == rd_candidate_addr);
+
+                wr_grant[4 +: 2] = bank_collision ? 2'b00 : wr_candidate;
+                rd_grant[6 +: 3] = (bank_collision || rd_candidate[3]) ?
+                                   3'b000 : rd_candidate[2:0];
+            end
+
+            assign krow_lock_grant_i = !rst && !krow_lock_active &&
+                                       krow_lock_req && rd_candidate[3];
+            assign krow_lock_grant = krow_lock_grant_i;
+            assign krow_ready = krow_lock_active && !rst;
+            assign krow_valid = krow_valid_q;
+            assign krow_data = krow_data_q;
+
+            assign collision_fault[2] = bank_collision;
+            assign fault_client_id[8:6] = bank_collision ?
+                {wr_candidate[1], rd_selected_id} : 3'd0;
+            assign fault_address_bus[36 +: 9] =
+                bank_collision ? rd_candidate_addr : 9'd0;
+            assign fault_address_bus[45 +: 9] =
+                bank_collision ? wr_candidate_addr : 9'd0;
+
+            always @(posedge clk) begin
+                if (rst) begin
+                    wr_rr <= 1'b0;
+                    rd_rr <= 2'd0;
+                    krow_lock_active <= 1'b0;
+                    krow_valid_q <= 1'b0;
+                end else begin
+                    krow_valid_q <= 1'b0;
+                    if (krow_lock_release && krow_lock_active) begin
+                        krow_lock_active <= 1'b0;
+                    end else if (krow_lock_grant_i) begin
+                        krow_lock_active <= 1'b1;
+                        rd_rr <= 2'd0;
+                    end else if (krow_lock_active) begin
+                        if (krow_req && krow_ready) begin
+                            krow_data_q <= {k_mem_high[krow_index],k_mem_low[krow_index]};
+                            krow_valid_q <= 1'b1;
+                        end
+                    end else begin
+                        if (wr_grant[4]) begin
+                            if (wr_addr[36])
+                                k_mem_high[wr_addr[44:37]] <= wr_data[128 +: 32];
+                            else
+                                k_mem_low[wr_addr[44:37]] <= wr_data[128 +: 32];
+                            wr_rr <= 1'b1;
+                        end else if (wr_grant[5]) begin
+                            if (wr_addr[45])
+                                k_mem_high[wr_addr[53:46]] <= wr_data[160 +: 32];
+                            else
+                                k_mem_low[wr_addr[53:46]] <= wr_data[160 +: 32];
+                            wr_rr <= 1'b0;
+                        end
+
+                        if (rd_grant[6]) begin
+                            if (rd_addr[54])
+                                client_data[0] <= k_mem_high[rd_addr[62:55]];
+                            else
+                                client_data[0] <= k_mem_low[rd_addr[62:55]];
+                            rd_rr <= 2'd1;
+                        end else if (rd_grant[7]) begin
+                            if (rd_addr[63])
+                                client_data[1] <= k_mem_high[rd_addr[71:64]];
+                            else
+                                client_data[1] <= k_mem_low[rd_addr[71:64]];
+                            rd_rr <= 2'd2;
+                        end else if (rd_grant[8]) begin
+                            if (rd_addr[72])
+                                client_data[2] <= k_mem_high[rd_addr[80:73]];
+                            else
+                                client_data[2] <= k_mem_low[rd_addr[80:73]];
+                            rd_rr <= 2'd3;
+                        end
+                    end
+                end
+            end
+
+            assign rd_client_data[192 +: 32] = client_data[0];
+            assign rd_client_data[224 +: 32] = client_data[1];
+            assign rd_client_data[256 +: 32] = client_data[2];
         end
     endgenerate
 

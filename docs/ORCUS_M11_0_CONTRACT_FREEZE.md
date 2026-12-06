@@ -643,3 +643,28 @@ The new activation-staging form is selected when opcode=0x03, op_arg1=0, and slo
 - Rev 1.5.1 opcode 0x0B descriptors remain feature_offset=0 by construction and remain bit-exact.
 - No change is made to the 512-cycle watchdog or completion-wins-on-terminal-edge policy. The new Q·K and ring staging modes must each demonstrate <=512 cycles for every supported descriptor length; 0x0B remains subject to its separately frozen 407-cycle analytical budget and <=512 measured RTL gate.
 - Specification/golden completion does not establish RTL implementation, SAT proof, host-boundary accounting, exact-head CI, full M5.3/M6/M8 inference, or hardware behavior. Those are separate acceptance gates.
+
+
+### 14.6 Bank-2 atomic K-row read interface required by QK_SCORE
+
+The QK_SCORE mode consumes one complete 8-byte K row per key. Reading the two legacy 32-bit Bank-2 words sequentially would require 512 word-read cycles at key_count=256 before setup, compute and score commits, and therefore cannot satisfy the unchanged 512-cycle watchdog. Revision 1.5.2 consequently adds a dedicated atomic Bank-2 K-row interface, structurally analogous to the Rev 1.5.1 Bank-3 V-row interface.
+
+| Signal | Direction | Width | Contract |
+|---|---|---:|---|
+| krow_lock_req | input | 1 | Level request to reserve Bank-2 K-cache service for one QK_SCORE descriptor |
+| krow_lock_grant | output | 1 | One-cycle synchronous reservation acknowledgement |
+| krow_lock_release | input | 1 | Release after final K response is consumed |
+| krow_req | input | 1 | Request one complete K row while reserved |
+| krow_index | input | 8 | Token-row index 0–255 |
+| krow_ready | output | 1 | High only while reservation is active and row request can be accepted |
+| krow_valid | output | 1 | One-cycle response-valid pulse |
+| krow_data | output | 64 | Atomic {high_word,low_word} for one token row |
+
+- Bank 2 remains the K-cache plane at [4096,6144), 256 rows × 8 bytes. Token t maps to 32-bit word offsets 2t (low) and 2t+1 (high); lane 0 is the least-significant INT4 nibble.
+- Legacy 32-bit Bank-2 read/write addresses, data, client IDs and synchronous behavior remain unchanged. The atomic row port is internal only and does not expose data to the host.
+- Reservation acquisition must be bounded by at most three intervening successful Bank-2 legacy read grants. While pending, new Bank-2 writes are backpressured. While active, legacy Bank-2 read/write grants are suppressed; requests remain stable. Other banks arbitrate independently.
+- A K row is valid only when the corresponding KV token-valid metadata is committed. The QK_SCORE wrapper validates the complete requested key range before requesting the reservation. No partially appended, aborted or invalidated token may be read.
+- One accepted row per cycle is required. The 16-lane signed INT4 dot product, inherited M8 scale/round sequence, and one 32-bit score write are pipelined at one key per cycle. The engine releases the lock only after consuming the final response.
+- The conservative 256-key budget is: Q row (two Bank-1 word reads) + control record (one Bank-1 word read) + K-row lock (at most three intervening grants) + 256 K-row requests/responses + 256 score writes, with the score pipeline overlapped with K-row service. The implementation must prove a <=512 acceptance-to-retirement bound by cycle-accurate Icarus regression; this arithmetic schedule is a target, not a measured result.
+- The K-row read must be included in synthesis resource reporting. Do not claim a free 64-bit read port or a particular DP16KD mapping.
+

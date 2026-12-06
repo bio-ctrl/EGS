@@ -44,6 +44,9 @@ module tb;
     wire krow_lock_grant, krow_ready, krow_valid;
     wire [63:0] krow_data;
     reg krow_lock_pending = 0;
+    reg [7:0] krow_base_index = 0;
+    reg [8:0] krow_count = 0;
+    wire krow_range_valid;
     integer krow_intervening = 0;
     reg krow_grant_seen = 0;
     reg vrow_lock_req = 0, vrow_lock_release = 0, vrow_req = 0;
@@ -81,7 +84,8 @@ module tb;
         .append_token_index(append_index), .abort_append(abort_append),
         .invalidate_token(invalidate_token), .invalidate_token_index(invalidate_token_index),
         .vrow_lock_pending(vrow_lock_req), .krow_lock_pending(krow_lock_pending),
-        .vrow_base_index(append_index),
+        .krow_base_index(krow_base_index), .krow_count(krow_count),
+        .krow_range_valid(krow_range_valid), .vrow_base_index(append_index),
         .vrow_count(9'd1), .vrow_range_valid(),
         .append_k_data(append_k),
         .append_v_data(append_v), .append_done(append_done),
@@ -164,6 +168,17 @@ module tb;
         append_valid=1;
         @(posedge clk); #1; append_valid=0;
         wait (append_done); #1;
+        // The KV metadata must authorize only fully committed in-range K rows.
+        krow_base_index=8'd5; krow_count=9'd2; #1;
+        if (krow_range_valid !== 1'b1)
+            $fatal(1, "committed K-row span was not validated");
+        krow_base_index=8'd5; krow_count=9'd3; #1;
+        if (krow_range_valid !== 1'b0)
+            $fatal(1, "K-row span included an uncommitted token but validated");
+        krow_base_index=8'd255; krow_count=9'd2; #1;
+        if (krow_range_valid !== 1'b0)
+            $fatal(1, "out-of-range K-row span validated");
+        krow_base_index=8'd5; krow_count=9'd2;
 
         // Exercise four-way Bank-2 read arbitration under three continuously
         // asserted legacy readers. The K-row reservation must win within

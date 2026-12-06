@@ -25,7 +25,11 @@ module orcus_v2_kv_engine (
     output reg  [11:0]  rd_req,
     output reg  [107:0] rd_addr,
     input  wire [11:0]  rd_grant,
-    input  wire [383:0] rd_client_data
+    input  wire [383:0] rd_client_data,
+    input  wire         vrow_lock_pending,
+    input  wire [7:0]   vrow_base_index,
+    input  wire [8:0]   vrow_count,
+    output wire         vrow_range_valid
 );
     localparam [3:0] ST_IDLE       = 4'd0;
     localparam [3:0] ST_K0_REQ     = 4'd1;
@@ -70,6 +74,9 @@ module orcus_v2_kv_engine (
         .clk(clk), .rst(rst),
         .append_valid(state == ST_APPEND), .append_ready(ctrl_append_ready),
         .append_token_index(token_index_q), .abort_append(abort_append),
+        .vrow_lock_pending(vrow_lock_pending),
+        .vrow_base_index(vrow_base_index), .vrow_count(vrow_count),
+        .vrow_range_valid(vrow_range_valid),
         .invalidate_token(abort_append), .invalidate_token_index(token_index_q),
         .append_k_data(append_k_q), .append_v_data(append_v_q),
         .append_done(ctrl_append_done),

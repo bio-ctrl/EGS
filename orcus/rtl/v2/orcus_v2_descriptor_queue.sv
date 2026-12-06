@@ -5,7 +5,7 @@
  // A host submission is atomic on host_valid && host_ready. Invalid descriptors
  // are rejected before enqueue and cannot cause engine side effects.
 module orcus_v2_descriptor_queue #(
-    parameter [255:0] OPCODE_ALLOW_MASK = 256'h000000000000000000000000000001FE
+    parameter [255:0] OPCODE_ALLOW_MASK = 256'h00000000000000000000000000000FFE
 ) (
     input  wire         clk,
     input  wire         rst,
@@ -44,7 +44,7 @@ module orcus_v2_descriptor_queue #(
     wire [61:0] addr1 = slot1[61:0];
     wire [61:0] addr2 = slot2[61:0];
 
-    wire opcode_known = (opcode >= 8'h01) && (opcode <= 8'h08) &&
+    wire opcode_known = (opcode >= 8'h01) && (opcode <= 8'h0B) &&
                         OPCODE_ALLOW_MASK[opcode];
     wire slot3_zero = (slot3 == 64'd0);
     wire slot2_zero = (slot2 == 64'd0);
@@ -54,6 +54,8 @@ module orcus_v2_descriptor_queue #(
     wire [19:0] bytes_krow = {length,4'b0000};
     wire [19:0] bytes_softmask = ((({4'd0,length} + 20'd31) >> 5) << 2);
     wire [19:0] bytes_packed_int4 = ((({4'd0,length} + 20'd7) >> 3) << 2);
+    wire [19:0] bytes_context_values = {length,3'b000};
+    wire [19:0] bytes_context_output = ((({12'd0,host_descriptor[43:36]} + 20'd7) >> 3) << 2);
 
     function local_span;
         input [61:0] address;
@@ -166,6 +168,38 @@ module orcus_v2_descriptor_queue #(
                     (space1 == 2'b01) && slot2_zero && slot3_zero &&
                     local_span(addr0, bytes_words, 13'd2048, 13'd4096) &&
                     iova_span(addr1, bytes_words);
+
+                8'h09: semantic_valid =
+                    (tile_mask == 0) && (op_arg0 <= 1) && !op_arg1 &&
+                    (length <= 256) && (space0 == 2'b00) &&
+                    (space1 == 2'b00) && (space2 == 2'b00) && slot3_zero &&
+                    local_span(addr0, bytes_words, 13'd2048, 13'd4096) &&
+                    local_span(addr1, 20'd16, 13'd2048, 13'd4096) &&
+                    local_span(addr2, bytes_packed_int4, 13'd2048, 13'd4096) &&
+                    !spans_overlap(addr0, bytes_words, addr1, 20'd16) &&
+                    !spans_overlap(addr0, bytes_words, addr2, bytes_packed_int4) &&
+                    !spans_overlap(addr1, 20'd16, addr2, bytes_packed_int4);
+
+                8'h0A: semantic_valid =
+                    (tile_mask == 0) && (op_arg0 == 0) && !op_arg1 &&
+                    (length <= 256) && (space0 == 2'b00) &&
+                    (space1 == 2'b00) && (space2 == 2'b00) && slot3_zero &&
+                    local_span(addr0, bytes_packed_int4, 13'd2048, 13'd4096) &&
+                    local_span(addr1, bytes_packed_int4, 13'd2048, 13'd4096) &&
+                    local_span(addr2, bytes_packed_int4, 13'd2048, 13'd4096) &&
+                    !spans_overlap(addr0, bytes_packed_int4, addr1, bytes_packed_int4) &&
+                    !spans_overlap(addr0, bytes_packed_int4, addr2, bytes_packed_int4) &&
+                    !spans_overlap(addr1, bytes_packed_int4, addr2, bytes_packed_int4);
+
+                8'h0B: semantic_valid =
+                    (tile_mask == 0) && (op_arg0 >= 1) && (op_arg0 <= 16) && !op_arg1 &&
+                    (length <= 256) && (space0 == 2'b00) &&
+                    (space1 == 2'b00) && (space2 == 2'b00) && slot3_zero &&
+                    local_span(addr0, bytes_packed_int4, 13'd2048, 13'd4096) &&
+                    (addr1[2:0] == 3'b000) &&
+                    local_span(addr1, bytes_context_values, 13'd6144, 13'd8192) &&
+                    local_span(addr2, bytes_context_output, 13'd2048, 13'd4096) &&
+                    !spans_overlap(addr0, bytes_packed_int4, addr2, bytes_context_output);
 
                 default: semantic_valid = 1'b0;
             endcase

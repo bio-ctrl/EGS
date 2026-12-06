@@ -96,6 +96,9 @@ module tb;
             {2'b01,62'h1000},{2'b00,62'd0},0,0),1);
         send_desc(make_desc(8'h02,4'hf,16'd2,0,0,16'h0002,
             {2'b00,62'd0},{2'b00,62'd3500},{2'b00,62'd4000},0),1);
+        // Rev 1.5.2 QK_SCORE: 5-feature slice beginning at feature 5.
+        send_desc(make_desc(8'h02,4'h1,16'd2,8'h54,1,16'h0021,
+            {2'b00,62'd2048},{2'b00,62'd4096},{2'b00,62'd2064},{2'b00,62'd2056}),1);
         send_desc(make_desc(8'h03,4'h1,16'd4,8'd2,1,16'h0003,
             {2'b00,62'd3500},0,0,0),1);
         send_desc(make_desc(8'h04,0,16'd256,0,0,16'h0004,
@@ -148,6 +151,13 @@ module tb;
                 {2'b01,62'h1000},{2'b00,62'd0},0,0),0);
             send_desc(make_desc(8'h02,4'hf,16'd2,0,0,16'h0015,
                 {2'b00,62'd0},{2'b00,62'd2048},{2'b00,62'd2056},0),0);
+            // QK_SCORE rejects feature overflow, misaligned K rows, and output/control aliasing.
+            send_desc(make_desc(8'h02,4'h1,16'd2,8'hF1,1,16'h0022,
+                {2'b00,62'd2048},{2'b00,62'd4096},{2'b00,62'd2064},{2'b00,62'd2056}),0);
+            send_desc(make_desc(8'h02,4'h1,16'd2,8'h54,1,16'h0023,
+                {2'b00,62'd2048},{2'b00,62'd4100},{2'b00,62'd2064},{2'b00,62'd2056}),0);
+            send_desc(make_desc(8'h02,4'h1,16'd2,8'h54,1,16'h0024,
+                {2'b00,62'd2048},{2'b00,62'd4096},{2'b00,62'd2064},{2'b00,62'd2064}),0);
             send_desc(make_desc(8'h08,0,16'd1,0,0,16'h0016,
                 {2'b00,62'd2048},{2'b10,62'h4000},0,0),0);
             send_desc(make_desc(8'h08,0,16'd1,0,0,16'h0017,

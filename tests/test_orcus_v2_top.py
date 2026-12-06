@@ -132,14 +132,17 @@ TB_KV = r"""module tb;
   wire tile_ingress_valid; reg tile_ingress_ready=1; wire [31:0] tile_ingress_payload;
   wire [1:0] tile_ingress_destination; wire tile_ingress_last;
   wire ring_result_valid; reg ring_result_ready=1; wire [79:0] ring_result;
-  integer timeout; integer rx_count=0; reg [31:0] rx_payloads[0:3]; reg [1:0] rx_destinations[0:3]; reg rx_lasts[0:3];
+  integer timeout; integer rx_count=0; integer cycle_count=0, qk_start_cycle=0, qk_elapsed=0; reg [31:0] rx_payloads[0:3]; reg [1:0] rx_destinations[0:3]; reg rx_lasts[0:3];
   always @(posedge clk) begin
-    if(rst) rx_count <= 0;
-    else if(tile_ingress_valid && tile_ingress_ready && rx_count<4) begin
-      rx_payloads[rx_count] <= tile_ingress_payload;
-      rx_destinations[rx_count] <= tile_ingress_destination;
-      rx_lasts[rx_count] <= tile_ingress_last;
-      rx_count <= rx_count + 1;
+    if(rst) begin rx_count <= 0; cycle_count <= 0; end
+    else begin
+      cycle_count <= cycle_count + 1;
+      if(tile_ingress_valid && tile_ingress_ready && rx_count<4) begin
+        rx_payloads[rx_count] <= tile_ingress_payload;
+        rx_destinations[rx_count] <= tile_ingress_destination;
+        rx_lasts[rx_count] <= tile_ingress_last;
+        rx_count <= rx_count + 1;
+      end
     end
   end
 
@@ -179,13 +182,14 @@ TB_KV = r"""module tb;
       @(negedge clk); init_enable=0; host_descriptor=desc; host_valid=1; #1;
       if(host_ready !== 1'b1) $fatal(1,"host descriptor not ready opcode=%h",opcode);
       @(posedge clk); #1; host_valid=0;
+      if (opcode == 8'h02) qk_start_cycle=cycle_count;
       timeout=0;
-      while(completion_valid !== 1'b1 && timeout<120) begin @(posedge clk); #1; timeout=timeout+1; end
+      while(completion_valid !== 1'b1 &&
+            timeout < ((opcode == 8'h02) ? 600 : 120)) begin
+        @(posedge clk); #1; timeout=timeout+1;
+      end
       if(completion_valid !== 1'b1) $fatal(1,"completion timeout opcode=%h",opcode);
-      if (opcode == 8'h02)
-        $display("QKDBG state=%0d range=%b base=%0d count=%0d token0=%b token1=%b qk_error=%b",
-          dut.qk_score_engine.state,dut.krow_range_valid,dut.krow_base_index,dut.krow_count,
-          dut.kv_engine.controller.token_valid[0],dut.kv_engine.controller.token_valid[1],dut.qk_error_i);
+      if (opcode == 8'h02) qk_elapsed=cycle_count-qk_start_cycle;
       if(completion_record[15:0] !== tag || completion_record[23:16] !== opcode ||
          completion_record[25:24] !== 0 || completion_record[31:26] !== 0)
         $fatal(1,"completion mismatch opcode=%h record=%h",opcode,completion_record);
@@ -346,6 +350,86 @@ class OrcusV2TopTests(unittest.TestCase):
             self.assertEqual(run_result.returncode, 0,
                              run_result.stdout + run_result.stderr)
             self.assertIn("PASS top QK_SCORE committed Bank-2 K rows", run_result.stdout)
+
+    def test_top_qk_score_256_keys_through_real_bank2_within_512_cycles(self):
+        query = (1, -2, 3, -4, 5, -6, 7, -8, 1, 2, 3, 4, 5, 6, 7, -8)
+        key = (7, -6, 5, -4, 3, -2, 1, 0, -1, 2, -3, 4, -5, 6, -7, 1)
+        value = (0, 1, -2, 3, -4, 5, -6, 7, -8, 7, -6, 5, -4, 3, -2, 1)
+        pack16 = lambda values: pack_int4(values[:8]) | (pack_int4(values[8:]) << 32)
+        packed_key, packed_value, packed_query = pack16(key), pack16(value), pack16(query)
+        words = [
+            packed_key & 0xFFFFFFFF, (packed_key >> 32) & 0xFFFFFFFF,
+            packed_value & 0xFFFFFFFF, (packed_value >> 32) & 0xFFFFFFFF,
+            packed_query & 0xFFFFFFFF, (packed_query >> 32) & 0xFFFFFFFF,
+            1,
+        ]
+        expected = qk_score_int4(query, [key] * 4, feature_offset=5,
+                                 feature_count=5, score_shift=1)[0] & 0xFFFFFFFF
+        qk_desc = encode_descriptor_v2(
+            0x02, 0x1, 256, ((0, 2064), (0, 4096), (0, 2080), (0, 2072)),
+            op_arg0=0x54, op_arg1=1, descriptor_tag=0x55FE,
+        )
+        ring_desc = encode_descriptor_v2(
+            0x03, 0x1, 4, ((0, 2080), (0, 0), (0, 0), (0, 0)),
+            op_arg0=0, descriptor_tag=0x55FF,
+        )
+        append_lines = []
+        for token in range(256):
+            append_desc = encode_descriptor_v2(
+                0x06, 0, 2, ((0, 2048), (0, 2056), (0, 0), (0, 0)),
+                op_arg0=token, descriptor_tag=0x5500 + token,
+            )
+            append_lines.append(
+                f"    submit_wait(320'h{append_desc:080x},16'h{0x5500 + token:04x},8'h06);"
+            )
+        old_init = """    init_word(0,32'h11223344);
+    init_word(1,32'h55667788);
+    init_word(2,32'h99aabbcc);
+    init_word(3,32'hddeeff00);
+
+    submit_wait(320'hAPPEND_DESC,16'h1111,8'h06);
+    submit_wait(320'hPREFIX_DESC,16'h2222,8'h07);
+    submit_wait(320'hRING_DESC,16'h3333,8'h03);
+
+    if(rx_count !== 2) $fatal(1,"expected two accepted ring flits, got %0d",rx_count);
+    if(rx_payloads[0] !== 32'h11223344 || rx_destinations[0] !== 0 || rx_lasts[0] !== 0)
+      $fatal(1,"KV K-prefix ring readback mismatch got=%h",rx_payloads[0]);
+    if(rx_payloads[1] !== 32'h99aabbcc || rx_destinations[1] !== 0 || rx_lasts[1] !== 1)
+      $fatal(1,"KV V-prefix ring readback mismatch got=%h",rx_payloads[1]);
+    if(fault_valid || host_error) $fatal(1,"unexpected KV top fault");
+    $display("PASS top local KV append/prefix and ring readback");"""
+        new_lines = [f"    init_word({i},32'h{word:08x});" for i, word in enumerate(words)]
+        new_lines.extend(append_lines)
+        new_lines.extend([
+            f"    submit_wait(320'h{qk_desc:080x},16'h55FE,8'h02);",
+            "    if(qk_elapsed > 512) $fatal(1,\"top QK 256-key watchdog exceeded: %0d\",qk_elapsed);",
+            f"    submit_wait(320'h{ring_desc:080x},16'h55FF,8'h03);",
+            "    if(rx_count !== 4) $fatal(1,\"expected four QK score flits, got %0d\",rx_count);",
+            *[f"    if(rx_payloads[{i}] !== 32'h{expected:08x} || rx_destinations[{i}] !== 0 || rx_lasts[{i}] !== {1 if i == 3 else 0}) $fatal(1,\"QK score readback mismatch word={i} got=%h\",rx_payloads[{i}]);" for i in range(4)],
+            "    if(fault_valid || host_error) $fatal(1,\"unexpected top QK 256-key fault\");",
+            "    $display(\"QK_TOP_CYCLES keys=256 cycles=%0d\",qk_elapsed);",
+            "    $display(\"PASS top QK_SCORE 256 committed Bank-2 rows, score writes and ring readback\");",
+        ])
+        tb = TB_KV.replace(old_init, "\\n".join(new_lines))
+        self.assertNotEqual(tb, TB_KV, "QK 256-key top testbench insertion point was not found")
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            tb_path, sim_path = temp_path / "tb.sv", temp_path / "sim.out"
+            tb_path.write_text(tb)
+            compile_result = subprocess.run(
+                ["iverilog", "-g2012", "-s", "tb", "-o", str(sim_path),
+                 *map(str, SOURCES), str(tb_path)],
+                cwd=ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(compile_result.returncode, 0,
+                             compile_result.stdout + compile_result.stderr)
+            run_result = subprocess.run(
+                ["vvp", str(sim_path)], cwd=ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(run_result.returncode, 0,
+                             run_result.stdout + run_result.stderr)
+            self.assertIn("PASS top QK_SCORE 256 committed Bank-2 rows", run_result.stdout)
+            print(run_result.stdout, end="")
 
     def test_top_assembly_ring_transaction_and_host_boundary(self):
         descriptor = encode_descriptor_v2(

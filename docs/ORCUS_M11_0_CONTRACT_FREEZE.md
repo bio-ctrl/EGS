@@ -546,12 +546,12 @@ The SRAM/KV wrapper exposes a dedicated Bank-3-only request/response interface w
 The watchdog remains exactly 512 cycles for opcode 0x0B. The new port is necessary but is not, by itself, evidence that the end-to-end bound has passed. The RTL implementation must satisfy all of the following:
 
 1. The context-mix engine uses 16 parallel signed INT4 multiply-accumulate lanes (one per feature position) so one accepted 64-bit V row updates all requested feature accumulators in one cycle. Lanes at indices greater than or equal to feature_count are masked.
-2. The packed probability vector (at most 32 32-bit words for 256 keys) is staged internally before the Bank-3 row stream. Bank-1's existing three-client round-robin read arbitration bounds each continuously requested probability word to at most three successful-grant slots per word, or 96 grants for 32 words under continuous contention.
+2. The packed probability vector (at most 32 32-bit words for 256 keys) is staged internally before the Bank-3 row stream. Bank-1's existing three-client round-robin read arbitration bounds each probability-word request to at most three successful-grant slots. The synchronous response then requires one capture edge in the current non-overlapped prefetch controller, so 32 words are budgeted at 32 × (3 + 1) = 128 cycles under continuous contention.
 3. Bank-3 reservation acquisition is bounded by at most three intervening successful read grants. Once acquired, 256 rows require exactly 256 accepted 64-bit row reads at one row per cycle, with one-cycle synchronous response latency and no interleaving.
 4. The maximum output is two 32-bit Bank-1 words for 16 features. The existing two-client Bank-1 write arbitration bounds those two grants to at most four successful-grant slots under continuous contention.
 5. The implementation must bound setup, accumulator initialization, pipeline fill/drain, reservation release and retirement overhead to no more than 16 additional cycles beyond the above memory-service bounds.
 
-The conservative contract budget is therefore 96 + 3 + 256 + 4 + 16 = 375 cycles, below the unchanged 512-cycle watchdog. This is an architectural worst-case budget under the stated arbitration and parallel-datapath assumptions, not a measured result or a completed proof. RTL simulation must log the actual acceptance-to-retirement count for key_count 1, representative intermediate lengths, and 256; all must be <=512. The watchdog starts at the descriptor-to-engine acceptance edge and completion on the 512th edge retains the inherited completion-wins-over-timeout rule.
+The conservative contract budget is therefore 128 + 3 + 256 + 4 + 16 = 407 cycles, below the unchanged 512-cycle watchdog with 105 cycles of analytical margin. This is an architectural worst-case budget under the stated arbitration and parallel-datapath assumptions, not a measured result or a completed proof. RTL simulation must log the actual acceptance-to-retirement count for key_count 1, representative intermediate lengths, and 256; all must be <=512. The watchdog starts at the descriptor-to-engine acceptance edge and completion on the 512th edge retains the inherited completion-wins-over-timeout rule.
 
 ### 13.6 Opcode 0x0B address and token-valid constraints
 
@@ -565,3 +565,12 @@ The conservative contract budget is therefore 96 + 3 + 256 + 4 + 16 = 375 cycles
 - The 320-bit descriptor-v2 layout and Rev 1.5 opcodes 0x09–0x0B are unchanged except for the stricter 8-byte alignment and valid-token requirements for the 0x0B V-row span, which formalize the existing 8-byte/token layout.
 - Rev 1.5 Python golden arithmetic is unchanged. The 64-bit read interface changes only the RTL memory access mechanism, not the reference arithmetic.
 - This revision freezes the interface and its analytic cycle budget. It does not claim RTL implementation, synthesis mapping, Icarus regression, watchdog measurement, exact-head CI, full M5.3/M6/M8 execution or hardware validation. Those remain Phase 2A/2B gates as separately authorized.
+
+
+### 13.8 Rev 1.5.1 non-context opcode pipeline budgets
+
+The 512-cycle execution class also applies to 0x09 and 0x0A. The implementation uses the following schedule bounds under the inherited single-command sequencer dispatch (no other descriptor engine is active concurrently):
+
+- **0x09 REQUANTIZE_INT4, length 256:** four quantization-record reads use eight request/capture cycles; 256 accumulator reads are pipelined at one grant per cycle, with one response-drain edge per packed output word (32 cycles); 32 output-word commits require at most 64 grant slots under two-client Bank-1 write round robin; allow 16 cycles for setup, pipeline and retirement. Analytical bound: 8 + 256 + 32 + 64 + 16 = **376 cycles**.
+- **0x0A RESIDUAL_ADD_INT4, length 256:** 32 packed words from each input are read sequentially (64 requests × 2 request/capture cycles = 128 cycles); 32 output-word commits require at most 64 grant slots; allow 16 cycles for setup and retirement. Analytical bound: 128 + 64 + 16 = **208 cycles**.
+- These are schedule calculations, not measured RTL results. The single-command assumption must remain true in top-level integration; any future concurrent engine dispatch or additional Bank-1 requester must trigger a renewed arbitration/watchdog analysis. Icarus acceptance-to-retirement logs and the unchanged 512-cycle assertion remain mandatory.

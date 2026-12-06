@@ -19,6 +19,7 @@ SOURCES = [
     RTL / "orcus_v2_sequencer.sv",
     RTL / "orcus_v2_dma_engine.sv",
     RTL / "orcus_v2_compute_engine.sv",
+    RTL / "orcus_v2_qk_score_engine.sv",
     RTL / "orcus_v2_vector_units.sv",
     RTL / "orcus_v2_vector_wrapper.sv",
     RTL / "orcus_v2_ring_bridge.sv",

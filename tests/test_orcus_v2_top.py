@@ -258,8 +258,9 @@ class OrcusV2TopTests(unittest.TestCase):
         )
         expected = qk_score_int4(query, key_rows, feature_offset=5,
                                  feature_count=5, score_shift=1)
-        packed_query = pack_int4(query)
-        packed_keys = [pack_int4(row) for row in key_rows]
+        pack16 = lambda values: pack_int4(values[:8]) | (pack_int4(values[8:]) << 32)
+        packed_query = pack16(query)
+        packed_keys = [pack16(row) for row in key_rows]
         v_source = (0x1020304050607080, 0x8877665544332211)
         words = [
             packed_keys[0] & 0xFFFFFFFF, (packed_keys[0] >> 32) & 0xFFFFFFFF,

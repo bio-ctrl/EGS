@@ -487,3 +487,81 @@ The Python golden must expose independent functions for accumulator requantizati
 Adversarial tests must cover signed ties-away rounding, optional ReLU, both accumulator formats, signed-INT4 saturation, final-word packing/padding, residual underflow/overflow, context weighted-sum bounds, invalid probability vectors, every new descriptor round trip, overlap, wrong-bank spans, exclusive-end overflow, bad scalar fields, nonzero reserved bytes and unknown opcodes.
 
 **Phase boundary:** Passing Python golden/descriptor tests and exact-head CI freezes the specification/golden layer only. It does not implement RTL, prove the 512-cycle limit, validate full M5.3/M6/M8 execution, establish zero host spill, or authorize Phase 2 automatically. Phase 2 remains separately gated by owner review of this exact Rev 1.5 commit.
+
+
+## 13. M11 contract revision 1.5.1 — atomic 64-bit Bank-3 V-row interface (2026-12-05)
+
+**Approval record:** The architectural owner approved a dedicated 64-bit Bank-3 V-row read capability. This Rev 1.5.1 amendment formalizes the interface required by opcode 0x0B. It supplements Rev 1.5; it does not change the 320-bit descriptor-v2 layout, the Rev 1.5 Python golden arithmetic, any Rev 1.4 opcode identity or semantics, the four-bank logical capacity, or the Bank-3 address bounds.
+
+### 13.1 Preserved logical storage and backward compatibility
+
+- Bank 3 remains the V-cache plane at byte addresses [6144,8192), exactly 2,048 bytes.
+- It remains 256 contiguous token rows of exactly 8 bytes each. Token t begins at byte address 6144 + 8t, for t in [0,255].
+- The corresponding Bank-3 logical 32-bit word offsets are 2t (low half) and 2t+1 (high half). The low half contains INT4 feature lanes 0–7; the high half contains lanes 8–15. Within each word, lane 0 is the least-significant nibble.
+- Every existing 32-bit Bank-3 access retains its existing logical word address, data value, grant meaning, and synchronous behavior. An even word offset accesses the low 32-bit lane of row floor(offset/2); an odd offset accesses the high 32-bit lane. Existing KV append's two 32-bit beats and KV prefix's selected 32-bit half remain semantically unchanged.
+- No address is added, removed, aliased, or renumbered. Bank-3 capacity, token indexing, 8-byte row stride, and the [6144,8192) bounds are unchanged.
+
+### 13.2 Dedicated V-row read interface
+
+The SRAM/KV wrapper exposes a dedicated Bank-3-only request/response interface with the following logical signals (exact RTL names may use the `vrow_` prefix consistently):
+
+| Signal | Direction | Width | Contract |
+|---|---|---:|---|
+| `vrow_lock_req` | input | 1 | Level request to reserve Bank-3 service for one context-mix descriptor |
+| `vrow_lock_grant` | output | 1 | One-cycle pulse acknowledging reservation acquisition |
+| `vrow_lock_release` | input | 1 | Synchronous release after the final response has been consumed |
+| `vrow_req` | input | 1 | Request one complete 8-byte V row while the reservation is active |
+| `vrow_index` | input | 8 | Token-row index 0–255; stable until accepted |
+| `vrow_ready` | output | 1 | High only while the reservation is active and a row request can be accepted |
+| `vrow_valid` | output | 1 | One-cycle response-valid pulse for each accepted row request |
+| `vrow_data` | output | 64 | Atomic row payload `{high_word, low_word}`; valid with `vrow_valid` |
+
+- Reservation acquisition is synchronous. The requester holds `vrow_lock_req` until `vrow_lock_grant`; the grant pulse establishes exclusive Bank-3 service ownership. The requester then deasserts the lock request and may issue row reads.
+- A row request is accepted on a rising edge when `vrow_req && vrow_ready`. The corresponding `vrow_valid` and `vrow_data` are registered and visible immediately after that edge (one synchronous read latency). Back-to-back row requests are permitted; one response is produced per accepted request in order.
+- `vrow_index` identifies the token row, not a 32-bit word address. The physical/logical word pair is {2×vrow_index, 2×vrow_index+1}. No unaligned or half-row request exists on this interface.
+- While `vrow_valid` is high, `vrow_data[31:0]` is the low word and `vrow_data[63:32]` is the high word. All 16 signed INT4 nibbles are returned together from the same token row and same sampled memory edge.
+- `vrow_valid` is deasserted during reset and when no response is being returned. Reset clears arbitration/reservation/valid control only; it never resets SRAM contents. A reset during an operation cancels the reservation and the in-flight descriptor under the inherited sequencer reset policy.
+- The requester must not release the reservation until it has observed and consumed the final `vrow_valid` response. The reservation is released synchronously by `vrow_lock_release`.
+
+### 13.3 Bank-3 arbitration, reservation and collision policy
+
+- Outside a reservation, the three legacy 32-bit Bank-3 read clients retain their existing identities and payloads: client 0 compute, client 1 KV prefix, client 2 DMA status/output. The new V-row reservation requester is read-arbitration client 3. Bank-3 read arbitration is round-robin across these four request classes; the existing client IDs 0–2 do not change. Under continuously asserted eligible read requests, a requester waits for at most three intervening successful Bank-3 read grants before its own grant.
+- The existing two Bank-3 write clients retain their identities and round-robin behavior: client 0 KV append and client 1 DMA/Weight Load. No write-client ID or data/address packing changes.
+- While `vrow_lock_req` is pending, new Bank-3 write grants are withheld so the V-cache snapshot cannot be modified while the reservation is being acquired. Existing read clients may continue to receive grants according to the four-way round-robin pointer until the V-row reservation wins.
+- From `vrow_lock_grant` until `vrow_lock_release`, the V-row client owns exclusive Bank-3 service. All legacy Bank-3 32-bit read grants and all Bank-3 write grants are suppressed/backpressured; their requesters must hold request/address/data stable. The V-row client may receive one 64-bit row per cycle. Other banks continue to arbitrate independently and are not locked.
+- The lock request is descriptor-scoped, not permanent. The context-mix engine releases it immediately after consuming the final row response and before descriptor retirement. Queue backpressure is required while Bank-3 clients are excluded; no request may be dropped.
+- The V-row lock is granted only after the context-mix execution wrapper has validated that every requested token row is committed/valid in the KV token-valid metadata. The KV append controller must prevent acceptance of a new append while `vrow_lock_req` is asserted. An append already in progress may be paused by the Bank-3 write backpressure and resumes only after release; an invalid/in-progress token cannot be read as valid context data.
+- The legacy same-bank/same-word read/write collision rule remains fail-closed for all unlocked 32-bit accesses: suppress both selected grants and assert the existing collision diagnostic. During the V-row reservation, Bank-3 writes are suppressed, so no read/write collision or device-specific read-during-write mode is possible on the atomic 64-bit read. A collision on another bank retains the existing global-fatal policy.
+- The reservation does not expose V-cache contents to the host. It is an internal SRAM-to-engine datapath only.
+
+### 13.4 Bank-3 implementation structure and synthesis obligations
+
+- The logical Bank-3 organization is two 32-bit lanes per token row: a low-lane array and a high-lane array, each 256 rows deep. The 64-bit V-row response reads the same row index from both lanes in parallel.
+- Legacy 32-bit word offset w maps to lane `w[0]` and row `w[8:1]`; lane 0 is low word and lane 1 is high word. A legacy write updates only the selected 32-bit lane. A V-row read returns both lanes atomically.
+- This is a logical banking/interface definition, not proof of a particular FPGA primitive mapping, ASIC SRAM macro, area, timing, or power. Synthesis must report the inferred memories, read/write ports, resource mapping and any replication/multipumping. The 64-bit capability must not be described as a free widening of a single 32-bit physical read port.
+- The implementation must preserve the legacy 32-bit interface behavior and prove that both halves of a row are from the same token index and sampled edge. Tests must cover even/odd legacy word mapping, atomic 64-bit readback, back-to-back rows, lock acquisition/release, read-client fairness outside the lock, write backpressure during pending/active lock, reset, and no dropped requests.
+
+### 13.5 Opcode 0x0B watchdog budget and required datapath parallelism
+
+The watchdog remains exactly 512 cycles for opcode 0x0B. The new port is necessary but is not, by itself, evidence that the end-to-end bound has passed. The RTL implementation must satisfy all of the following:
+
+1. The context-mix engine uses 16 parallel signed INT4 multiply-accumulate lanes (one per feature position) so one accepted 64-bit V row updates all requested feature accumulators in one cycle. Lanes at indices greater than or equal to feature_count are masked.
+2. The packed probability vector (at most 32 32-bit words for 256 keys) is staged internally before the Bank-3 row stream. Bank-1's existing three-client round-robin read arbitration bounds each continuously requested probability word to at most three successful-grant slots per word, or 96 grants for 32 words under continuous contention.
+3. Bank-3 reservation acquisition is bounded by at most three intervening successful read grants. Once acquired, 256 rows require exactly 256 accepted 64-bit row reads at one row per cycle, with one-cycle synchronous response latency and no interleaving.
+4. The maximum output is two 32-bit Bank-1 words for 16 features. The existing two-client Bank-1 write arbitration bounds those two grants to at most four successful-grant slots under continuous contention.
+5. The implementation must bound setup, accumulator initialization, pipeline fill/drain, reservation release and retirement overhead to no more than 16 additional cycles beyond the above memory-service bounds.
+
+The conservative contract budget is therefore 96 + 3 + 256 + 4 + 16 = 375 cycles, below the unchanged 512-cycle watchdog. This is an architectural worst-case budget under the stated arbitration and parallel-datapath assumptions, not a measured result or a completed proof. RTL simulation must log the actual acceptance-to-retirement count for key_count 1, representative intermediate lengths, and 256; all must be <=512. The watchdog starts at the descriptor-to-engine acceptance edge and completion on the 512th edge retains the inherited completion-wins-over-timeout rule.
+
+### 13.6 Opcode 0x0B address and token-valid constraints
+
+- Slot 1 remains a local Bank-3 byte address. It must be 8-byte aligned and equal to 6144 + 8×base_token_index. The complete span is 8×key_count bytes and must remain within [6144,8192); key_count is 1–256.
+- Row k is read from token index base_token_index+k in ascending order. The complete token range must be committed/valid before the reservation is granted. No partially appended, aborted, invalidated or out-of-range token may be consumed.
+- The existing probability, feature-count, signed weighted-sum, divide-by-seven ties-away and INT4 saturation semantics in Rev 1.5 §12.5 remain unchanged. No host KV read, KV copy, intermediate host spill or host-visible V-row payload is permitted.
+
+### 13.7 Compatibility and verification status
+
+- Rev 1.4 opcodes 0x01–0x08 and all their descriptor slot maps, address semantics, arithmetic, completion behavior and existing 32-bit SRAM client interfaces are unchanged.
+- The 320-bit descriptor-v2 layout and Rev 1.5 opcodes 0x09–0x0B are unchanged except for the stricter 8-byte alignment and valid-token requirements for the 0x0B V-row span, which formalize the existing 8-byte/token layout.
+- Rev 1.5 Python golden arithmetic is unchanged. The 64-bit read interface changes only the RTL memory access mechanism, not the reference arithmetic.
+- This revision freezes the interface and its analytic cycle budget. It does not claim RTL implementation, synthesis mapping, Icarus regression, watchdog measurement, exact-head CI, full M5.3/M6/M8 execution or hardware validation. Those remain Phase 2A/2B gates as separately authorized.

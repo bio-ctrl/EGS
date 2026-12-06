@@ -39,6 +39,13 @@ module tb;
     wire [3:0] collision_fault;
     wire [11:0] fault_client_id;
     wire [71:0] fault_address_bus;
+    reg krow_lock_req = 0, krow_lock_release = 0, krow_req = 0;
+    reg [7:0] krow_index = 0;
+    wire krow_lock_grant, krow_ready, krow_valid;
+    wire [63:0] krow_data;
+    reg krow_lock_pending = 0;
+    integer krow_intervening = 0;
+    reg krow_grant_seen = 0;
     reg vrow_lock_req = 0, vrow_lock_release = 0, vrow_req = 0;
     reg [7:0] vrow_index = 0;
     wire vrow_lock_grant, vrow_ready, vrow_valid;
@@ -61,6 +68,10 @@ module tb;
         .rd_addr(rd_addr), .rd_grant(rd_grant), .rd_client_data(rd_data),
         .collision_fault(collision_fault), .fault_client_id(fault_client_id),
         .fault_address_bus(fault_address_bus),
+        .krow_lock_req(krow_lock_req), .krow_lock_release(krow_lock_release),
+        .krow_req(krow_req), .krow_index(krow_index),
+        .krow_lock_grant(krow_lock_grant), .krow_ready(krow_ready),
+        .krow_valid(krow_valid), .krow_data(krow_data),
         .vrow_lock_req(vrow_lock_req), .vrow_lock_grant(vrow_lock_grant),
         .vrow_lock_release(vrow_lock_release), .vrow_req(vrow_req),
         .vrow_index(vrow_index), .vrow_ready(vrow_ready),
@@ -69,7 +80,8 @@ module tb;
         .append_valid(append_valid), .append_ready(append_ready),
         .append_token_index(append_index), .abort_append(abort_append),
         .invalidate_token(invalidate_token), .invalidate_token_index(invalidate_token_index),
-        .vrow_lock_pending(vrow_lock_req), .vrow_base_index(append_index),
+        .vrow_lock_pending(vrow_lock_req), .krow_lock_pending(krow_lock_pending),
+        .vrow_base_index(append_index),
         .vrow_count(9'd1), .vrow_range_valid(),
         .append_k_data(append_k),
         .append_v_data(append_v), .append_done(append_done),
@@ -138,6 +150,63 @@ module tb;
         append_v=64'h99aabbccddeeff00; append_valid=1;
         @(posedge clk); #1; append_valid=0;
         wait (append_done); #1;
+        // The append controller must stop accepting new tokens while a K-row
+        // reservation is pending, even before the SRAM grants exclusive access.
+        @(negedge clk); krow_lock_pending=1; #1;
+        if (append_ready !== 1'b0)
+            $fatal(1, "KV append remained ready during pending K-row reservation");
+        krow_lock_pending=0;
+
+        // Commit a second token so the dedicated port can prove consecutive
+        // atomic 64-bit row reads without dropping or reordering responses.
+        @(negedge clk); append_index=8'd6;
+        append_k=64'h8877665544332211; append_v=64'h0101010102020202;
+        append_valid=1;
+        @(posedge clk); #1; append_valid=0;
+        wait (append_done); #1;
+
+        // Exercise four-way Bank-2 read arbitration under three continuously
+        // asserted legacy readers. The K-row reservation must win within
+        // three intervening successful legacy read grants.
+        @(negedge clk);
+        ext_rd_req[6]=1; ext_rd_req[7]=1; ext_rd_req[8]=1;
+        ext_wr_req[4]=1; ext_wr_addr[36 +: 9]=9'd30;
+        krow_lock_req=1; krow_grant_seen=0; krow_intervening=0;
+        for (integer k=0; k<4; k=k+1) begin
+            #1;
+            if (!krow_grant_seen) begin
+                if (krow_lock_grant) begin
+                    @(posedge clk); #1; krow_grant_seen=1;
+                end else begin
+                    if (|rd_grant[8:6]) krow_intervening=krow_intervening+1;
+                    if (wr_grant[5:4] !== 2'b00)
+                        $fatal(1, "Bank-2 write was not blocked while K-row lock pending");
+                    @(posedge clk); #1;
+                end
+            end
+        end
+        if (!krow_grant_seen || krow_intervening > 3 || krow_ready !== 1'b1)
+            $fatal(1, "K-row lock fairness/ready failure intervening=%0d grant=%b ready=%b",
+                krow_intervening,krow_grant_seen,krow_ready);
+        krow_lock_req=0;
+        #1;
+        if (wr_grant[5:4] !== 2'b00 || rd_grant[8:6] !== 3'b000)
+            $fatal(1, "legacy Bank-2 clients were not backpressured during K-row lock");
+
+        @(negedge clk); krow_index=8'd5; krow_req=1;
+        @(posedge clk); #1;
+        if (krow_valid !== 1'b1 || krow_data !== 64'h1122334455667788)
+            $fatal(1, "atomic K-row read mismatch token5 valid=%b data=%h",krow_valid,krow_data);
+        @(negedge clk); krow_index=8'd6;
+        @(posedge clk); #1;
+        if (krow_valid !== 1'b1 || krow_data !== 64'h8877665544332211)
+            $fatal(1, "back-to-back K-row read mismatch token6 valid=%b data=%h",krow_valid,krow_data);
+        @(negedge clk); krow_req=0; ext_rd_req[8:6]=0; ext_wr_req[4]=0;
+        krow_lock_release=1;
+        @(posedge clk); #1; krow_lock_release=0;
+        if (krow_ready !== 1'b0)
+            $fatal(1, "K-row reservation did not release");
+
         // Reserve Bank 3 and atomically read both V words for token 5.
         @(negedge clk); vrow_index=8'd5; vrow_lock_req=1;
         #1;

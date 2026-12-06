@@ -140,10 +140,14 @@ module orcus_v2_postprocess_engine (
         input [2:0] probability;
         reg signed [3:0] signed_value;
         reg signed [3:0] signed_probability;
+        reg signed [7:0] value_extended;
+        reg signed [7:0] probability_extended;
         begin
             signed_value = value_nibble;
             signed_probability = {1'b0, probability};
-            multiply_int4_probability = signed_value * signed_probability;
+            value_extended = {{4{signed_value[3]}},signed_value};
+            probability_extended = {{4{signed_probability[3]}},signed_probability};
+            multiply_int4_probability = value_extended * probability_extended;
         end
     endfunction
 
@@ -374,7 +378,8 @@ module orcus_v2_postprocess_engine (
                         if ((word_index_q * 8 + lane) < length_q) begin
                             left_nibble = left_word_q[lane*4 +: 4];
                             right_nibble = rd_client_data[160 + lane*4 +: 4];
-                            residual_sum_work = $signed(left_nibble) + $signed(right_nibble);
+                            residual_sum_work = $signed({left_nibble[3],left_nibble}) +
+                                                $signed({right_nibble[3],right_nibble});
                             if (residual_sum_work > 7)
                                 output_word_work[lane*4 +: 4] = 4'h7;
                             else if (residual_sum_work < -8)
@@ -483,7 +488,8 @@ module orcus_v2_postprocess_engine (
 
                 ST_CONTEXT_WRITE: begin
                     if (wr_grant[3]) begin
-                        completed_units <= feature_count_q;
+                        completed_units <= ((word_index_q + 1'b1) * 8 > feature_count_q) ?
+                                           feature_count_q : ((word_index_q + 1'b1) * 8);
                         if (word_index_q + 1'b1 == output_words_q) begin
                             done <= 1'b1;
                             state <= ST_IDLE;

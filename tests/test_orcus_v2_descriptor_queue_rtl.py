@@ -68,9 +68,9 @@ module tb;
                         d[7:0],host_error,occupancy,dut.semantic_valid,dut.opcode_known,
                         dut.tile_mask,dut.op_arg0,dut.op_arg1,dut.length,dut.addr0,dut.addr1,dut.addr2,
                         dut.bytes_packed_int4,dut.bytes_context_values,dut.bytes_context_output,
-                        dut.local_span(dut.addr0,dut.bytes_packed_int4,13'd2048,13'd4096),
-                        dut.local_span(dut.addr1,dut.bytes_context_values,13'd6144,13'd8192),
-                        dut.local_span(dut.addr2,dut.bytes_context_output,13'd2048,13'd4096),
+                        dut.local_span(dut.addr0,dut.bytes_packed_int4,14'd2048,14'd4096),
+                        dut.local_span(dut.addr1,dut.bytes_context_values,14'd6144,14'd8192),
+                        dut.local_span(dut.addr2,dut.bytes_context_output,14'd2048,14'd4096),
                         dut.spans_overlap(dut.addr0,dut.bytes_packed_int4,dut.addr2,dut.bytes_context_output));
                 if (command_descriptor !== d)
                     $fatal(1, "queued descriptor was not preserved atomically");

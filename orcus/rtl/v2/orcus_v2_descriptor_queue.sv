@@ -43,6 +43,7 @@ module orcus_v2_descriptor_queue #(
     wire [61:0] addr0 = slot0[61:0];
     wire [61:0] addr1 = slot1[61:0];
     wire [61:0] addr2 = slot2[61:0];
+    wire [61:0] addr3 = slot3[61:0];
 
     wire opcode_known = (opcode >= 8'h01) && (opcode <= 8'h0B) &&
                         OPCODE_ALLOW_MASK[opcode];

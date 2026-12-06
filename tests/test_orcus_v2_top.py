@@ -278,6 +278,10 @@ class OrcusV2TopTests(unittest.TestCase):
             0x06, 0, 2, ((0, 2048), (0, 2064), (0, 0), (0, 0)),
             op_arg0=0, descriptor_tag=0x4401,
         )
+        append1_desc = encode_descriptor_v2(
+            0x06, 0, 2, ((0, 2056), (0, 2072), (0, 0), (0, 0)),
+            op_arg0=1, descriptor_tag=0x4404,
+        )
         qk_desc = encode_descriptor_v2(
             0x02, 0x1, 2, ((0, 2080), (0, 4096), (0, 2096), (0, 2088)),
             op_arg0=0x54, op_arg1=1, descriptor_tag=0x4402,
@@ -307,6 +311,7 @@ class OrcusV2TopTests(unittest.TestCase):
             [f"    init_word({i},32'h{word:08x});" for i, word in enumerate(words[:11])]
             + [
                 "    submit_wait(320'hAPPEND_DESC,16'h4401,8'h06);",
+                "    submit_wait(320'hAPPEND1_DESC,16'h4404,8'h06);",
                 "    submit_wait(320'hPREFIX_DESC,16'h4402,8'h02);",
                 "    submit_wait(320'hRING_DESC,16'h4403,8'h03);",
                 "    if(rx_count !== 2) $fatal(1,\"QK score ring readback count=%0d\",rx_count);",
@@ -321,6 +326,7 @@ class OrcusV2TopTests(unittest.TestCase):
         tb = TB_KV.replace(old_init, new_init)
         self.assertNotEqual(tb, TB_KV, "QK top testbench insertion point was not found")
         tb = (tb.replace("APPEND_DESC", f"{append_desc:080x}")
+                .replace("APPEND1_DESC", f"{append1_desc:080x}")
                 .replace("PREFIX_DESC", f"{qk_desc:080x}")
                 .replace("RING_DESC", f"{ring_desc:080x}"))
         with tempfile.TemporaryDirectory() as temp:

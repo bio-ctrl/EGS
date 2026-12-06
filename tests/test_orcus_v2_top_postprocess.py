@@ -181,11 +181,15 @@ def build_tb() -> tuple[str, list[int]]:
       if(host_ready !== 1'b1) $fatal(1,"context-mix descriptor not ready");
       @(posedge clk); #1; host_valid=0;
       timeout=0;
-      while(!(dut.postprocess_req && dut.postprocess_ready) && timeout<40) begin
+      while(!(dut.postprocess_req && dut.postprocess_ready) &&
+            completion_valid !== 1'b1 && timeout<40) begin
         @(negedge clk); #1; timeout=timeout+1;
       end
       if(!(dut.postprocess_req && dut.postprocess_ready))
-        $fatal(1,"context-mix engine was not issued");
+        $fatal(1,"context-mix engine was not issued state=%0d active_opcode=%h active_desc=%h host_error=%b completion=%b record=%h fault=%b pp_ready=%b pp_state=%0d range_valid=%b",
+          state_debug,dut.engine_descriptor[7:0],dut.engine_descriptor,
+          host_error,completion_valid,completion_record,fault_valid,
+          dut.postprocess_ready,dut.postprocess_engine.state,dut.vrow_range_valid);
       @(posedge clk); #1; timeout=0;
       while(dut.postprocess_done !== 1'b1 && timeout<520) begin
         @(posedge clk); #1; timeout=timeout+1;

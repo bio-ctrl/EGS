@@ -124,10 +124,13 @@ def build_case(opcode: int, length: int) -> tuple[str, list[int], int]:
     rng = random.Random(0x51A7 + opcode * 1000 + length)
     init_lines: list[str] = []
     if opcode == 0x09:
-        accumulators = [rng.randint(-(1 << 31), (1 << 31) - 1) for _ in range(length)]
+        accumulator_bits = 20 if length == 10 else 32
+        accumulator_min = -(1 << (accumulator_bits - 1))
+        accumulator_max = (1 << (accumulator_bits - 1)) - 1
+        accumulators = [rng.randint(accumulator_min, accumulator_max) for _ in range(length)]
         multiplier, shift, relu = 0x0000000100000003, 30, False
         expected = list(requantize_accumulators_int4(
-            accumulators, multiplier, shift, relu=relu, accumulator_bits=32
+            accumulators, multiplier, shift, relu=relu, accumulator_bits=accumulator_bits
         ))
         source0 = 2048
         source1 = source0 + length * 4
@@ -141,7 +144,7 @@ def build_case(opcode: int, length: int) -> tuple[str, list[int], int]:
         descriptor = encode_descriptor_v2(
             opcode, 0, length,
             ((0, source0), (0, source1), (0, source2), (0, 0)),
-            op_arg0=1, descriptor_tag=0x9000 + length,
+            op_arg0=0 if accumulator_bits == 20 else 1, descriptor_tag=0x9000 + length,
         )
         expected_units = length
     elif opcode == 0x0A:

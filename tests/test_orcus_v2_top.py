@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from orcus.orcus_v2_golden import encode_descriptor_v2
+from orcus.orcus_v2_golden import encode_descriptor_v2, pack_int4, qk_score_int4
 
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "orcus" / "rtl" / "v2"
@@ -248,6 +248,93 @@ class OrcusV2TopTests(unittest.TestCase):
             )
             self.assertEqual(run_result.returncode, 0, run_result.stdout + run_result.stderr)
             self.assertIn("PASS top local KV append/prefix", run_result.stdout)
+
+
+    def test_top_qk_score_uses_committed_bank2_rows_and_writes_scores(self):
+        query = (1, -2, 3, -4, 5, -6, 7, -8, 1, 2, 3, 4, 5, 6, 7, -8)
+        key_rows = (
+            (7, -6, 5, -4, 3, -2, 1, 0, -1, 2, -3, 4, -5, 6, -7, 1),
+            (-8, 7, -6, 5, -4, 3, -2, 1, 0, -1, 2, -3, 4, -5, 6, -7),
+        )
+        expected = qk_score_int4(query, key_rows, feature_offset=5,
+                                 feature_count=5, score_shift=1)
+        packed_query = pack_int4(query)
+        packed_keys = [pack_int4(row) for row in key_rows]
+        v_source = (0x1020304050607080, 0x8877665544332211)
+        words = [
+            packed_keys[0] & 0xFFFFFFFF, (packed_keys[0] >> 32) & 0xFFFFFFFF,
+            packed_keys[1] & 0xFFFFFFFF, (packed_keys[1] >> 32) & 0xFFFFFFFF,
+            v_source[0] & 0xFFFFFFFF, (v_source[0] >> 32) & 0xFFFFFFFF,
+            v_source[1] & 0xFFFFFFFF, (v_source[1] >> 32) & 0xFFFFFFFF,
+            packed_query & 0xFFFFFFFF, (packed_query >> 32) & 0xFFFFFFFF,
+            1, 0, 0, 0,
+        ]
+        append_desc = encode_descriptor_v2(
+            0x06, 0, 2, ((0, 2048), (0, 2064), (0, 0), (0, 0)),
+            op_arg0=0, descriptor_tag=0x4401,
+        )
+        qk_desc = encode_descriptor_v2(
+            0x02, 0x1, 2, ((0, 2080), (0, 4096), (0, 2096), (0, 2088)),
+            op_arg0=0x54, op_arg1=1, descriptor_tag=0x4402,
+        )
+        ring_desc = encode_descriptor_v2(
+            0x03, 0x1, 2, ((0, 2096), (0, 0), (0, 0), (0, 0)),
+            op_arg0=0, descriptor_tag=0x4403,
+        )
+
+        old_init = """    init_word(0,32'h11223344);
+    init_word(1,32'h55667788);
+    init_word(2,32'h99aabbcc);
+    init_word(3,32'hddeeff00);
+
+    submit_wait(320'hAPPEND_DESC,16'h1111,8'h06);
+    submit_wait(320'hPREFIX_DESC,16'h2222,8'h07);
+    submit_wait(320'hRING_DESC,16'h3333,8'h03);
+
+    if(rx_count !== 2) $fatal(1,"expected two accepted ring flits, got %0d",rx_count);
+    if(rx_payloads[0] !== 32'h11223344 || rx_destinations[0] !== 0 || rx_lasts[0] !== 0)
+      $fatal(1,"KV K-prefix ring readback mismatch got=%h",rx_payloads[0]);
+    if(rx_payloads[1] !== 32'h99aabbcc || rx_destinations[1] !== 0 || rx_lasts[1] !== 1)
+      $fatal(1,"KV V-prefix ring readback mismatch got=%h",rx_payloads[1]);
+    if(fault_valid || host_error) $fatal(1,"unexpected KV top fault");
+    $display("PASS top local KV append/prefix and ring readback");"""
+        new_init = "\\n".join(
+            [f"    init_word({i},32'h{word:08x});" for i, word in enumerate(words[:11])]
+            + [
+                "    submit_wait(320'hAPPEND_DESC,16'h4401,8'h06);",
+                "    submit_wait(320'hPREFIX_DESC,16'h4402,8'h02);",
+                "    submit_wait(320'hRING_DESC,16'h4403,8'h03);",
+                "    if(rx_count !== 2) $fatal(1,\"QK score ring readback count=%0d\",rx_count);",
+                f"    if(rx_payloads[0] !== 32'h{expected[0] & 0xFFFFFFFF:08x} || rx_destinations[0] !== 0 || rx_lasts[0] !== 0)",
+                "      $fatal(1,\"QK score[0] mismatch got=%h\",rx_payloads[0]);",
+                f"    if(rx_payloads[1] !== 32'h{expected[1] & 0xFFFFFFFF:08x} || rx_destinations[1] !== 0 || rx_lasts[1] !== 1)",
+                "      $fatal(1,\"QK score[1] mismatch got=%h\",rx_payloads[1]);",
+                "    if(fault_valid || host_error) $fatal(1,\"unexpected QK top fault\");",
+                "    $display(\"PASS top QK_SCORE committed Bank-2 K rows and score writeback\");",
+            ]
+        )
+        tb = TB_KV.replace(old_init, new_init)
+        self.assertNotEqual(tb, TB_KV, "QK top testbench insertion point was not found")
+        tb = (tb.replace("APPEND_DESC", f"{append_desc:080x}")
+                .replace("PREFIX_DESC", f"{qk_desc:080x}")
+                .replace("RING_DESC", f"{ring_desc:080x}"))
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            tb_path, sim_path = temp_path / "tb.sv", temp_path / "sim.out"
+            tb_path.write_text(tb)
+            compile_result = subprocess.run(
+                ["iverilog", "-g2012", "-s", "tb", "-o", str(sim_path),
+                 *map(str, SOURCES), str(tb_path)],
+                cwd=ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(compile_result.returncode, 0,
+                             compile_result.stdout + compile_result.stderr)
+            run_result = subprocess.run(
+                ["vvp", str(sim_path)], cwd=ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(run_result.returncode, 0,
+                             run_result.stdout + run_result.stderr)
+            self.assertIn("PASS top QK_SCORE committed Bank-2 K rows", run_result.stdout)
 
     def test_top_assembly_ring_transaction_and_host_boundary(self):
         descriptor = encode_descriptor_v2(

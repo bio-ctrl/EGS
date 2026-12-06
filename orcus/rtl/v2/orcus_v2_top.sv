@@ -270,6 +270,11 @@ module orcus_v2_top (
     wire vrow_lock_pending;
     // Reserved for the forthcoming opcode-0x02 QK_SCORE engine; no QK engine is integrated yet.
     wire krow_lock_pending = 1'b0;
+    wire [7:0] krow_base_index = (engine_descriptor[7:0] == 8'h02 && engine_descriptor[44]) ?
+                                 ((active_slot1_address - 62'd4096) >> 3) : 8'd0;
+    wire [8:0] krow_count = (engine_descriptor[7:0] == 8'h02 && engine_descriptor[44]) ?
+                            engine_descriptor[28:20] : 9'd0;
+    wire krow_range_valid;
     wire [61:0] active_slot1_address = engine_descriptor[189:128];
     wire [7:0] vrow_base_index = (engine_descriptor[7:0] == 8'h0B) ?
                                  ((active_slot1_address - 62'd6144) >> 3) : 8'd0;
@@ -309,6 +314,8 @@ module orcus_v2_top (
         .rd_grant(rd_grant), .rd_client_data(rd_client_data),
         .vrow_lock_pending(vrow_lock_pending),
         .krow_lock_pending(krow_lock_pending),
+        .krow_base_index(krow_base_index), .krow_count(krow_count),
+        .krow_range_valid(krow_range_valid),
         .vrow_base_index(vrow_base_index), .vrow_count(vrow_count),
         .vrow_range_valid(vrow_range_valid)
     );

@@ -143,3 +143,18 @@ The candidate preserves the currently implemented engine payload conventions whe
 The architectural owner approved the 320-bit descriptor-v2 direction. The normative contract is Revision 1.3 of `docs/ORCUS_M11_0_CONTRACT_FREEZE.md`. It freezes all eight opcode slot maps, address tags, length units, scalar rules, local address translation and region permissions, compute K-row accumulation and result egress, four-flit 80-bit ring serialization/deserialization, external DMA request/response channels, unified vector command/response handshake, 320-bit four-entry queue and host submission behavior, 64-bit completion record and retirement semantics, and integration with the unchanged Revision 1.2 watchdog thresholds, fault capture and nine-state FSM.
 
 **Important distinction:** "FROZEN" means the architecture contract is no longer open to interpretation. It does not mean the seven corresponding hardware blocks/interfaces are already implemented, tested, synthesized or integrated. The descriptor queue, golden encoder/decoder, vector wrappers, DMA adapter, compute/ring execution wrappers and autonomous sequencer must pass their own tests against Revision 1.3 before M11 integration is called complete.
+
+
+## 9. Revision 1.5 opcode mapping — Phase 1 specification/golden scope
+
+Normative authority is `docs/ORCUS_M11_0_CONTRACT_FREEZE.md` §12. This section adds three operation identities while preserving every Rev 1.4 mapping for 0x01–0x08.
+
+| Opcode | Operation | Exact operand/result mapping | Semantics and constraints | Phase 1 status |
+|---|---|---|---|---|
+| 0x09 | REQUANTIZE_INT4 | slot0 Bank-1 signed 32-bit accumulator words; slot1 Bank-1 16-byte quantization record; slot2 Bank-1 packed INT4 output; slot3 zero | length 1–256; op_arg0 selects canonical sign-extended s20 or s32; record = u64 multiplier, u8 shift [0,30], u8 activation (0 none/1 ReLU), six reserved-zero bytes; round-nearest ties-away after multiply/right shift; optional ReLU; saturate [-8,7] | Golden and descriptor contract only; no RTL |
+| 0x0A | RESIDUAL_ADD_INT4 | slot0/slot1 Bank-1 packed INT4 inputs; slot2 Bank-1 packed INT4 output; slot3 zero | length 1–256 lanes; elementwise signed add then saturate [-8,7]; no in-place aliasing | Golden and descriptor contract only; no RTL |
+| 0x0B | ATTENTION_CONTEXT_MIX | slot0 Bank-1 packed probabilities; slot1 Bank-3 V-cache rows (8 bytes/token); slot2 Bank-1 packed context vector; slot3 zero | length=1–256 keys; op_arg0=1–16 features; probabilities in [0,7] summing to 7; signed weighted sum, divide by 7 ties-away, saturate [-8,7]; V row stores 16 INT4 lanes | Golden and descriptor contract only; no RTL |
+
+**Compatibility:** descriptor remains 320 bits/version 2; Bank-1 remains [2048,4096); existing opcode identities 0x01–0x08, their fields and their Rev 1.4 behavior are unchanged. The inherited watchdog policy is unchanged; no new cycle result is asserted. The new opcodes are not executable until the Phase 2 registry, queue, engines, sequencer and top-level integration are implemented and validated.
+
+**Domain boundaries:** the quantization record constrains multiplier to unsigned 64-bit even though the legacy host helper uses arbitrary-precision integers; the descriptor producer must reject values outside that range. Context mix is bounded by the existing 8-byte/token V-cache row to 16 features per operation. These are explicit Rev 1.5 descriptor constraints, not claims about arbitrary M8 model widths.

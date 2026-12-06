@@ -21,6 +21,8 @@ from orcus.orcus_v2_golden import (
     decode_dma_descriptor, fixed_priority_grant, prove_contract_range_bounds,
     DESCRIPTOR_V2_BITS, encode_descriptor_v2, decode_descriptor_v2,
     validate_descriptor_v2, softmax_working_set_bytes, rmsnorm_working_set_bytes,
+    requantize_accumulators_int4, saturating_residual_add_int4,
+    attention_context_mix_int4,
 )
 
 
@@ -287,6 +289,85 @@ class OrcusV2GoldenTests(unittest.TestCase):
             )
         with self.assertRaises(ValueError):
             decode_descriptor_v2(1 << 320)
+
+
+    def test_rev15_requantization_matches_quantized_mlp_reference(self):
+        from orcus.quantized_mlp import requantize_int4
+        values20 = (-524288, -5, -3, 0, 3, 5, 524287)
+        for relu in (False, True):
+            got = requantize_accumulators_int4(values20, 3, 1, relu=relu, accumulator_bits=20)
+            self.assertEqual(got, tuple(requantize_int4(x, 3, 1, relu=relu) for x in values20))
+        self.assertEqual(requantize_accumulators_int4((-5, 5), 1, 1, relu=False), (-3, 3))
+        self.assertEqual(requantize_accumulators_int4((-5, 5), 1, 1, relu=True), (0, 3))
+        self.assertEqual(requantize_accumulators_int4((-1, 1), (1 << 64) - 1, 0, relu=False), (-8, 7))
+        self.assertEqual(requantize_accumulators_int4((-(1 << 31), (1 << 31) - 1), 0, 0,
+                                                       relu=False, accumulator_bits=32), (0, 0))
+        for args in [((1 << 19,), 1, 0, False, 20), ((1,), 1 << 64, 0, False, 32),
+                     ((1,), 1, 31, False, 32)]:
+            values, multiplier, shift, relu, bits = args
+            with self.assertRaises(ValueError):
+                requantize_accumulators_int4(values, multiplier, shift, relu=relu, accumulator_bits=bits)
+
+    def test_rev15_residual_add_saturates_both_signed_limits(self):
+        self.assertEqual(saturating_residual_add_int4((-8, 7, -8, 7, 1),
+                                                       (-8, 7, 7, -8, -1)),
+                         (-8, 7, -1, -1, 0))
+        with self.assertRaises(ValueError):
+            saturating_residual_add_int4((1,), (1, 2))
+        with self.assertRaises(ValueError):
+            saturating_residual_add_int4((8,), (0,))
+
+    def test_rev15_attention_context_mix_matches_m8_integer_rule(self):
+        probabilities = (4, 3)
+        values = ((-8, 7, 1), (7, -8, -1))
+        self.assertEqual(attention_context_mix_int4(probabilities, values, 3), (-2, 1, 0))
+        # Exercise the full 256-key signed-16 accumulator bound and output saturation.
+        probs = (7,) + (0,) * 255
+        rows = ((-8, 7, 0),) + ((0, 0, 0),) * 255
+        self.assertEqual(attention_context_mix_int4(probs, rows, 3), (-8, 7, 0))
+        with self.assertRaises(ValueError):
+            attention_context_mix_int4((4, 2), ((1,), (1,)), 1)
+        with self.assertRaises(ValueError):
+            attention_context_mix_int4((8,), ((1,),), 1)
+        with self.assertRaises(ValueError):
+            attention_context_mix_int4((7,), ((1,) * 17,), 17)
+
+    def test_rev15_descriptor_round_trips_new_opcodes(self):
+        cases = [
+            (0x09, 16, 0, 0, ((0, 2048), (0, 2112), (0, 2128), (0, 0))),
+            (0x0A, 16, 0, 0, ((0, 2048), (0, 2056), (0, 2064), (0, 0))),
+            (0x0B, 4, 10, 0, ((0, 2048), (0, 6144), (0, 2052), (0, 0))),
+        ]
+        for opcode, length, arg0, arg1, slots in cases:
+            with self.subTest(opcode=opcode):
+                word = encode_descriptor_v2(opcode, 0, length, slots,
+                                            op_arg0=arg0, op_arg1=arg1, descriptor_tag=0x15A5)
+                decoded = decode_descriptor_v2(word)
+                self.assertEqual(decoded["opcode"], opcode)
+                self.assertEqual(decoded["length"], length)
+                self.assertEqual(decoded["op_arg0"], arg0)
+                self.assertEqual(decoded["op_arg1"], arg1)
+                self.assertEqual(decoded["descriptor_tag"], 0x15A5)
+                self.assertEqual(decoded["slots"], slots)
+        with self.assertRaises(ValueError):
+            encode_descriptor_v2(0x0C, 0, 1, ((0, 2048), (0, 2052), (0, 2056), (0, 0)))
+
+    def test_rev15_descriptor_rejects_bad_spans_scalars_and_aliases(self):
+        bad = [
+            (0x09, 0, 1, 0, 0, ((0, 2048), (0, 2048), (0, 2064), (0, 0))),
+            (0x09, 0, 1, 2, 0, ((0, 2048), (0, 2052), (0, 2068), (0, 0))),
+            (0x0A, 0, 8, 0, 0, ((0, 2048), (0, 2052), (0, 2060), (0, 0))),
+            (0x0B, 0, 1, 17, 0, ((0, 2048), (0, 6144), (0, 2052), (0, 0))),
+            (0x0B, 0, 256, 16, 0, ((0, 2048), (0, 6148), (0, 2052), (0, 0))),
+            (0x0B, 0, 1, 1, 1, ((0, 2048), (0, 6144), (0, 2052), (0, 0))),
+            (0x0B, 0, 1, 1, 0, ((0, 2048), (0, 4096), (0, 2052), (0, 0))),
+        ]
+        for opcode, mask, length, arg0, arg1, slots in bad:
+            with self.subTest(opcode=opcode, length=length, slots=slots):
+                with self.assertRaises(ValueError):
+                    encode_descriptor_v2(opcode, mask, length, slots,
+                                          op_arg0=arg0, op_arg1=arg1)
+
 
 
 if __name__ == "__main__":

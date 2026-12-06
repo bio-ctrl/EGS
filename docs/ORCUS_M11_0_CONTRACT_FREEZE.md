@@ -436,3 +436,54 @@ The Python golden model and descriptor tests must enforce the full [2048,4096) B
 
 **Revision 1.4 freeze status:** owner-approved and frozen at the specification level. Implementation and exact-head verification remain separate gates. PR #64 remains Draft/unmerged until the complete exact-head CI and M11.5 evidence are green.
 
+
+
+## 12. M11 contract revision 1.5 — INT4 requantization, residual add and attention context-mix
+
+**Status:** REVISION 1.5 SPECIFICATION PROPOSAL — extends Rev 1.4 without changing its descriptor wire layout, existing opcodes, Bank-1 permissions or watchdog policy. The three new opcodes and their golden semantics are frozen for Phase 1 only after exact-head Python CI passes; RTL implementation is a separate Phase 2 gate.
+
+### 12.1 Compatibility invariants
+
+1. The descriptor remains exactly 320 bits: the Rev 1.3/1.4 64-bit header and four 64-bit tagged byte-address slots are unchanged. Descriptor version remains 2.
+2. Opcodes 0x01–0x08 retain every Rev 1.4 slot, scalar, length, address, overlap, completion and error meaning. A Rev 1.4 descriptor must encode and decode identically under Rev 1.5.
+3. Bank-1 remains [2048,4096), exclusive end, and every local span remains 4-byte aligned, overflow-checked, region-contained and non-overlapping unless explicitly stated. No in-place operation is introduced.
+4. The Rev 1.2 watchdog thresholds, counting edges, timeout cancellation, first-fault-wins behavior, nine-state FSM and completion semantics are unchanged. New operations receive no watchdog exemption; RTL must demonstrate compliance with the inherited 512-cycle vector-class limit before connection to the autonomous sequencer. This specification makes no cycle claim.
+5. The opcode registry/golden accepts 0x01–0x0B only. 0x0C and all unassigned values remain fail-closed.
+
+### 12.2 New opcode map
+
+| Opcode | Name | Slot 0 | Slot 1 | Slot 2 | Slot 3 | Header fields | Length unit |
+|---|---|---|---|---|---|---|---|
+| 0x09 | REQUANTIZE_INT4 | Bank-1 signed accumulator words | Bank-1 16-byte quantization record | Bank-1 packed INT4 output | unused | tile_mask=0; op_arg0=accumulator format (0=signed-20 sign-extended to 32 bits, 1=signed-32); op_arg1=0 | accumulator elements, 1–256 |
+| 0x0A | RESIDUAL_ADD_INT4 | Bank-1 packed INT4 lhs | Bank-1 packed INT4 rhs | Bank-1 packed INT4 output | unused | tile_mask=0; op_arg0=0; op_arg1=0 | INT4 lanes, 1–256 |
+| 0x0B | ATTENTION_CONTEXT_MIX | Bank-1 packed INT4 probabilities | Bank-3 V-cache rows | Bank-1 packed INT4 context output | unused | tile_mask=0; op_arg0=feature_count (1–16); op_arg1=0 | key_count, 1–256 |
+
+### 12.3 REQUANTIZE_INT4 — 0x09
+
+- Slot 0 contains one signed 32-bit little-endian word per accumulator element. With op_arg0=0, each word must be a canonical sign-extension of a signed 20-bit value (bits [31:20] equal bit 19). With op_arg0=1, the entire word is interpreted as signed two's-complement 32-bit. No other format is accepted.
+- Slot 1 points to one 16-byte local quantization record, aligned to four bytes. Record layout is: bytes [7:0] unsigned 64-bit multiplier (little-endian); byte 8 unsigned shift in [0,30]; byte 9 activation mode (0=none, 1=ReLU); bytes [15:10] reserved-zero. Multiplier values outside unsigned 64-bit are not representable by this hardware descriptor and must be rejected by the encoder/producer. This is an explicit descriptor-domain limit; the legacy Python host helper's arbitrary-precision integer domain is not silently claimed to be fully representable.
+- Slot 2 contains ceil(length/8) 32-bit words of packed signed INT4 output. Lane 0 is the least-significant nibble; unused high lanes in the final word are zero.
+- For each input accumulator a, compute p=a×multiplier using a full-precision signed 96-bit product; q is round-to-nearest with ties away from zero of p/2^shift. If activation mode is ReLU, replace q with max(0,q). Finally saturate to [-8,7]. No intermediate wrap, truncation or saturation is permitted.
+- Slot spans are respectively 4×length, 16 and 4×ceil(length/8) bytes, all in Bank-1 and pairwise non-overlapping. Slots 0–2 are required local slots; slot 3 is all-zero.
+
+### 12.4 RESIDUAL_ADD_INT4 — 0x0A
+
+- Slots 0 and 1 each contain ceil(length/8) packed INT4 words. Slot 2 contains the same-sized packed output. Slot 3 is all-zero.
+- For every lane i, output[i] = saturate_int4(lhs[i] + rhs[i]), with saturation to [-8,7]. There is no ReLU, rounding or scaling. Final-word padding lanes in both inputs are ignored and output padding lanes are zero.
+- All three spans are in Bank-1, have size 4×ceil(length/8), and are pairwise non-overlapping. Header scalar fields and tile_mask are zero.
+
+### 12.5 ATTENTION_CONTEXT_MIX — 0x0B
+
+- Slot 0 contains ceil(key_count/8) packed INT4 words. Each probability lane must be in [0,7], and the complete vector must sum exactly to 7, matching the inherited M7/M8 largest-remainder softmax output.
+- Slot 1 addresses Bank-3 V-cache rows. Each token row is exactly eight bytes (two 32-bit words) and stores 16 signed INT4 feature lanes, lane 0 in the least-significant nibble. Rows are contiguous in ascending token order. The accessed span is 8×key_count bytes and must remain in [6144,8192). This matches the existing two-word-per-token V-plane allocation; this opcode therefore supports 1–16 features per head, not an unbounded model width.
+- op_arg0 is feature_count in [1,16]. For each feature f in [0,feature_count), compute the exact integer weighted sum s[f] = sum over k of probability[k]×V[k,f]. The accumulator is signed 16-bit; the proven range for key_count<=256, probability in [0,7], and V in [-8,7] is [-14336,12544]. Compute round_divide_away(s[f],7), ties away from zero, then saturate to signed INT4 [-8,7]. No intermediate saturation is permitted.
+- Slot 2 contains ceil(feature_count/8) packed INT4 output words. Slots 0 and 2 are Bank-1 spans and must not overlap; slot 1 is Bank-3. Slot 3 is all-zero. tile_mask and op_arg1 are zero.
+- M8 schedules one context-mix descriptor per head/query context vector. This operation implements the inherited Attn×V weighted reduction only; score generation, softmax, K/V append/prefix, RMSNorm, projections and FFN retain their separately specified operations. No full M8 end-to-end claim follows from adding this opcode.
+
+### 12.6 Golden semantics and validation obligations
+
+The Python golden must expose independent functions for accumulator requantization, saturating residual addition and attention context-mix. Descriptor encode/decode must validate exact opcode-specific tags, local regions, lengths, scalar values, reserved-zero fields, source representation, span arithmetic and pairwise non-overlap. Execution golden must reject malformed accumulator values, multiplier/shift/activation metadata, non-INT4 operands, probabilities outside [0,7], and probability vectors whose sum is not 7.
+
+Adversarial tests must cover signed ties-away rounding, optional ReLU, both accumulator formats, signed-INT4 saturation, final-word packing/padding, residual underflow/overflow, context weighted-sum bounds, invalid probability vectors, every new descriptor round trip, overlap, wrong-bank spans, exclusive-end overflow, bad scalar fields, nonzero reserved bytes and unknown opcodes.
+
+**Phase boundary:** Passing Python golden/descriptor tests and exact-head CI freezes the specification/golden layer only. It does not implement RTL, prove the 512-cycle limit, validate full M5.3/M6/M8 execution, establish zero host spill, or authorize Phase 2 automatically. Phase 2 remains separately gated by owner review of this exact Rev 1.5 commit.

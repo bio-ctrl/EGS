@@ -386,7 +386,7 @@ DESCRIPTOR_V2_SPACE_LOCAL = 0b00
 DESCRIPTOR_V2_SPACE_IOVA = 0b01
 DESCRIPTOR_V2_SPACE_MMIO = 0b10
 DESCRIPTOR_V2_SPACE_INVALID = 0b11
-DESCRIPTOR_V2_OPCODE_SET = tuple(range(0x01, 0x09))
+DESCRIPTOR_V2_OPCODE_SET = tuple(range(0x01, 0x0C))
 LOCAL_REGIONS_V2 = {
     "weights": (0, 576),
     "working": (2048, 4096),
@@ -533,7 +533,100 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
         destination = require_slot(1, DESCRIPTOR_V2_SPACE_IOVA)
         _v2_iova_span(destination, length * 4)
         require_unused(2, 3)
+    elif opcode == 0x09:  # REQUANTIZE_INT4
+        if tile_mask or op_arg0 not in (0, 1) or op_arg1 or length > 256:
+            raise ValueError("REQUANTIZE_INT4 scalar/tile/length rule violated")
+        source = local(0, length * 4, LOCAL_REGIONS_V2["working"])
+        params = local(1, 16, LOCAL_REGIONS_V2["working"])
+        output_bytes = ((length + 7) // 8) * 4
+        output = local(2, output_bytes, LOCAL_REGIONS_V2["working"])
+        require_unused(3)
+        _v2_nonoverlap(((source, source + length * 4), (params, params + 16),
+                        (output, output + output_bytes)))
+    elif opcode == 0x0A:  # RESIDUAL_ADD_INT4
+        if tile_mask or op_arg0 or op_arg1 or length > 256:
+            raise ValueError("RESIDUAL_ADD_INT4 scalar/tile/length rule violated")
+        size = ((length + 7) // 8) * 4
+        left = local(0, size, LOCAL_REGIONS_V2["working"])
+        right = local(1, size, LOCAL_REGIONS_V2["working"])
+        output = local(2, size, LOCAL_REGIONS_V2["working"])
+        require_unused(3)
+        _v2_nonoverlap(((left, left + size), (right, right + size), (output, output + size)))
+    elif opcode == 0x0B:  # ATTENTION_CONTEXT_MIX
+        if tile_mask or not 1 <= op_arg0 <= 16 or op_arg1 or length > 256:
+            raise ValueError("ATTENTION_CONTEXT_MIX scalar/tile/length rule violated")
+        probability_bytes = ((length + 7) // 8) * 4
+        probabilities = local(0, probability_bytes, LOCAL_REGIONS_V2["working"])
+        values = local(1, length * 8, LOCAL_REGIONS_V2["kv_v"])
+        output_bytes = ((op_arg0 + 7) // 8) * 4
+        output = local(2, output_bytes, LOCAL_REGIONS_V2["working"])
+        require_unused(3)
+        _v2_nonoverlap(((probabilities, probabilities + probability_bytes),
+                        (values, values + length * 8),
+                        (output, output + output_bytes)))
 
+
+
+def requantize_accumulators_int4(
+    accumulators: Sequence[int], multiplier: int, shift: int, *,
+    relu: bool = True, accumulator_bits: int = 32,
+) -> tuple[int, ...]:
+    """Rev 1.5 bit-exact M5.1 requantization over the descriptor's u64 domain."""
+    from orcus.quantized_mlp import requantize_int4 as _requantize_int4
+    values = tuple(accumulators)
+    if not values or any(type(x) is not int for x in values):
+        raise ValueError("accumulators must be a nonempty integer sequence")
+    if accumulator_bits not in (20, 32):
+        raise ValueError("accumulator_bits must be 20 or 32")
+    lo, hi = -(1 << (accumulator_bits - 1)), (1 << (accumulator_bits - 1)) - 1
+    if any(x < lo or x > hi for x in values):
+        raise ValueError(f"accumulator value exceeds signed {accumulator_bits}-bit range")
+    if type(multiplier) is not int or not 0 <= multiplier < (1 << 64):
+        raise ValueError("multiplier must be unsigned 64-bit")
+    if type(shift) is not int or not 0 <= shift <= 30:
+        raise ValueError("shift must be in [0, 30]")
+    if type(relu) is not bool:
+        raise ValueError("relu must be bool")
+    return tuple(_requantize_int4(x, multiplier, shift, relu=relu) for x in values)
+
+
+def saturating_residual_add_int4(
+    left: Sequence[int], right: Sequence[int],
+) -> tuple[int, ...]:
+    """Rev 1.5 elementwise signed-INT4 residual add with saturation."""
+    a, b = tuple(left), tuple(right)
+    if not a or len(a) != len(b):
+        raise ValueError("residual operands must be nonempty and equal length")
+    if any(type(x) is not int or not INT4_MIN <= x <= INT4_MAX for x in a + b):
+        raise ValueError("residual operands must contain signed INT4 values")
+    return tuple(saturate_int4(x + y) for x, y in zip(a, b))
+
+
+def attention_context_mix_int4(
+    probabilities: Sequence[int], value_rows: Sequence[Sequence[int]],
+    feature_count: Optional[int] = None,
+) -> tuple[int, ...]:
+    """Rev 1.5 M8 Attn×V: weighted sum / 7, ties-away, then INT4 saturation."""
+    probs, rows = tuple(probabilities), tuple(tuple(row) for row in value_rows)
+    if not probs or len(probs) != len(rows) or len(probs) > 256:
+        raise ValueError("probabilities and V rows must have equal length in [1, 256]")
+    if any(type(p) is not int or not 0 <= p <= 7 for p in probs) or sum(probs) != 7:
+        raise ValueError("probabilities must be INT4 values in [0, 7] summing to 7")
+    width = feature_count if feature_count is not None else (len(rows[0]) if rows else 0)
+    if type(width) is not int or not 1 <= width <= 16:
+        raise ValueError("feature_count must be in [1, 16]")
+    if any(len(row) < width for row in rows):
+        raise ValueError("each V row must contain feature_count values")
+    if any(type(x) is not int or not INT4_MIN <= x <= INT4_MAX
+           for row in rows for x in row[:width]):
+        raise ValueError("V values must be signed INT4")
+    output = []
+    for feature in range(width):
+        accumulator = sum(probs[k] * rows[k][feature] for k in range(len(probs)))
+        if not -(1 << 15) <= accumulator < (1 << 15):
+            raise ValueError("context accumulator exceeds signed 16-bit range")
+        output.append(saturate_int4(round_divide_away(accumulator, 7)))
+    return tuple(output)
 
 def encode_descriptor_v2(opcode: int, tile_mask: int, length: int,
                          slots: Sequence[tuple[int, int]], *,

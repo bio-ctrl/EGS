@@ -269,8 +269,10 @@ module orcus_v2_top (
     // KV controller's committed-token metadata before a V-row reservation.
     wire vrow_lock_pending;
     wire [61:0] active_slot1_address = engine_descriptor[189:128];
-    wire [7:0] vrow_base_index = (active_slot1_address - 62'd6144) >> 3;
-    wire [8:0] vrow_count = engine_descriptor[28:20];
+    wire [7:0] vrow_base_index = (engine_descriptor[7:0] == 8'h0B) ?
+                                 ((active_slot1_address - 62'd6144) >> 3) : 8'd0;
+    wire [8:0] vrow_count = (engine_descriptor[7:0] == 8'h0B) ?
+                            engine_descriptor[28:20] : 9'd0;
     wire vrow_range_valid;
     wire vrow_lock_grant, vrow_lock_release, vrow_req, vrow_ready, vrow_valid;
     wire [7:0] vrow_index;

@@ -92,8 +92,17 @@ TB = r"""module tb;
       init_rd_req[3]=1; init_rd_addr[27 +: 9]=word_addr;
       #1; if(rd_grant[3] !== 1'b1) $fatal(1,"Bank-1 result read not granted");
       @(posedge clk); #1; value=rd_client_data[96 +: 32]; init_rd_req=0;
+      $display("RESULT_READ addr=%0d port=%h memory=%h",word_addr,value,sram.g_legacy_bank[1].mem[word_addr]);
     end
   endtask
+
+  always @(posedge clk) begin
+    if(!rst && eng_wr_req[3] && wr_grant[3]) begin
+      #1 $display("ENGINE_WRITE state=%0d addr=%0d data=%h output_word=%h src2=%0d",
+        engine.state,eng_wr_addr[27 +: 9],eng_wr_data[96 +: 32],
+        engine.output_word_q,engine.source2_base_q);
+    end
+  end
 
   integer cycles;
   reg [31:0] observed;
@@ -108,6 +117,9 @@ TB = r"""module tb;
     end
     if(error) $fatal(1,"post-process opcode error");
     if(done !== 1'b1) $fatal(1,"post-process watchdog exceeded 512 cycles");
+    $display("ENGINE_DONE opcode=%h src0=%0d src1=%0d src2=%0d out=%h",
+      engine.opcode_q,engine.source0_base_q,engine.source1_base_q,
+      engine.source2_base_q,engine.output_word_q);
     if(cycles > 512) $fatal(1,"post-process cycle bound exceeded: %0d",cycles);
     if(completed_units !== EXPECTED_UNITS)
       $fatal(1,"completed_units mismatch got=%0d expected=%0d",completed_units,EXPECTED_UNITS);

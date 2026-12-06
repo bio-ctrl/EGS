@@ -263,3 +263,8 @@ Activation staging is selected by op_arg1=0 and nonzero slot1. slot0 is source B
 - Context mix must compare nonzero feature offsets against an independently sliced M8 Attn×V oracle.
 - Ring staging must verify ordering, exactly-once writes, stable flit under backpressure, correct destination tile and no host activation payloads.
 - The 512-cycle watchdog remains normative; measured RTL cycles and top-level SAT evidence are required before implementation acceptance.
+
+
+### 10.6 Atomic Bank-2 K-row service
+
+QK_SCORE requires one 64-bit K row per key. The two existing 32-bit Bank-2 word reads cannot meet the 256-key throughput target inside the 512-cycle watchdog. The implementation therefore adds a dedicated krow lock/request/response interface to orcus_v2_sram_kv, preserving all legacy 32-bit Bank-2 clients. A committed-token-range check precedes reservation; the 64-bit {high_word,low_word} response returns the same token index on one sampled edge. One row is accepted per cycle, with score computation/writeback pipelined. Lock arbitration, read/write backpressure, reset behavior, and resource cost require RTL tests and synthesis reports.

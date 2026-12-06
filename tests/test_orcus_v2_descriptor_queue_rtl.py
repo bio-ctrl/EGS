@@ -116,6 +116,21 @@ module tb;
         send_desc(make_desc(8'h0B,0,16'd10,8'd4,0,16'h000B,
             {2'b00,62'd2048},{2'b00,62'd6144},{2'b00,62'd2056},0),1);
 
+        // Rev 1.5.2: op_arg1 is feature-offset bit 0; flags[2:0] are bits [3:1].
+        send_desc(make_desc(8'h0B,0,16'd1,8'd4,1,16'h000C,
+            {2'b00,62'd2048},{2'b00,62'd6144},{2'b00,62'd2056},0),1);
+        begin : feature_offset_cases
+            reg [319:0] d;
+            // Offset 6 + four features = 10: valid nonzero descriptor flags.
+            d = make_desc(8'h0B,0,16'd1,8'd4,0,16'h000D,
+                {2'b00,62'd2048},{2'b00,62'd6144},{2'b00,62'd2056},0);
+            d[63:61] = 3'b011; send_desc(d,1);
+            // Offset 15 + one feature = 16: highest valid slice.
+            d = make_desc(8'h0B,0,16'd1,8'd1,1,16'h000E,
+                {2'b00,62'd2048},{2'b00,62'd6144},{2'b00,62'd2056},0);
+            d[63:61] = 3'b111; send_desc(d,1);
+        end
+
         // Fail-closed schema, address-space, alignment, span and overlap cases.
         begin : invalid_cases
             reg [319:0] d;
@@ -137,6 +152,14 @@ module tb;
                 {2'b00,62'd2048},{2'b10,62'h4000},0,0),0);
             send_desc(make_desc(8'h08,0,16'd1,0,0,16'h0017,
                 {2'b00,62'd4096},{2'b01,62'h4000},0,0),0);
+            // Offset 15 + two features exceeds the 16-feature vector.
+            d = make_desc(8'h0B,0,16'd1,8'd2,1,16'h0019,
+                {2'b00,62'd2048},{2'b00,62'd6144},{2'b00,62'd2056},0);
+            d[63:61] = 3'b111; send_desc(d,0);
+            // Descriptor flags remain reserved-zero for every opcode except 0x0B.
+            d = make_desc(8'h09,0,16'd1,8'd0,0,16'h001A,
+                {2'b00,62'd2048},{2'b00,62'd2112},{2'b00,62'd2128},0);
+            d[61] = 1'b1; send_desc(d,0);
             // A 4-byte-aligned half-row address is invalid for atomic V-row reads.
             send_desc(make_desc(8'h0B,0,16'd1,8'd1,0,16'h0018,
                 {2'b00,62'd2048},{2'b00,62'd6148},{2'b00,62'd2056},0),0);

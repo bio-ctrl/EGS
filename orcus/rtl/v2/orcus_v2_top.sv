@@ -276,6 +276,8 @@ module orcus_v2_top (
     wire [7:0] vrow_index;
     wire [63:0] vrow_data;
 
+    wire [15:0] postprocess_completed_units;
+
     orcus_v2_postprocess_engine postprocess_engine (
         .clk(clk), .rst(rst), .cmd_valid(postprocess_req), .cmd_ready(postprocess_ready),
         .descriptor(engine_descriptor), .done(postprocess_done), .error(postprocess_error),
@@ -290,8 +292,6 @@ module orcus_v2_top (
         .vrow_valid(vrow_valid), .vrow_data(vrow_data),
         .vrow_range_valid(vrow_range_valid)
     );
-
-    wire [15:0] postprocess_completed_units;
 
     orcus_v2_kv_engine kv_engine (
         .clk(clk), .rst(rst),

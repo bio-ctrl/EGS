@@ -266,7 +266,8 @@ module orcus_v2_top (
     wire kv_engine_append_done, kv_engine_prefix_done;
 
     // The active descriptor defines the token range queried against the
-    // KV controller's committed-token metadata before a V-row reservation.
+    // KV controller's committed-token metadata before a K-row or V-row lock.
+    wire [61:0] active_slot1_address = engine_descriptor[189:128];
     wire vrow_lock_pending;
     // Reserved for the forthcoming opcode-0x02 QK_SCORE engine; no QK engine is integrated yet.
     wire krow_lock_pending = 1'b0;
@@ -275,7 +276,6 @@ module orcus_v2_top (
     wire [8:0] krow_count = (engine_descriptor[7:0] == 8'h02 && engine_descriptor[44]) ?
                             engine_descriptor[28:20] : 9'd0;
     wire krow_range_valid;
-    wire [61:0] active_slot1_address = engine_descriptor[189:128];
     wire [7:0] vrow_base_index = (engine_descriptor[7:0] == 8'h0B) ?
                                  ((active_slot1_address - 62'd6144) >> 3) : 8'd0;
     wire [8:0] vrow_count = (engine_descriptor[7:0] == 8'h0B) ?

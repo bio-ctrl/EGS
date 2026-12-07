@@ -42,7 +42,9 @@ def build_tb() -> tuple[str, list[int]]:
     vrow = (-8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7)
     probabilities = [0] * length
     probabilities[:3] = [1, 2, 4]
-    expected = attention_context_mix_int4(probabilities, [vrow] * length, 16)
+    head0 = attention_context_mix_int4(probabilities, [vrow] * length, 5, feature_offset=0)
+    head1 = attention_context_mix_int4(probabilities, [vrow] * length, 5, feature_offset=5)
+    expected = tuple(head0) + tuple(head1)
     expected_words = [
         pack_int4(expected[i:i + 8]) for i in range(0, len(expected), 8)
     ]
@@ -75,10 +77,15 @@ def build_tb() -> tuple[str, list[int]]:
             f"submit_wait(320'h{desc:080x},16'h{0x6000+token:04x},8'h06);"
         )
 
-    context_desc = encode_descriptor_v2(
+    context_desc0 = encode_descriptor_v2(
         0x0B, 0, length,
         ((0, 2048), (0, 6144), (0, 2176), (0, 0)),
-        op_arg0=16, descriptor_tag=0xB256,
+        op_arg0=5, descriptor_tag=0xB250,
+    )
+    context_desc1 = encode_descriptor_v2(
+        0x0B, 0, length,
+        ((0, 2048), (0, 6144), (0, 2176), (0, 0)),
+        op_arg0=5, op_arg1=1, flags=0b010, descriptor_tag=0xB251,
     )
     output_desc = encode_descriptor_v2(
         0x08, 0, 2,
@@ -219,20 +226,22 @@ def build_tb() -> tuple[str, list[int]]:
     INIT_WORDS
     @(negedge clk); init_enable=0;
     APPEND_COMMANDS
-    submit_context_wait(320'hCONTEXT_DESC,16'hB256);
+    submit_context_wait(320'hCONTEXT_DESC0,16'hB250);
+    submit_context_wait(320'hCONTEXT_DESC1,16'hB251);
     submit_wait(320'hOUTPUT_DESC,16'h8256,8'h08);
     if(observed_count !== 2) $fatal(1,"context output DMA word count=%0d expected=2",observed_count);
     EXPECTED_READBACK
     if(fault_valid || host_error) $fatal(1,"unexpected top-level context-mix fault");
     if(vrow_range_valid_seen !== 1'b1) $fatal(1,"KV token-valid range was not validated at dispatch");
-    $display("PASS top-level Rev 1.5 ATTENTION_CONTEXT_MIX N=256");
+    $display("PASS top-level Rev 1.5.4 two-head ATTENTION_CONTEXT_MIX N=256");
     $finish;
   end
 endmodule
 """
     tb = tb.replace("INIT_WORDS", "\n    ".join(init_lines))
     tb = tb.replace("APPEND_COMMANDS", "\n    ".join(append_commands))
-    tb = tb.replace("CONTEXT_DESC", f"{context_desc:080x}")
+    tb = tb.replace("CONTEXT_DESC0", f"{context_desc0:080x}")
+    tb = tb.replace("CONTEXT_DESC1", f"{context_desc1:080x}")
     tb = tb.replace("OUTPUT_DESC", f"{output_desc:080x}")
     tb = tb.replace("EXPECTED_READBACK", expected_checks)
     return tb, expected_words
@@ -261,7 +270,7 @@ class OrcusV2TopPostprocessTests(unittest.TestCase):
             self.assertEqual(run_result.returncode, 0,
                              run_result.stdout + run_result.stderr)
             print(run_result.stdout)
-            self.assertIn("PASS top-level Rev 1.5 ATTENTION_CONTEXT_MIX N=256", run_result.stdout)
+            self.assertIn("PASS top-level Rev 1.5.4 two-head ATTENTION_CONTEXT_MIX N=256", run_result.stdout)
             self.assertIn("TOP_CONTEXT_ACCEPT_TO_DONE cycles=", run_result.stdout)
 
 

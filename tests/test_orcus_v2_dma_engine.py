@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "orcus" / "rtl" / "v2" / "orcus_v2_dma_engine.sv"
 SRAM = ROOT / "orcus" / "rtl" / "v2" / "orcus_v2_sram_kv.sv"
 WEIGHT_DESC = encode_descriptor_v2(0x01, 1, 3, ((1, 0x0FFC), (0, 0), (0, 0), (0, 0)), descriptor_tag=0x1101)
-WRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 4088), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
+INPUT_DESC = encode_descriptor_v2(0x0C, 0, 2, ((1, 0x3000), (0, 2048), (0, 0), (0, 0)), descriptor_tag=0xC002)\nWRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 4088), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
 assert decode_descriptor_v2(WEIGHT_DESC)["length"] == 3
 assert decode_descriptor_v2(WRITEBACK_DESC)["length"] == 2
 OVERFLOW_DESC = (WRITEBACK_DESC & ~(((1 << 62) - 1) << 64)) | (4096 << 64)
@@ -69,7 +69,7 @@ TB = r"""module tb;
       @(negedge clk); ext_rd_req=0;
     end
   endtask
-  task init_bank1(input [8:0] row, input [31:0] value);
+  task read_bank1(input [8:0] row, input [31:0] expected);\n    begin\n      @(negedge clk); ext_rd_req=0; ext_rd_req[5]=1;\n      ext_rd_addr=0; ext_rd_addr[45 +: 9]=row; #1;\n      if (rd_grant[5] !== 1'b1) $fatal(1,\"bank1 read grant missing\");\n      @(posedge clk); #1;\n      if (rd_data[160 +: 32] !== expected)\n        $fatal(1,\"bank1 row %0d got=%h expected=%h\",row,rd_data[160 +: 32],expected);\n      @(negedge clk); ext_rd_req=0;\n    end\n  endtask\n  task init_bank1(input [8:0] row, input [31:0] value);
     begin
       @(negedge clk); ext_wr_req=0; ext_wr_addr=0; ext_wr_data=0;
       ext_wr_req[3]=1; ext_wr_addr[27 +: 9]=row; ext_wr_data[96 +: 32]=value; #1;
@@ -97,6 +97,20 @@ TB = r"""module tb;
     if (error !== 1'b0 || completed_units !== 16'd3)
       $fatal(1,"WEIGHT_LOAD completion mismatch units=%0d error=%b",completed_units,error);
     read_bank0(0,32'h11223344); read_bank0(1,32'h55667788); read_bank0(2,32'h99aabbcc);
+
+
+    @(negedge clk); descriptor=320'hINPUT_DESC_HEX; cmd_valid=1;
+    @(posedge clk); #1; cmd_valid=0;
+    wait(ar_valid===1'b1); #1;
+    if (ar_addr !== 62'h3000 || ar_burst_words !== 5'd2)
+      $fatal(1,"INPUT_TOKEN_LOAD read address/length mismatch");
+    @(posedge clk); #1;
+    send_r(32'h89abcdef,1'b0);
+    send_r(32'h76543210,1'b1);
+    wait(done===1'b1); #1;
+    if (error !== 1'b0 || completed_units !== 16'd2)
+      $fatal(1,"INPUT_TOKEN_LOAD completion mismatch units=%0d error=%b",completed_units,error);
+    read_bank1(0,32'h89abcdef); read_bank1(1,32'h76543210);
 
     init_bank1(510,32'hdeadbeef); init_bank1(511,32'h01234567);
     @(negedge clk); descriptor=320'hWRITEBACK_DESC_HEX; cmd_valid=1;
@@ -126,7 +140,7 @@ TB = r"""module tb;
     @(posedge clk); #1; cmd_valid=0;
     wait(error===1'b1); #1;
     if(done !== 1'b0) $fatal(1,"OUTPUT_WRITEBACK at exclusive Bank-1 end unexpectedly completed");
-    $display("PASS M11.4 DMA read/write, 4-KiB split, SRAM grants and response accounting");
+    $display("PASS Rev 1.5.4 DMA weight/input/writeback, 4-KiB split and SRAM grants");
     $finish;
   end
 endmodule
@@ -135,7 +149,7 @@ endmodule
 @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"), "Icarus Verilog is required")
 class OrcusV2DmaEngineTests(unittest.TestCase):
     def test_dma_read_and_write_match_rev14_golden(self) -> None:
-        tb_text = TB.replace("WEIGHT_DESC_HEX", f"{WEIGHT_DESC:080x}").replace(
+        tb_text = TB.replace("WEIGHT_DESC_HEX", f"{WEIGHT_DESC:080x}").replace("INPUT_DESC_HEX", f"{INPUT_DESC:080x}").replace(
             "WRITEBACK_DESC_HEX", f"{WRITEBACK_DESC:080x}").replace("OVERFLOW_DESC_HEX", f"{OVERFLOW_DESC:080x}")
         with tempfile.TemporaryDirectory() as temp:
             p = Path(temp); tb, sim = p / "tb.sv", p / "sim.out"
@@ -146,7 +160,7 @@ class OrcusV2DmaEngineTests(unittest.TestCase):
             self.assertEqual(compile_result.returncode, 0, compile_result.stdout + compile_result.stderr)
             result = subprocess.run(["vvp", str(sim)], cwd=ROOT, text=True, capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("PASS M11.4 DMA read/write, 4-KiB split, SRAM grants and response accounting", result.stdout)
+            self.assertIn("PASS Rev 1.5.4 DMA weight/input/writeback, 4-KiB split and SRAM grants", result.stdout)
 
 if __name__ == "__main__":
     unittest.main()

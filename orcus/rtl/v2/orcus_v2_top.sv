@@ -328,9 +328,28 @@ module orcus_v2_top (
     );
 
     wire ring_done_i, ring_error_i, ring_cmd_ready;
+    wire ring_stage_ready, ring_stage_error;
+    wire [7:0] ring_stage_wr_req;
+    wire [71:0] ring_stage_wr_addr;
+    wire [255:0] ring_stage_wr_data;
+    wire ring_stage_mode = (engine_descriptor[7:0] == 8'h03) &&
+                           (engine_descriptor[191:128] != 64'd0);
     assign ring_transfer_ready = ring_cmd_ready;
     assign ring_transfer_done = ring_done_i;
-    assign ring_transfer_error = ring_error_i;
+    assign ring_transfer_error = ring_error_i | ring_stage_error;
+
+    orcus_v2_ring_sram_stager ring_sram_stager (
+        .clk(clk), .rst(rst),
+        .start(ring_transfer_req && ring_cmd_ready && ring_stage_mode),
+        .destination_byte_address(engine_descriptor[189:128]),
+        .destination_tile(engine_descriptor[43:36]),
+        .word_count(engine_descriptor[35:20]),
+        .rx_valid(ring_rx_valid), .rx_payload(ring_rx_payload),
+        .rx_destination(ring_rx_destination), .rx_last(ring_rx_last),
+        .rx_ready(ring_stage_ready), .wr_grant(wr_grant),
+        .wr_req(ring_stage_wr_req), .wr_addr(ring_stage_wr_addr),
+        .wr_data(ring_stage_wr_data), .error(ring_stage_error)
+    );
 
     orcus_v2_ring_bridge ring_bridge (
         .clk(clk), .rst(rst), .cmd_valid(ring_transfer_req), .cmd_ready(ring_cmd_ready),
@@ -341,7 +360,7 @@ module orcus_v2_top (
         .local_valid(ring_local_valid), .local_ready(ring_local_ready),
         .local_flit(ring_local_flit), .tile_valid(ring_tile_valid),
         .tile_ready(ring_tile_ready), .tile_flit(ring_tile_flit),
-        .rx_valid(ring_rx_valid), .rx_ready(tile_ingress_ready),
+        .rx_valid(ring_rx_valid), .rx_ready(ring_stage_mode ? ring_stage_ready : tile_ingress_ready),
         .rx_payload(ring_rx_payload), .rx_destination(ring_rx_destination),
         .rx_last(ring_rx_last),
         .rx_result_valid(ring_rx_result_valid), .rx_result_ready(ring_result_ready),
@@ -441,9 +460,9 @@ module orcus_v2_top (
     // engine requesters use their contract-assigned client IDs. Sequencer
     // dispatch is single-command, and each adapter holds its request stable
     // until the corresponding grant. No host KV/activation client is present.
-    wire [7:0] sram_wr_req = dma_wr_req | compute_wr_req | vector_wr_req | kv_wr_req | postprocess_wr_req | init_wr_req;
-    wire [71:0] sram_wr_addr = dma_wr_addr | compute_wr_addr | vector_wr_addr | kv_wr_addr | postprocess_wr_addr | init_wr_addr;
-    wire [255:0] sram_wr_data = dma_wr_data | compute_wr_data | vector_wr_data | kv_wr_data | postprocess_wr_data | init_wr_data;
+    wire [7:0] sram_wr_req = dma_wr_req | compute_wr_req | vector_wr_req | kv_wr_req | postprocess_wr_req | init_wr_req | ring_stage_wr_req;
+    wire [71:0] sram_wr_addr = dma_wr_addr | compute_wr_addr | vector_wr_addr | kv_wr_addr | postprocess_wr_addr | init_wr_addr | ring_stage_wr_addr;
+    wire [255:0] sram_wr_data = dma_wr_data | compute_wr_data | vector_wr_data | kv_wr_data | postprocess_wr_data | init_wr_data | ring_stage_wr_data;
     wire [11:0] sram_rd_req = dma_rd_req | compute_rd_req | ring_rd_req | vector_rd_req | kv_rd_req | postprocess_rd_req;
     wire [107:0] sram_rd_addr = dma_rd_addr | compute_rd_addr | ring_rd_addr | vector_rd_addr | kv_rd_addr | postprocess_rd_addr;
 

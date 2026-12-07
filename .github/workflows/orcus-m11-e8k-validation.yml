@@ -4,13 +4,14 @@ name: ORCUS M11 E-8KiB Validation
 on:
   push:
     branches:
-      - research/orcus-m11-e8k-implementation  workflow_dispatch:
+      - research/orcus-m11-e8k-implementation
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: orcus-m11-e8k-validation-${{ github.event.pull_request.number || github.ref }}
+  group: orcus-m11-e8k-validation-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

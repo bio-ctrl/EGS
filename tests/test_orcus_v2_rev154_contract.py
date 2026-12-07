@@ -8,6 +8,7 @@ import unittest
 
 from orcus.orcus_v2_golden import (
     decode_descriptor_v2,
+    assemble_int4_features_v2,
     encode_descriptor_v2,
     validate_descriptor_v2,
 )
@@ -30,6 +31,30 @@ class Rev154DescriptorTests(unittest.TestCase):
             validate_descriptor_v2(
                 0x0C, 0, 2, 0, 0, 1,
                 ((1, 0x1000), (0, 4092), (0, 0), (0, 0)),
+            )
+
+
+    def test_rev155_assembly_descriptor_offsets_and_overlap(self):
+        word = encode_descriptor_v2(
+            0x0D, 3, 7,
+            ((0, 2048), (0, 2088), (0, 0), (0, 0)),
+            op_arg0=5, descriptor_tag=0xD155,
+        )
+        decoded = decode_descriptor_v2(word)
+        self.assertEqual(decoded["opcode"], 0x0D)
+        self.assertEqual(decoded["tile_mask"], 3)
+        self.assertEqual(decoded["op_arg0"], 5)
+        self.assertEqual(
+            assemble_int4_features_v2(
+                (0x76543210, 0xFEDCBA98), (0x11111111, 0x22222222),
+                source_offset=3, destination_offset=5, feature_count=7,
+            ),
+            (0x54311111, 0x22229987),
+        )
+        with self.assertRaises(ValueError):
+            validate_descriptor_v2(
+                0x0D, 3, 7, 5, 0, 0xD156,
+                ((0, 2048), (0, 2052), (0, 0), (0, 0)),
             )
 
     def test_context_second_head_span_includes_feature_offset(self):

@@ -32,3 +32,13 @@ The board wrapper is a board-targeted integration artifact, not proof that a phy
 The CL adapter exposes descriptor/init streams, the ORCUS DMA master boundary, completion/fault reporting and forbidden-host-traffic counters. It deliberately does not pretend to instantiate AWS shell interfaces: exact `cl_ports.vh`, HDK release, supported DMA/SDE integration, shell constraints and clock/reset wiring must be bound against the selected F2 HDK version before it can be called an AFI-ready Custom Logic top.
 
 No AWS account, instance, paid resource, Vivado run, AFI, physical board, throughput or power result is claimed. Cloud execution requires separate budget and owner authorization.
+
+## Requested M11.6 integration names (additional source entry points)
+
+- Board top alias: `orcus/rtl/v2/orcus_v2_ulx3s_top.sv`. It delegates to the existing `orcus_v2_ulx3s85f_top` UART/control implementation so UART framing and the host-memory aperture are not forked.
+- Requested board constraints path: `boards/ulx3s/ulx3s_v20.lpf` (existing board reference pinout: 25 MHz G2, FTDI RX M1 / TX L4).
+- Requested build entry point: `scripts/build_m11_6_ulx3s.sh`; generates a compressed bitstream and SHA-256 manifest only. It does not flash the board.
+- Requested live verifier: `scripts/verify_ulx3s_live.py`; physical programming is opt-in via `--flash`; it records `board_programmed=true` only after the programmer returns successfully and live UART inference/output checks pass. No live receipt exists until the script is run.
+- Generic cloud wrapper: `orcus/rtl/v2/orcus_v2_cloud_shell_wrapper.sv`; AXI4-Lite descriptor/init/status control and AXI4 DMA boundary. The `orcus_v2_aws_f2_hdk_adapter_stub` deliberately reports binding incomplete. Select and pin an AWS FPGA HDK release, then implement its adapter from that release's actual headers and shell design; no AWS shell ports are guessed.
+- Matched-workload harness: `benchmarks/orcus_v2_fpga_benchmark.py`; requires explicit receipts for M5.3/M6/M8 at seq 10/64/256 and only compares matched live-runtime receipts with identical input hashes.
+- The new script syntax checks are included in `scripts/run_local_ci.sh`; none were executed in this authoring session.

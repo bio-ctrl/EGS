@@ -45,7 +45,7 @@ module orcus_v2_descriptor_queue #(
     wire [61:0] addr2 = slot2[61:0];
     wire [61:0] addr3 = slot3[61:0];
 
-    wire opcode_known = (opcode >= 8'h01) && (opcode <= 8'h0B) &&
+    wire opcode_known = (opcode >= 8'h01) && (opcode <= 8'h0C) &&
                         OPCODE_ALLOW_MASK[opcode];
     wire slot3_zero = (slot3 == 64'd0);
     wire slot2_zero = (slot2 == 64'd0);
@@ -56,7 +56,7 @@ module orcus_v2_descriptor_queue #(
     wire [19:0] bytes_softmask = ((({4'd0,length} + 20'd31) >> 5) << 2);
     wire [19:0] bytes_packed_int4 = ((({4'd0,length} + 20'd7) >> 3) << 2);
     wire [19:0] bytes_context_values = {length,3'b000};
-    wire [19:0] bytes_context_output = ((({12'd0,host_descriptor[43:36]} + 20'd7) >> 3) << 2);
+    wire [19:0] bytes_context_output = ((({11'd0,context_feature_end} + 20'd7) >> 3) << 2);
     wire [4:0] qk_feature_count = {1'b0,op_arg0[3:0]} + 5'd1;
     wire [4:0] qk_feature_end = {1'b0,op_arg0[7:4]} + qk_feature_count;
     wire [19:0] bytes_qk_scores = {length,2'b00};
@@ -223,6 +223,14 @@ module orcus_v2_descriptor_queue #(
                     local_span(addr1, bytes_context_values, 14'd6144, 14'd8192) &&
                     local_span(addr2, bytes_context_output, 14'd2048, 14'd4096) &&
                     !spans_overlap(addr0, bytes_packed_int4, addr2, bytes_context_output);
+
+
+                8'h0C: semantic_valid =
+                    (tile_mask == 0) && (op_arg0 == 0) && !op_arg1 &&
+                    (length <= 512) && (space0 == 2'b01) &&
+                    (space1 == 2'b00) && slot2_zero && slot3_zero &&
+                    iova_span(addr0, bytes_words) &&
+                    local_span(addr1, bytes_words, 14'd2048, 14'd4096);
 
                 default: semantic_valid = 1'b0;
             endcase

@@ -29,6 +29,10 @@ module orcus_v2_cloud_shell_wrapper #(
   output wire irq,output wire hdk_binding_required
 );
   localparam [C_S_AXI_ADDR_WIDTH-1:0] REG_STATUS='h004,REG_DESC='h010,REG_INIT_ADDR='h014,REG_INIT_DATA='h018,REG_FAULT='h01c;
+  initial begin
+    if(C_M_AXI_ADDR_WIDTH<62) $error("C_M_AXI_ADDR_WIDTH must be at least 62");
+    if(C_M_AXI_DATA_WIDTH!=32) $error("ORCUS v2 DMA datapath is 32-bit; C_M_AXI_DATA_WIDTH must be 32");
+  end
   reg [C_S_AXI_ADDR_WIDTH-1:0] awaddr_q,araddr_q;
   reg aw_pending,w_pending; reg [31:0] wdata_q; reg [3:0] wstrb_q;
   reg [319:0] descriptor_q; reg [3:0] descriptor_word_index; reg descriptor_valid;
@@ -55,7 +59,7 @@ module orcus_v2_cloud_shell_wrapper #(
         aw_pending<=0;w_pending<=0;s_axi_bvalid<=1;s_axi_bresp<=0;
         if(wstrb_q!=4'hf) s_axi_bresp<=2'b10;
         else case(awaddr_q)
-          REG_DESC: if(descriptor_word_index<10) begin
+          REG_DESC: if(descriptor_valid) s_axi_bresp<=2'b10;\n          else if(descriptor_word_index<10) begin
             descriptor_q[descriptor_word_index*32+:32]<=wdata_q;
             if(descriptor_word_index==9) begin descriptor_valid<=1;descriptor_word_index<=0;end
             else descriptor_word_index<=descriptor_word_index+1'b1;
@@ -71,8 +75,8 @@ module orcus_v2_cloud_shell_wrapper #(
       if(s_axi_arvalid&&s_axi_arready) begin
         araddr_q<=s_axi_araddr;s_axi_rvalid<=1;s_axi_rresp<=0;
         case(s_axi_araddr)
-          REG_STATUS:begin s_axi_rdata<={24'd0,debug_state,3'd0,fault_valid,completion_valid,descriptor_ready};if(completion_valid) completion_ready<=1;end
-          REG_FAULT:s_axi_rdata<={fault_code,fault_opcode,fault_bank,fault_client,fault_word[6:0]};
+          REG_STATUS:begin s_axi_rdata<={24'd0,debug_state,fault_valid,completion_valid,descriptor_ready,1'b0};if(completion_valid) completion_ready<=1;end
+          REG_FAULT:s_axi_rdata<={8'd0,fault_code,fault_opcode,fault_bank,fault_client,fault_word[6:0]};
           default:s_axi_rdata<=0;
         endcase
       end

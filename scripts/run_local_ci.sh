@@ -60,8 +60,8 @@ done
 run_step "Python compileall" python3 -m compileall -q orcus tests
 run_step "M11 accumulator bounded-width Yosys SAT" yosys -Q -p "read_verilog -formal -sv formal/orcus_v2_accumulator_bounds.sv; prep -top orcus_v2_accumulator_bounds; sat -prove proof_ok 1 -verify"
 run_step "Rev 1.5.3 ring-stager bounded address Yosys SAT" yosys -Q -p "read_verilog -formal -sv formal/orcus_v2_ring_stager_bounds.sv; prep -top orcus_v2_ring_stager_bounds; sat -prove proof_ok 1 -verify"
-run_step "Rev 1.5.3 ring-to-Bank-1 SRAM Icarus regression" python3 -m unittest tests.test_orcus_v2_ring_sram_stager -v
-run_step "Rev 1.5.3 golden layer-chain and traffic-ledger tests" python3 -m unittest tests.test_orcus_v2_golden -v
+run_step "Rev 1.5.3 ring-to-Bank-1 SRAM Icarus regression" python3 -m unittest discover -s tests -p 'test_orcus_v2_ring_sram_stager.py' -v
+run_step "Rev 1.5.3 golden layer-chain and traffic-ledger tests" python3 -m unittest discover -s tests -p 'test_orcus_v2_golden.py' -v
 run_step "All M10 unit tests" python3 -m unittest discover -s tests -p 'test_m10*.py' -v
 run_step "All ORCUS v2 golden and RTL tests (includes direct and top-level QK 256-key tests)" python3 -m unittest discover -s tests -p 'test_orcus_v2*.py' -v
 

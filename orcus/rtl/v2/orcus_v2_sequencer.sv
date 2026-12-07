@@ -99,7 +99,8 @@ module orcus_v2_sequencer #(
     localparam [7:0] OP_REQUANTIZE_INT4 = 8'h09;
     localparam [7:0] OP_RESIDUAL_ADD_INT4 = 8'h0A;
     localparam [7:0] OP_ATTENTION_CONTEXT_MIX = 8'h0B;
-    localparam [7:0] OP_INPUT_TOKEN_LOAD = 8'h0C;\n    localparam [7:0] OP_INT4_FEATURE_ASSEMBLE = 8'h0D;
+    localparam [7:0] OP_INPUT_TOKEN_LOAD = 8'h0C;
+    localparam [7:0] OP_INT4_FEATURE_ASSEMBLE = 8'h0D;
 
     reg [3:0] state;
     reg [319:0] active_descriptor;

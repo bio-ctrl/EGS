@@ -391,7 +391,7 @@ DESCRIPTOR_V2_SPACE_LOCAL = 0b00
 DESCRIPTOR_V2_SPACE_IOVA = 0b01
 DESCRIPTOR_V2_SPACE_MMIO = 0b10
 DESCRIPTOR_V2_SPACE_INVALID = 0b11
-DESCRIPTOR_V2_OPCODE_SET = tuple(range(0x01, 0x0E))
+DESCRIPTOR_V2_OPCODE_SET = tuple(range(0x01, 0x0F))
 LOCAL_REGIONS_V2 = {
     "weights": (0, 576),
     "working": (2048, 4096),
@@ -527,6 +527,23 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
             control = local(3, 4, LOCAL_REGIONS_V2["working"])
             _v2_nonoverlap(((query, query + 8), (scores, scores + length * 4),
                             (control, control + 4)))
+    elif opcode == 0x0E:  # fused QK_SCORE -> SOFTMAX score stream
+        feature_offset = (op_arg0 >> 4) & 0xF
+        feature_count = (op_arg0 & 0xF) + 1
+        if (tile_mask == 0 or op_arg1 != 1 or length > 256
+                or feature_offset + feature_count > 16 or flags != 0):
+            raise ValueError("QK_SOFTMAX_STREAM key/feature/header rule violated")
+        working_1k = (2048, 3072)
+        query = local(0, 8, working_1k)
+        keys = local(1, length * 8, LOCAL_REGIONS_V2["kv_k"])
+        if keys & 0x7:
+            raise ValueError("QK_SOFTMAX_STREAM K-row base must be 8-byte aligned")
+        output_bytes = ((length + 7) // 8) * 4
+        output = local(2, output_bytes, working_1k)
+        control = local(3, 4, working_1k)
+        _v2_nonoverlap(((query, query + 8), (output, output + output_bytes),
+                        (control, control + 4)))
+
     elif opcode == 0x03:  # RING_TRANSFER / BANK1_STAGE
         if tile_mask not in (1, 2, 4, 8) or op_arg0 > 3 or length > 256:
             raise ValueError("RING_TRANSFER tile/destination/length rule violated")

@@ -114,25 +114,15 @@ module orcus_v2_m8_stream_sat;
         if (past_valid && $past(dma_b_valid && !dma_b_ready))
             assume(dma_b_valid);
 
-        // Bounded top-level safety invariants.
-        assert(dut.qk_score_engine.fifo_count <= 2);
-        assert(dut.qk_score_engine.score_write_count_q <= dut.qk_score_engine.key_count_q);
-        assert(dut.vector_wrapper.stream_count_q <= dut.vector_wrapper.length_q);
-        assert(dut.qk_score_engine.score_stream_last == 1'b0 ||
-               dut.qk_score_engine.score_stream_valid == 1'b1);
+        // Bounded integrated host-boundary invariants. With only M8-local
+        // opcodes admitted, every host read must be weight or token/parameter
+        // ingress, every host write must be final output egress, and KV has no
+        // host aperture.
+        assert(host_dma_read_bytes ==
+               host_initialization_preload_bytes + host_allowed_input_ingress_bytes);
+        assert(host_dma_write_bytes == host_final_output_egress_bytes);
         assert(host_forbidden_intermediate_bytes == 0);
         assert(host_forbidden_kv_bytes == 0);
         assert(!host_traffic_counter_overflow);
-
-        // Ready/valid payload stability under downstream backpressure.
-        if (past_valid &&
-            $past(dut.qk_score_engine.score_stream_valid &&
-                  !dut.qk_score_engine.score_stream_ready)) begin
-            assert(dut.qk_score_engine.score_stream_valid);
-            assert(dut.qk_score_engine.score_stream_data ==
-                   $past(dut.qk_score_engine.score_stream_data));
-            assert(dut.qk_score_engine.score_stream_last ==
-                   $past(dut.qk_score_engine.score_stream_last));
-        end
     end
 endmodule

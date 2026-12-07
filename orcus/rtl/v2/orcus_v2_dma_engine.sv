@@ -153,18 +153,20 @@ module orcus_v2_dma_engine (
                         opcode_q <= descriptor[7:0];
                         remaining_q <= descriptor[35:20];
                         completed_units <= 0;
-                        if (descriptor[7:0] == 8'h01) begin
-                            // WEIGHT_LOAD: external slot 0 -> local Bank 0 slot 1.
+                        if ((descriptor[7:0] == 8'h01) || (descriptor[7:0] == 8'h0C)) begin
+                            // WEIGHT_LOAD -> Bank 0; INPUT_TOKEN_LOAD -> Bank 1.
+                            ;
                             external_addr_q <= descriptor[125:64];
                             local_word_q <= descriptor[189:128] >> 2;
                             if ((descriptor[127:126] != 2'b01) ||
                                 (descriptor[191:190] != 2'b00) ||
                                 (descriptor[129:128] != 0) ||
-                                (descriptor[189:128] >= 576) ||
-                                (slot1_end > 63'd576) ||
+                                ((descriptor[7:0] == 8'h01) && ((descriptor[189:128] >= 576) || (slot1_end > 63'd576))) ||
+                                ((descriptor[7:0] == 8'h0C) && ((descriptor[189:128] < 2048) || (slot1_end > 63'd4096))) ||
                                 (slot0_end > 63'h4000000000000000) ||
                                 (descriptor[35:20] == 0) ||
-                                (descriptor[35:20] > 144)) begin
+                                ((descriptor[7:0] == 8'h01) && (descriptor[35:20] > 144)) ||
+                                ((descriptor[7:0] == 8'h0C) && (descriptor[35:20] > 512))) begin
                                 fail_command();
                             end else begin
                                 burst_words_q <= choose_burst(

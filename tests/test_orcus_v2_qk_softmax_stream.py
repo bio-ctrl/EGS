@@ -49,7 +49,7 @@ PROB_DESC = encode_descriptor_v2(
 )
 
 
-QK_TB = r"""\x60timescale 1ns/1ps
+QK_TB = r"""`timescale 1ns/1ps
 module tb;
   reg clk=0; always #5 clk=~clk;
   reg rst=1, cmd_valid=0; reg [319:0] descriptor=320'hQK_DESC;
@@ -143,7 +143,7 @@ endmodule
 """
 
 
-VECTOR_TB = r"""\x60timescale 1ns/1ps
+VECTOR_TB = r"""`timescale 1ns/1ps
 module tb;
   reg clk=0; always #5 clk=~clk;
   reg rst=1, cmd_valid=0; reg [319:0] descriptor=320'hPROB_DESC;

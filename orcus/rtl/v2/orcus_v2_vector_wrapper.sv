@@ -166,6 +166,7 @@ module orcus_v2_vector_wrapper (
         if (rst) begin
             state <= ST_IDLE;
             length_q <= 0;
+            softmax_all_valid_q <= 1'b0;
             score_base_row_q <= 0;
             mask_base_row_q <= 0;
             output_base_row_q <= 0;

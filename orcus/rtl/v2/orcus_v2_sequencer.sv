@@ -9,7 +9,7 @@ module orcus_v2_sequencer #(
     parameter [255:0] OPCODE_ALLOW_MASK =
         ((256'd1 << 1) | (256'd1 << 2) | (256'd1 << 3) | (256'd1 << 4) |
          (256'd1 << 5) | (256'd1 << 6) | (256'd1 << 7) | (256'd1 << 8) |
-         (256'd1 << 9) | (256'd1 << 10) | (256'd1 << 11) | (256'd1 << 12))
+         (256'd1 << 9) | (256'd1 << 10) | (256'd1 << 11) | (256'd1 << 12) | (256'd1 << 13))
 ) (
     input  wire         clk,
     input  wire         rst,
@@ -99,7 +99,7 @@ module orcus_v2_sequencer #(
     localparam [7:0] OP_REQUANTIZE_INT4 = 8'h09;
     localparam [7:0] OP_RESIDUAL_ADD_INT4 = 8'h0A;
     localparam [7:0] OP_ATTENTION_CONTEXT_MIX = 8'h0B;
-    localparam [7:0] OP_INPUT_TOKEN_LOAD = 8'h0C;
+    localparam [7:0] OP_INPUT_TOKEN_LOAD = 8'h0C;\n    localparam [7:0] OP_INT4_FEATURE_ASSEMBLE = 8'h0D;
 
     reg [3:0] state;
     reg [319:0] active_descriptor;
@@ -188,7 +188,7 @@ module orcus_v2_sequencer #(
                 selected_done = output_writeback_done;
                 selected_error = output_writeback_error;
             end
-            OP_REQUANTIZE_INT4, OP_RESIDUAL_ADD_INT4, OP_ATTENTION_CONTEXT_MIX: begin
+            OP_REQUANTIZE_INT4, OP_RESIDUAL_ADD_INT4, OP_ATTENTION_CONTEXT_MIX, OP_INT4_FEATURE_ASSEMBLE: begin
                 selected_ready = postprocess_ready;
                 selected_done = postprocess_done;
                 selected_error = postprocess_error;
@@ -337,7 +337,7 @@ module orcus_v2_sequencer #(
                     ST_VALIDATE: begin
                         if ((active_version != 8'd2) ||
                             (active_opcode < OP_WEIGHT_LOAD) ||
-                            (active_opcode > OP_INPUT_TOKEN_LOAD) ||
+                            (active_opcode > OP_INT4_FEATURE_ASSEMBLE) ||
                             (active_length == 0) ||
                             ((active_flags != 0) && (active_opcode != OP_ATTENTION_CONTEXT_MIX))) begin
                             pending_completion_record <= {

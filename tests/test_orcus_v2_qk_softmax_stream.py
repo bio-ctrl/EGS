@@ -70,7 +70,7 @@ module tb;
   reg score_stream_ready=0, softmax_done=0, softmax_error=0;
   reg [31:0] bank1[0:255]; reg [63:0] key_rows[0:255];
   reg [31:0] expected[0:255];
-  integer i, cycles=0, accepted=0, timeout=0;
+  integer i, cycles=0, accepted=0, timeout=0; reg stalled=0; reg [31:0] held_data=0; reg held_last=0;
   wire qk_stream_fire=score_stream_valid && score_stream_ready;
 
   orcus_v2_qk_score_engine dut(
@@ -103,9 +103,13 @@ module tb;
       // Deliberately insert periodic downstream stalls. The producer must
       // retain valid/data/last and must not advance its FIFO head until ready.
       score_stream_ready <= ((cycles % 7) != 0);
+      if(stalled && (!score_stream_valid || score_stream_data !== held_data || score_stream_last !== held_last))
+        $fatal(1,"score stream valid/data/last changed under backpressure");
       if(score_stream_valid && !score_stream_ready) begin
-        if($isunknown(score_stream_data) || $isunknown(score_stream_last))
-          $fatal(1,"stream payload became unknown while stalled");
+        if(!stalled) begin held_data=score_stream_data; held_last=score_stream_last; end
+        stalled=1;
+      end else if(qk_stream_fire) begin
+        stalled=0;
       end
       if(qk_stream_fire) begin
         if(score_stream_data !== expected[accepted])

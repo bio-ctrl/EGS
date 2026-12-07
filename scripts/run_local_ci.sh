@@ -28,7 +28,6 @@ run_step() {
     FAIL=$((FAIL + 1))
     FAILED_STEPS+=("$name (exit $rc)")
     printf 'RESULT: FAIL — %s (exit %s)\n' "$name" "$rc"
-    return "$rc"
   fi
 }
 

@@ -1406,8 +1406,8 @@ def compile_m8_block_descriptors_v2(
         raise ValueError("FFN hidden width exceeds the 36-row compute-engine limit")
     if type(host_iova_base) is not int or host_iova_base < 0 or host_iova_base & 3:
         raise ValueError("host_iova_base must be a nonnegative 4-byte-aligned IOVA")
-    if type(output_iova_base) is not int or output_iova_base < 0 or output_iova_base & 3:
-        raise ValueError("output_iova_base must be a nonnegative 4-byte-aligned IOVA")
+    if type(output_iova_base) is not int or output_iova_base < 0 or output_iova_base & 7:
+        raise ValueError("output_iova_base must be a nonnegative 8-byte-aligned IOVA")
     if host_iova_base >= (1 << DESCRIPTOR_V2_ADDRESS_BITS) or output_iova_base >= (1 << DESCRIPTOR_V2_ADDRESS_BITS):
         raise ValueError("host IOVA exceeds the 62-bit descriptor address space")
     if type(tag_base) is not int or not 0 <= tag_base <= 0xFFFF:
@@ -1485,7 +1485,8 @@ def compile_m8_block_descriptors_v2(
                     values = tuple(matrix[channel][k_row * 8:(k_row + 1) * 8])
                 else:
                     values = ()
-                words.append(pack_int4(values if values else (0,) * 8))
+                padded = values + (0,) * (8 - len(values))
+                words.append(pack_int4(padded))
         return tuple(words)
 
     def matrix_words(matrix: Sequence[Sequence[int]]) -> tuple[int, ...]:

@@ -5,7 +5,7 @@
  // A host submission is atomic on host_valid && host_ready. Invalid descriptors
  // are rejected before enqueue and cannot cause engine side effects.
 module orcus_v2_descriptor_queue #(
-    parameter [255:0] OPCODE_ALLOW_MASK = 256'h00000000000000000000000000001FFE
+    parameter [255:0] OPCODE_ALLOW_MASK = 256'h00000000000000000000000000003FFE
 ) (
     input  wire         clk,
     input  wire         rst,
@@ -45,7 +45,7 @@ module orcus_v2_descriptor_queue #(
     wire [61:0] addr2 = slot2[61:0];
     wire [61:0] addr3 = slot3[61:0];
 
-    wire opcode_known = (opcode >= 8'h01) && (opcode <= 8'h0C) &&
+    wire opcode_known = (opcode >= 8'h01) && (opcode <= 8'h0D) &&
                         OPCODE_ALLOW_MASK[opcode];
     wire slot3_zero = (slot3 == 64'd0);
     wire slot2_zero = (slot2 == 64'd0);
@@ -56,7 +56,7 @@ module orcus_v2_descriptor_queue #(
     wire [19:0] bytes_softmask = ((({4'd0,length} + 20'd31) >> 5) << 2);
     wire [19:0] bytes_packed_int4 = ((({4'd0,length} + 20'd7) >> 3) << 2);
     wire [19:0] bytes_context_values = {length,3'b000};
-    wire [19:0] bytes_context_output = ((({11'd0,context_feature_end} + 20'd7) >> 3) << 2);
+    wire [19:0] bytes_assemble_source = ((({15'd0,tile_mask} + {4'd0,length} + 20'd7) >> 3) << 2);\n    wire [19:0] bytes_assemble_destination = ((({12'd0,op_arg0} + {4'd0,length} + 20'd7) >> 3) << 2);\n    wire [19:0] bytes_context_output = ((({11'd0,context_feature_end} + 20'd7) >> 3) << 2);
     wire [4:0] qk_feature_count = {1'b0,op_arg0[3:0]} + 5'd1;
     wire [4:0] qk_feature_end = {1'b0,op_arg0[7:4]} + qk_feature_count;
     wire [19:0] bytes_qk_scores = {length,2'b00};
@@ -231,6 +231,19 @@ module orcus_v2_descriptor_queue #(
                     (space1 == 2'b00) && slot2_zero && slot3_zero &&
                     iova_span(addr0, bytes_words) &&
                     local_span(addr1, bytes_words, 14'd2048, 14'd4096);
+
+                8'h0D: semantic_valid =
+                    (length >= 1) && (length <= 16) &&
+                    (op_arg0 <= 15) && !op_arg1 && (flags == 0) &&
+                    ({1'b0,tile_mask} + length <= 5'd16) &&
+                    ({1'b0,op_arg0[3:0]} + length <= 5'd16) &&
+                    (op_arg0[7:4] == 0) &&
+                    (space0 == 2'b00) && (space1 == 2'b00) &&
+                    slot2_zero && slot3_zero &&
+                    local_span(addr0, bytes_assemble_source, 14'd2048, 14'd4096) &&
+                    local_span(addr1, bytes_assemble_destination, 14'd2048, 14'd4096) &&
+                    !spans_overlap(addr0, bytes_assemble_source,
+                                   addr1, bytes_assemble_destination);
 
                 default: semantic_valid = 1'b0;
             endcase

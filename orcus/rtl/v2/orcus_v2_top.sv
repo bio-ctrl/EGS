@@ -4,7 +4,7 @@
 // ORCUS v2 M11.4 integrated top.
 // Host-facing control is limited to atomic 320-bit descriptor submission,
 // completion/fault/status observation, and the external DMA boundary used only
-// by WEIGHT_LOAD initialization reads and final OUTPUT_WRITEBACK writes.
+// by WEIGHT_LOAD / INPUT_TOKEN_LOAD ingress and final OUTPUT_WRITEBACK writes.
 // No host KV-cache or intermediate activation SRAM ports are exposed.
 // tile_ingress_* and ring_result_* are local tile-fabric datapath interfaces,
 // not host/management interfaces.
@@ -103,8 +103,9 @@ module orcus_v2_top (
         else if (host_valid && host_ready) inference_started <= 1'b1;
     end
 
-    // Count only accepted ready/valid transfers. WEIGHT_LOAD reads are preload;
-    // OUTPUT_WRITEBACK writes are final egress. Any other DMA payload during
+    // Count only accepted ready/valid transfers. WEIGHT_LOAD reads are model-weight
+    // ingress; INPUT_TOKEN_LOAD reads are token/parameter ingress. OUTPUT_WRITEBACK
+    // writes are final egress. Any other DMA payload during
     // descriptor execution is classified as forbidden intermediate traffic.
     // The host KV counter is structurally zero: no host KV port exists.
     always @(posedge clk) begin

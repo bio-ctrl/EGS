@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   simulation:
+    if: github.event_name != 'pull_request' || github.head_ref == 'research/orcus-m5-3-weight-stationary-reuse'
     name: M5.3 Icarus and Python-golden regression
     runs-on: ubuntu-22.04
     timeout-minutes: 30
@@ -48,6 +49,7 @@ jobs:
           if-no-files-found: warn
 
   ecp5:
+    if: github.event_name != 'pull_request' || github.head_ref == 'research/orcus-m5-3-weight-stationary-reuse'
     name: M5.3 ECP5 2x2 array synthesis and place-and-route
     needs: simulation
     runs-on: ubuntu-24.04

@@ -1090,3 +1090,191 @@ def compile_int4_chain_descriptors_v2(
         "bank1_used_bytes": bank1_cursor - LOCAL_REGIONS_V2["working"][0],
         "bank1_end_address": bank1_cursor,
     }
+
+
+def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[int]]) -> dict:
+    """Execute the M8 integer golden with explicit Bank-2/Bank-3 KV semantics.
+
+    K/V rows are padded to the frozen 16-lane, 8-byte-per-token layout.
+    KV_APPEND commits each token only after both 32-bit beats of both planes
+    are present. KV_PREFIX_READ is modeled as two atomic half-row reads per
+    token. Each causal query may observe only the committed prefix; QK and
+    Attn×V use the selected head feature slice. The arithmetic result is
+    checked against the inherited M8 reference before it is returned.
+
+    This is a local-KV golden and storage-accounting model. It does not claim
+    that the current top-level RTL has the required token-input ingress or
+    head-context scatter/merge data path.
+    """
+    from orcus.transformer_block import validate_transformer
+
+    sequence, width, hidden = validate_transformer(block, tokens)
+    if width > 16:
+        raise ValueError("local Bank-2/Bank-3 KV rows support at most 16 features")
+    if not block.causal:
+        raise ValueError("M8 local-KV v2 currently requires causal attention")
+
+    reference = _m8_run_transformer_golden(block, tokens)
+    head_dim = width // block.num_heads
+    q_rows = reference["q"]
+    k_rows = reference["k"]
+    v_rows = reference["v"]
+
+    bank2_rows: list[Optional[tuple[int, ...]]] = [None] * sequence
+    bank3_rows: list[Optional[tuple[int, ...]]] = [None] * sequence
+    committed: set[int] = set()
+    append_trace: list[dict] = []
+    prefix_read_trace: list[dict] = []
+    local_scores = [[[0] * sequence for _ in range(sequence)]
+                    for _ in range(block.num_heads)]
+    local_probabilities = [[[0] * sequence for _ in range(sequence)]
+                           for _ in range(block.num_heads)]
+    local_context = [[0] * width for _ in range(sequence)]
+
+    def pad_row(row: Sequence[int]) -> tuple[int, ...]:
+        return tuple(row) + (0,) * (16 - len(row))
+
+    def append_token(token_index: int) -> None:
+        if token_index in committed:
+            raise ValueError("KV_APPEND cannot recommit an already committed token")
+        k_row = pad_row(k_rows[token_index])
+        v_row = pad_row(v_rows[token_index])
+        # The 64-bit rows are committed only after both 32-bit beats land.
+        k_words = (pack_int4(k_row[:8]), pack_int4(k_row[8:16]))
+        v_words = (pack_int4(v_row[:8]), pack_int4(v_row[8:16]))
+        bank2_rows[token_index] = k_row
+        bank3_rows[token_index] = v_row
+        committed.add(token_index)
+        append_trace.append({
+            "token": token_index, "k_words": k_words, "v_words": v_words,
+            "k_bytes": 8, "v_bytes": 8, "committed_after_both_beats": True,
+        })
+
+    def prefix_read(token_index: int, half: int) -> tuple[int, int]:
+        if token_index not in committed or half not in (0, 1):
+            raise ValueError("KV_PREFIX_READ requires a committed token and half 0/1")
+        k_row = bank2_rows[token_index]
+        v_row = bank3_rows[token_index]
+        assert k_row is not None and v_row is not None
+        k_word = pack_int4(k_row[half * 8:(half + 1) * 8])
+        v_word = pack_int4(v_row[half * 8:(half + 1) * 8])
+        # Decode the two 32-bit return words exactly as the Bank-1 prefix
+        # adapter would observe them.
+        if unpack_int4(k_word) != k_row[half * 8:(half + 1) * 8]:
+            raise AssertionError("Bank-2 prefix readback mismatch")
+        if unpack_int4(v_word) != v_row[half * 8:(half + 1) * 8]:
+            raise AssertionError("Bank-3 prefix readback mismatch")
+        prefix_read_trace.append({
+            "token": token_index, "half": half,
+            "k_word": k_word, "v_word": v_word,
+        })
+        return k_word, v_word
+
+    for query_index in range(sequence):
+        append_token(query_index)
+        # Prefix-read is independently checked for both 32-bit halves. The
+        # attention datapaths below still use the atomic 64-bit row view.
+        prefix_read(query_index, 0)
+        prefix_read(query_index, 1)
+        prefix_length = query_index + 1
+        visible_k = bank2_rows[:prefix_length]
+        visible_v = bank3_rows[:prefix_length]
+        if any(row is None for row in visible_k + visible_v):
+            raise AssertionError("uncommitted KV row entered a causal prefix")
+        q_row = pad_row(q_rows[query_index])
+
+        for head in range(block.num_heads):
+            feature_offset = head * head_dim
+            scores = qk_score_int4(
+                q_row, visible_k, feature_offset=feature_offset,
+                feature_count=head_dim, score_shift=block.score_shift,
+            )
+            probabilities = integer_softmax_int4(scores)
+            context_slice = attention_context_mix_int4(
+                probabilities, visible_v, feature_count=head_dim,
+                feature_offset=feature_offset,
+            )
+            local_scores[head][query_index][:prefix_length] = scores
+            local_probabilities[head][query_index][:prefix_length] = probabilities
+            local_context[query_index][feature_offset:feature_offset + head_dim] = context_slice
+
+    if local_scores != reference["scores"]:
+        raise AssertionError("local Bank-2 QK scores differ from the M8 reference")
+    if local_probabilities != reference["probabilities"]:
+        raise AssertionError("local causal Softmax probabilities differ from the M8 reference")
+    if local_context != reference["context"]:
+        raise AssertionError("local Bank-3 context mix differs from the M8 reference")
+
+    def matrix_storage_bytes(matrix: Sequence[Sequence[int]]) -> int:
+        rows = len(matrix)
+        columns = len(matrix[0])
+        return ((rows + 3) // 4) * ((columns + 7) // 8) * 16
+
+    bank0_weight_bytes = sum(matrix_storage_bytes(matrix) for matrix in (
+        block.q_weights, block.k_weights, block.v_weights,
+        block.ffn1_weights, block.ffn2_weights,
+    ))
+    kv_k_bytes = sequence * 8
+    kv_v_bytes = sequence * 8
+    kv_cache_bytes = kv_k_bytes + kv_v_bytes
+
+    qkv_scratch = ((width + 7) // 8) * 16 + ((3 * 16 + 3) // 4) * 16 + 16 + ((3 * width + 7) // 8) * 4
+    qk_scratch = 8 + 4 * sequence + 4
+    softmax_scratch = (4 * sequence) + (4 * ((sequence + 31) // 32)) + (4 * ((sequence + 7) // 8))
+    ffn1_scratch = ((width + 7) // 8) * 16 + ((hidden + 3) // 4) * 16 + 16 + ((hidden + 7) // 8) * 4
+    ffn2_scratch = ((hidden + 7) // 8) * 16 + ((width + 3) // 4) * 16 + 16 + ((width + 7) // 8) * 4
+    bank1_scratch_peak_bytes = max(qkv_scratch, qk_scratch, softmax_scratch,
+                                   ffn1_scratch, ffn2_scratch, 64)
+    working_set_bytes = bank0_weight_bytes + bank1_scratch_peak_bytes + kv_cache_bytes
+    if bank0_weight_bytes > BANK0_WEIGHT_BYTES:
+        raise ValueError("M8 projection/FFN weights exceed the 576-byte Bank-0 contract")
+    if bank1_scratch_peak_bytes > BANK1_WORKING_BYTES:
+        raise ValueError("M8 scratch schedule exceeds the 2-KiB Bank-1 contract")
+    if kv_cache_bytes > 2 * KV_PLANE_BYTES:
+        raise ValueError("M8 local KV cache exceeds Bank-2/Bank-3 capacity")
+    if working_set_bytes > TOTAL_LOCAL_BYTES:
+        raise ValueError("M8 local working set exceeds 8-KiB total SRAM capacity")
+
+    host_boundary = HostBoundaryCounters()
+    result = dict(reference)
+    result["scores"] = local_scores
+    result["probabilities"] = local_probabilities
+    result["context"] = local_context
+    result["kv_cache"] = {
+        "placement": "on-chip Bank-2 K / Bank-3 V",
+        "append_transactions": sequence,
+        "prefix_read_transactions": 2 * sequence,
+        "committed_tokens": len(committed),
+        "k_bytes": kv_k_bytes,
+        "v_bytes": kv_v_bytes,
+        "local_kv_bytes": kv_cache_bytes,
+        "host_kv_bytes": 0,
+        "host_intermediate_activation_bytes": 0,
+        "forbidden_kv_bytes": host_boundary.forbidden_kv_bytes,
+        "forbidden_intermediate_bytes": host_boundary.forbidden_intermediate_activation_bytes,
+        "zero_spill": host_boundary.zero_spill,
+    }
+    result["local_kv_trace"] = {
+        "bank2_rows": tuple(bank2_rows),
+        "bank3_rows": tuple(bank3_rows),
+        "append": tuple(append_trace),
+        "prefix_read": tuple(prefix_read_trace),
+    }
+    result["working_set"] = {
+        "bank0_weight_bytes": bank0_weight_bytes,
+        "bank1_scratch_peak_bytes": bank1_scratch_peak_bytes,
+        "bank2_kv_bytes": kv_k_bytes,
+        "bank3_kv_bytes": kv_v_bytes,
+        "resident_working_set_bytes": working_set_bytes,
+        "capacity_bytes": TOTAL_LOCAL_BYTES,
+        "allowed_input_ingress_bytes": sequence * (((width + 7) // 8) * 4),
+        "input_ingress_is_top_level_integrated": False,
+    }
+    result["host_boundary"] = {
+        "forbidden_intermediate_bytes": host_boundary.forbidden_intermediate_activation_bytes,
+        "forbidden_kv_bytes": host_boundary.forbidden_kv_bytes,
+        "counter_overflow": host_boundary.overflow,
+        "zero_spill": host_boundary.zero_spill,
+    }
+    result["local_kv_golden_match"] = True
+    return result

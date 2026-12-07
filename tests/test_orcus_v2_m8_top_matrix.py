@@ -93,7 +93,7 @@ def _render_tb(compiled):
         f"    init_word(11'd{global_word},32'h{word:08x});"
         for global_word, word in init_words
     )
-    return f"""\x60timescale 1ns/1ps
+    return f"""`timescale 1ns/1ps
 module tb;
   localparam integer DESC_COUNT={len(descriptors)};
   localparam integer HOST_WORD_COUNT={host_count};
@@ -112,7 +112,7 @@ module tb;
   reg dma_r_valid=0; wire dma_r_ready; reg [31:0] dma_r_data=0; reg dma_r_last=0; reg dma_r_error=0;
   wire dma_aw_valid; reg dma_aw_ready=1; wire [61:0] dma_aw_addr; wire [4:0] dma_aw_burst_words;
   wire dma_w_valid; reg dma_w_ready=1; wire [31:0] dma_w_data; wire dma_w_last;
-  reg dma_b_valid=0; wire dma_b_ready; reg dma_b_error=0;
+  wire dma_b_valid; wire dma_b_ready; reg dma_b_error=0;
 
   wire completion_valid; reg completion_ready=1; wire [63:0] completion_record;
   wire fault_valid; wire [3:0] fault_code; wire [7:0] fault_opcode;

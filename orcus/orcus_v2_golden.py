@@ -430,6 +430,32 @@ def _v2_nonoverlap(spans: Sequence[tuple[int, int]]) -> None:
             raise ValueError("descriptor-v2 operand/output spans overlap")
 
 
+def assemble_int4_features_v2(
+    source: Sequence[int], destination: Sequence[int], *,
+    source_offset: int, destination_offset: int, feature_count: int,
+) -> tuple[int, ...]:
+    """Bit-exact Rev 1.5.5 nibble scatter/merge reference for one descriptor."""
+    src, dst = tuple(source), tuple(destination)
+    if not src or not dst or any(type(w) is not int or not 0 <= w <= 0xFFFFFFFF for w in src + dst):
+        raise ValueError("source and destination must be nonempty uint32 word arrays")
+    if (type(source_offset) is not int or type(destination_offset) is not int
+            or type(feature_count) is not int or not 1 <= feature_count <= 16
+            or source_offset < 0 or destination_offset < 0
+            or source_offset + feature_count > 16 or destination_offset + feature_count > 16):
+        raise ValueError("feature intervals must fit in sixteen INT4 lanes")
+    if len(src) * 8 < source_offset + feature_count or len(dst) * 8 < destination_offset + feature_count:
+        raise ValueError("feature interval exceeds supplied packed word spans")
+    result = list(dst)
+    for i in range(feature_count):
+        source_feature = source_offset + i
+        destination_feature = destination_offset + i
+        value = (src[source_feature // 8] >> ((source_feature % 8) * 4)) & 0xF
+        word_index, lane = divmod(destination_feature, 8)
+        mask = 0xF << (lane * 4)
+        result[word_index] = (result[word_index] & ~mask) | (value << (lane * 4))
+    return tuple(result)
+
+
 def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
                             op_arg0: int, op_arg1: int, descriptor_tag: int,
                             slots: Sequence[tuple[int, int]], flags: int = 0) -> None:

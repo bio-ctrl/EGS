@@ -513,7 +513,7 @@ module orcus_v2_top (
             8'h03: engine_completed_units = ring_completed_units;
             8'h04, 8'h05: engine_completed_units = vector_completed_units;
             8'h06, 8'h07: engine_completed_units = kv_completed_units;
-            8'h09, 8'h0A, 8'h0B: engine_completed_units = postprocess_completed_units;
+            8'h09, 8'h0A, 8'h0B, 8'h0D: engine_completed_units = postprocess_completed_units;
             default: engine_completed_units = 16'd0;
         endcase
     end

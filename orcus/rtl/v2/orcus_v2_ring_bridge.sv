@@ -59,7 +59,7 @@ module orcus_v2_ring_bridge (
     wire destination_span_valid =
         (descriptor[191:190] == 2'b00) &&
         (descriptor[189:128] >= 2048) &&
-        (descriptor[189:128][1:0] == 2'b00) &&
+        (descriptor[129:128] == 2'b00) &&
         (destination_end <= 63'd4096);
     wire [3:0] descriptor_tile_mask = descriptor[19:16];
     wire [31:0] read_word = rd_client_data[160 +: 32];

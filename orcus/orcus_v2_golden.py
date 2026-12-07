@@ -385,7 +385,7 @@ DESCRIPTOR_V2_SPACE_LOCAL = 0b00
 DESCRIPTOR_V2_SPACE_IOVA = 0b01
 DESCRIPTOR_V2_SPACE_MMIO = 0b10
 DESCRIPTOR_V2_SPACE_INVALID = 0b11
-DESCRIPTOR_V2_OPCODE_SET = tuple(range(0x01, 0x0D))
+DESCRIPTOR_V2_OPCODE_SET = tuple(range(0x01, 0x0E))
 LOCAL_REGIONS_V2 = {
     "weights": (0, 576),
     "working": (2048, 4096),
@@ -576,6 +576,19 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
         _v2_iova_span(source, length * 4)
         destination = local(1, length * 4, LOCAL_REGIONS_V2["working"])
         require_unused(2, 3)
+    elif opcode == 0x0D:  # INT4_FEATURE_ASSEMBLE
+        source_offset = tile_mask
+        destination_offset = op_arg0
+        if (not 1 <= length <= 16 or source_offset + length > 16
+                or destination_offset + length > 16 or op_arg1 or flags):
+            raise ValueError("INT4_FEATURE_ASSEMBLE feature interval/flags invalid")
+        source_bytes = ((source_offset + length + 7) // 8) * 4
+        destination_bytes = ((destination_offset + length + 7) // 8) * 4
+        source = local(0, source_bytes, LOCAL_REGIONS_V2["working"])
+        destination = local(1, destination_bytes, LOCAL_REGIONS_V2["working"])
+        require_unused(2, 3)
+        if source < destination + destination_bytes and destination < source + source_bytes:
+            raise ValueError("INT4_FEATURE_ASSEMBLE source/destination spans overlap")
     elif opcode == 0x0B:  # ATTENTION_CONTEXT_MIX
         feature_offset = (flags << 1) | op_arg1
         if (tile_mask or not 1 <= op_arg0 <= 16 or length > 256

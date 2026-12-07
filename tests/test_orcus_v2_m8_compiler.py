@@ -7,7 +7,7 @@ from __future__ import annotations
 import unittest
 
 from orcus.orcus_v2_golden import (
-    BANK1_WORKING_BYTES, decode_descriptor_v2, compile_m8_block_descriptors_v2,
+    M8_BANK1_WORKING_BYTES, decode_descriptor_v2, compile_m8_block_descriptors_v2,
 )
 from orcus.transformer_block import TransformerBlock
 
@@ -52,7 +52,7 @@ class M8DescriptorCompilerTests(unittest.TestCase):
                 records = compiled["descriptors"]
                 self.assertEqual(compiled["shape"]["sequence"], sequence)
                 self.assertEqual(compiled["bank1_allocation_bytes"], 1024)
-                self.assertLessEqual(compiled["bank1_scratch_peak_bytes"], BANK1_WORKING_BYTES)
+                self.assertLessEqual(compiled["bank1_scratch_peak_bytes"], M8_BANK1_WORKING_BYTES)
                 self.assertLessEqual(compiled["bank0_weight_peak_bytes"], 576)
                 self.assertEqual(compiled["forbidden_intermediate_bytes"], 0)
                 self.assertEqual(compiled["forbidden_kv_bytes"], 0)

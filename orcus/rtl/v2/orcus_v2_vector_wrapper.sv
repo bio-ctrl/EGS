@@ -22,7 +22,11 @@ module orcus_v2_vector_wrapper (
     output reg  [11:0]  rd_req,
     output reg  [107:0] rd_addr,
     input  wire [11:0]  rd_grant,
-    input  wire [383:0] rd_client_data
+    input  wire [383:0] rd_client_data,
+    input  wire         score_stream_valid,
+    output wire         score_stream_ready,
+    input  wire [31:0]  score_stream_data,
+    input  wire         score_stream_last
 );
     localparam [3:0] ST_IDLE       = 4'd0;
     localparam [3:0] ST_SM_SCORE   = 4'd1;

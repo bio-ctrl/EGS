@@ -9,7 +9,7 @@ module orcus_v2_sequencer #(
     parameter [255:0] OPCODE_ALLOW_MASK =
         ((256'd1 << 1) | (256'd1 << 2) | (256'd1 << 3) | (256'd1 << 4) |
          (256'd1 << 5) | (256'd1 << 6) | (256'd1 << 7) | (256'd1 << 8) |
-         (256'd1 << 9) | (256'd1 << 10) | (256'd1 << 11) | (256'd1 << 12) | (256'd1 << 13))
+         (256'd1 << 9) | (256'd1 << 10) | (256'd1 << 11) | (256'd1 << 12) | (256'd1 << 13) | (256'd1 << 14))
 ) (
     input  wire         clk,
     input  wire         rst,
@@ -101,6 +101,7 @@ module orcus_v2_sequencer #(
     localparam [7:0] OP_ATTENTION_CONTEXT_MIX = 8'h0B;
     localparam [7:0] OP_INPUT_TOKEN_LOAD = 8'h0C;
     localparam [7:0] OP_INT4_FEATURE_ASSEMBLE = 8'h0D;
+    localparam [7:0] OP_QK_SOFTMAX_STREAM = 8'h0E;
 
     reg [3:0] state;
     reg [319:0] active_descriptor;
@@ -154,7 +155,7 @@ module orcus_v2_sequencer #(
                 selected_done = input_token_load_done;
                 selected_error = input_token_load_error;
             end
-            OP_COMPUTE: begin
+            OP_COMPUTE, OP_QK_SOFTMAX_STREAM: begin
                 selected_ready = compute_ready;
                 selected_done = compute_done;
                 selected_error = compute_error;
@@ -206,7 +207,7 @@ module orcus_v2_sequencer #(
     assign engine_descriptor = active_descriptor;
     assign weight_load_req = (state == ST_ISSUE) && (active_opcode == OP_WEIGHT_LOAD);
     assign input_token_load_req = (state == ST_ISSUE) && (active_opcode == OP_INPUT_TOKEN_LOAD);
-    assign compute_req = (state == ST_ISSUE) && (active_opcode == OP_COMPUTE);
+    assign compute_req = (state == ST_ISSUE) && ((active_opcode == OP_COMPUTE) || (active_opcode == OP_QK_SOFTMAX_STREAM));
     assign ring_transfer_req = (state == ST_ISSUE) && (active_opcode == OP_RING_TRANSFER);
     assign softmax_req = (state == ST_ISSUE) && (active_opcode == OP_SOFTMAX);
     assign rmsnorm_req = (state == ST_ISSUE) && (active_opcode == OP_RMSNORM);

@@ -95,11 +95,15 @@ class OrcusV2LayerChainCompilerTests(unittest.TestCase):
             self.assertGreaterEqual(address, 2048)
             self.assertLess(address + 4, 4096)
             self.assertEqual(address & 3, 0)
-        for descriptor in decoded:
-            for space, address in descriptor["slots"]:
+        for item, descriptor in zip(compiled["descriptors"], decoded):
+            for slot_index, (space, address) in enumerate(descriptor["slots"]):
                 if space == 0 and address:
-                    self.assertGreaterEqual(address, 2048)
-                    self.assertLess(address, 4096)
+                    if item["opcode"] == 0x02 and slot_index == 0:
+                        self.assertGreaterEqual(address, 0)
+                        self.assertLess(address, 576)
+                    else:
+                        self.assertGreaterEqual(address, 2048)
+                        self.assertLess(address, 4096)
 
         # The final descriptor is the sole external writeback operation.
         self.assertEqual(decoded[-1]["opcode"], 0x08)

@@ -43,6 +43,7 @@ module orcus_v2_vector_wrapper (
 
     reg [3:0] state;
     reg [15:0] length_q;
+    reg softmax_all_valid_q;
     reg [8:0] score_base_row_q, mask_base_row_q, output_base_row_q;
     reg [8:0] x_base_row_q, gamma_base_row_q, y_base_row_q;
     reg [8:0] read_index;
@@ -98,7 +99,6 @@ module orcus_v2_vector_wrapper (
                         (descriptor[63:61] == 3'd0) &&
                         (descriptor[19:16] == 4'd0) &&
                         (descriptor[43:36] == 8'd0) &&
-                        (descriptor[44] == 1'b0) &&
                         (descriptor[127:126] == 2'b00) &&
                         (descriptor[191:190] == 2'b00) &&
                         (descriptor[255:254] == 2'b00) &&
@@ -112,12 +112,20 @@ module orcus_v2_vector_wrapper (
                           ((rms_x_end <= slot2_addr) || (rms_y_end <= slot0_addr)) &&
                           ((rms_gamma_end <= slot2_addr) || (rms_y_end <= slot1_addr));
 
-    wire sm_descriptor_valid = header_valid && (descriptor[7:0] == 8'h04) &&
+    wire sm_implicit_inplace_valid = (descriptor[44] == 1'b1) &&
+        (slot1_addr == 64'd0) && (slot2_addr == slot0_addr) &&
+        (slot0_addr[1:0] == 0) && (slot2_addr[1:0] == 0) &&
+        (slot0_addr >= 64'd2048) && (sm_score_end <= 64'd4096) &&
+        (sm_output_end <= 64'd4096);
+    wire sm_masked_valid = (descriptor[44] == 1'b0) &&
         (slot0_addr[1:0] == 0) && (slot1_addr[1:0] == 0) && (slot2_addr[1:0] == 0) &&
         (slot0_addr >= 64'd2048) && (slot1_addr >= 64'd2048) && (slot2_addr >= 64'd2048) &&
         (sm_score_end <= 64'd4096) && (sm_mask_end <= 64'd4096) &&
         (sm_output_end <= 64'd4096) && sm_nonoverlap;
+    wire sm_descriptor_valid = header_valid && (descriptor[7:0] == 8'h04) &&
+        (sm_implicit_inplace_valid || sm_masked_valid);
     wire rms_descriptor_valid = header_valid && (descriptor[7:0] == 8'h05) &&
+        (descriptor[44] == 1'b0) &&
         (slot0_addr[1:0] == 0) && (slot1_addr[1:0] == 0) && (slot2_addr[1:0] == 0) &&
         (slot0_addr >= 64'd2048) && (slot1_addr >= 64'd2048) && (slot2_addr >= 64'd2048) &&
         (rms_x_end <= 64'd4096) && (rms_gamma_end <= 64'd4096) &&
@@ -221,7 +229,8 @@ module orcus_v2_vector_wrapper (
                             write_index <= 0;
                             write_words_q <= (descriptor[35:20] + 7) >> 3;
                             scores_q <= 0;
-                            mask_q <= 0;
+                            mask_q <= descriptor[44] ? {256{1'b1}} : 256'd0;
+                            softmax_all_valid_q <= descriptor[44];
                             capture_pending <= 0;
                             state <= ST_SM_SCORE;
                         end else if (rms_descriptor_valid) begin
@@ -247,7 +256,7 @@ module orcus_v2_vector_wrapper (
                     if (rd_grant[5]) begin
                         if (read_index == length_q - 1'b1) begin
                             read_index <= 0;
-                            state <= ST_SM_MASK;
+                            state <= softmax_all_valid_q ? ST_SM_START : ST_SM_MASK;
                         end else begin
                             read_index <= read_index + 1'b1;
                         end

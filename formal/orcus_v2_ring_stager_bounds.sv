@@ -12,7 +12,8 @@ module orcus_v2_ring_stager_bounds (
     wire [9:0] write_row = {1'b0,base_row} + {1'b0,word_index};
     wire span_valid = (length != 0) && (end_row <= 10'd512);
     wire index_valid = (word_index < length);
-    assign proof_ok = !write_request ||
+    wire accepted_write = write_request && span_valid && index_valid;
+    assign proof_ok = !accepted_write ||
                       (span_valid && index_valid &&
                        write_row >= {1'b0,base_row} &&
                        write_row < end_row &&

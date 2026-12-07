@@ -831,3 +831,262 @@ def decode_descriptor_v2(word: int) -> dict:
             "feature_offset": ((flags << 1) | op_arg1) if opcode == 0x0B else 0,
             "descriptor_tag": descriptor_tag, "flags": flags,
             "slots": tuple(slots)}
+
+
+def compile_int4_chain_descriptors_v2(
+    activations: Sequence[int],
+    layers: Sequence[tuple[Sequence[Sequence[int]], int, int, bool]],
+    *,
+    output_iova: int = 0x100000,
+    tag_base: int = 0x5000,
+) -> dict:
+    """Compile dense INT4 layers into a serialized Rev 1.5.3 top-level program.
+
+    The compiler models the RTL's four 8-lane compute tiles. Each COMPUTE
+    descriptor produces four signed-20 accumulators; output-channel groups
+    are tiled in groups of four. REQUANTIZE_INT4 packs the layer output, and
+    RING_TRANSFER activation-staging descriptors replicate each packed
+    eight-lane word into the four Bank-1 tile operand slots consumed by the
+    next COMPUTE descriptor. All descriptors are encoded and validated by
+    encode_descriptor_v2; no host DMA is inserted between layers.
+
+    Returns descriptor records, Bank-0/Bank-1 initialization images, exact
+    accumulator/activation goldens, and allocation metadata. This is a
+    deterministic program compiler; RTL execution evidence is supplied only
+    by the separate top-level Icarus regression.
+    """
+    current = tuple(activations)
+    if not current or any(type(x) is not int or not INT4_MIN <= x <= INT4_MAX
+                          for x in current):
+        raise ValueError("initial activations must be nonempty signed INT4")
+    if type(output_iova) is not int or output_iova < 0 or output_iova & 3:
+        raise ValueError("output_iova must be a nonnegative 4-byte-aligned address")
+    if output_iova >= (1 << DESCRIPTOR_V2_ADDRESS_BITS):
+        raise ValueError("output_iova exceeds the 62-bit descriptor address space")
+    if type(tag_base) is not int or not 0 <= tag_base <= 0xFFFF:
+        raise ValueError("tag_base must be unsigned 16-bit")
+    if not layers:
+        raise ValueError("layer chain must contain at least one layer")
+
+    bank0_cursor = LOCAL_REGIONS_V2["weights"][0]
+    bank1_cursor = LOCAL_REGIONS_V2["working"][0]
+    bank0_init: dict[int, int] = {}
+    bank1_init: dict[int, int] = {}
+    program: list[dict] = []
+    layer_records: list[dict] = []
+    next_tag = tag_base
+
+    def alloc_bank0(size: int) -> int:
+        nonlocal bank0_cursor
+        if type(size) is not int or size <= 0 or size & 3:
+            raise ValueError("Bank-0 allocation must be a positive word-aligned byte span")
+        address = bank0_cursor
+        bank0_cursor += size
+        if bank0_cursor > LOCAL_REGIONS_V2["weights"][1]:
+            raise ValueError("compiled weights exceed Bank-0 [0,576) capacity")
+        return address
+
+    def alloc_bank1(size: int) -> int:
+        nonlocal bank1_cursor
+        if type(size) is not int or size <= 0 or size & 3:
+            raise ValueError("Bank-1 allocation must be a positive word-aligned byte span")
+        address = bank1_cursor
+        bank1_cursor += size
+        if bank1_cursor > LOCAL_REGIONS_V2["working"][1]:
+            raise ValueError("compiled working set exceeds Bank-1 [2048,4096) capacity")
+        return address
+
+    def append_descriptor(kind: str, opcode: int, descriptor: int, **metadata) -> None:
+        nonlocal next_tag
+        if next_tag > 0xFFFF:
+            raise ValueError("descriptor tag allocation exceeds 16-bit range")
+        decoded = decode_descriptor_v2(descriptor)
+        if decoded["descriptor_tag"] != next_tag:
+            raise AssertionError("compiler tag/descriptor mismatch")
+        program.append({
+            "kind": kind, "opcode": opcode, "tag": next_tag,
+            "descriptor": descriptor, **metadata,
+        })
+        next_tag += 1
+
+    def activation_words(values: Sequence[int]) -> tuple[int, ...]:
+        return tuple(pack_int4(tuple(values[i:i + 8]) +
+                               (0,) * (8 - len(values[i:i + 8])))
+                     for i in range(0, len(values), 8))
+
+    # Initial input is materialized as four tile-local operand words per K row.
+    initial_k_rows = (len(current) + 7) // 8
+    activation_base = alloc_bank1(initial_k_rows * 16)
+    initial_chunks = [
+        tuple(current[k * 8:(k + 1) * 8]) +
+        (0,) * (8 - len(current[k * 8:(k + 1) * 8]))
+        for k in range(initial_k_rows)
+    ]
+    for k, chunk in enumerate(initial_chunks):
+        packed = pack_int4(chunk)
+        for tile in range(4):
+            byte_address = activation_base + (k * 4 + tile) * 4
+            bank1_init[byte_address] = packed
+
+    for layer_index, layer in enumerate(layers):
+        if not isinstance(layer, (tuple, list)) or len(layer) != 4:
+            raise ValueError("each layer must be (weight_rows, multiplier, shift, relu)")
+        weights, multiplier, shift, relu = layer
+        rows = tuple(tuple(row) for row in weights)
+        if not rows or any(len(row) != len(current) for row in rows):
+            raise ValueError("each output weight row must match the current activation width")
+        if any(type(x) is not int or not INT4_MIN <= x <= INT4_MAX
+               for row in rows for x in row):
+            raise ValueError("layer weights must contain signed INT4 values")
+        # Validate quantization metadata and the signed-20 accumulator domain.
+        if type(multiplier) is not int or not 0 <= multiplier < (1 << 64):
+            raise ValueError("multiplier must be unsigned 64-bit")
+        if type(shift) is not int or not 0 <= shift <= 30:
+            raise ValueError("shift must be in [0, 30]")
+        if type(relu) is not bool:
+            raise ValueError("relu must be bool")
+
+        k_rows = (len(current) + 7) // 8
+        if not 1 <= k_rows <= 36:
+            raise ValueError("legacy COMPUTE supports 1..36 K rows")
+        if activation_base + k_rows * 16 > LOCAL_REGIONS_V2["working"][1]:
+            raise ValueError("activation operand span exceeds Bank-1")
+        output_count = len(rows)
+        groups = (output_count + 3) // 4
+        accumulator_base = alloc_bank1(groups * 16)
+        parameter_base = alloc_bank1(16)
+        packed_output_base = alloc_bank1(((output_count + 7) // 8) * 4)
+
+        expected_accumulators = tuple(dot_int4(row, current) for row in rows)
+        if any(value < -(1 << 19) or value >= (1 << 19)
+               for value in expected_accumulators):
+            raise ValueError("layer accumulator exceeds signed-20 RTL range")
+        expected_output = requantize_accumulators_int4(
+            expected_accumulators, multiplier, shift, relu=relu,
+            accumulator_bits=20,
+        )
+        packed_output_words = activation_words(expected_output)
+
+        # Four words per K row: one packed 8-lane vector for each tile.
+        for group in range(groups):
+            weight_base = alloc_bank0(k_rows * 16)
+            for k in range(k_rows):
+                for tile in range(4):
+                    output_channel = group * 4 + tile
+                    if output_channel < output_count:
+                        source = rows[output_channel][k * 8:(k + 1) * 8]
+                    else:
+                        source = ()
+                    chunk = tuple(source) + (0,) * (8 - len(source))
+                    bank0_init[weight_base + (k * 4 + tile) * 4] = pack_int4(chunk)
+            valid_lanes = min(4, output_count - group * 4)
+            tile_mask = (1 << valid_lanes) - 1
+            compute = encode_descriptor_v2(
+                0x02, tile_mask, k_rows,
+                ((DESCRIPTOR_V2_SPACE_LOCAL, weight_base),
+                 (DESCRIPTOR_V2_SPACE_LOCAL, activation_base),
+                 (DESCRIPTOR_V2_SPACE_LOCAL, accumulator_base + group * 16),
+                 (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+                descriptor_tag=next_tag,
+            )
+            append_descriptor(
+                "compute", 0x02, compute, layer=layer_index, group=group,
+                weight_base=weight_base, activation_base=activation_base,
+                accumulator_base=accumulator_base + group * 16,
+                expected_accumulators=tuple(
+                    expected_accumulators[group * 4:group * 4 + valid_lanes]
+                ),
+            )
+
+        parameter_words = (
+            multiplier & 0xFFFFFFFF,
+            (multiplier >> 32) & 0xFFFFFFFF,
+            shift | (int(relu) << 8),
+            0,
+        )
+        for word_index, word in enumerate(parameter_words):
+            bank1_init[parameter_base + word_index * 4] = word
+
+        requantize = encode_descriptor_v2(
+            0x09, 0, output_count,
+            ((DESCRIPTOR_V2_SPACE_LOCAL, accumulator_base),
+             (DESCRIPTOR_V2_SPACE_LOCAL, parameter_base),
+             (DESCRIPTOR_V2_SPACE_LOCAL, packed_output_base),
+             (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+            op_arg0=0, descriptor_tag=next_tag,
+        )
+        append_descriptor(
+            "requantize", 0x09, requantize, layer=layer_index,
+            accumulator_base=accumulator_base, parameter_base=parameter_base,
+            output_base=packed_output_base, expected_output=expected_output,
+            expected_packed_words=packed_output_words,
+        )
+
+        layer_records.append({
+            "layer": layer_index, "input_width": len(current),
+            "output_width": output_count, "k_rows": k_rows,
+            "activation_base": activation_base,
+            "accumulator_base": accumulator_base,
+            "accumulator_span_bytes": groups * 16,
+            "parameter_base": parameter_base,
+            "output_base": packed_output_base,
+            "output_span_bytes": len(packed_output_words) * 4,
+            "expected_accumulators": expected_accumulators,
+            "expected_output": expected_output,
+            "expected_packed_words": packed_output_words,
+        })
+
+        if layer_index + 1 < len(layers):
+            next_width = output_count
+            next_k_rows = (next_width + 7) // 8
+            next_activation_base = alloc_bank1(next_k_rows * 16)
+            # The ring is the on-chip fan-out path: one packed output word is
+            # staged into each tile's operand slot for each K row.
+            for k in range(next_k_rows):
+                source_address = packed_output_base + k * 4
+                for tile in range(4):
+                    destination_address = next_activation_base + (k * 4 + tile) * 4
+                    ring = encode_descriptor_v2(
+                        0x03, 0b0001, 1,
+                        ((DESCRIPTOR_V2_SPACE_LOCAL, source_address),
+                         (DESCRIPTOR_V2_SPACE_LOCAL, destination_address),
+                         (DESCRIPTOR_V2_SPACE_LOCAL, 0),
+                         (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+                        op_arg0=tile, descriptor_tag=next_tag,
+                    )
+                    append_descriptor(
+                        "activation_stage", 0x03, ring, layer=layer_index,
+                        tile=tile, k_row=k, source_address=source_address,
+                        destination_address=destination_address,
+                        expected_word=packed_output_words[k],
+                    )
+            activation_base = next_activation_base
+
+        current = expected_output
+
+    final_record = layer_records[-1]
+    final_words = final_record["expected_packed_words"]
+    writeback = encode_descriptor_v2(
+        0x08, 0, len(final_words),
+        ((DESCRIPTOR_V2_SPACE_LOCAL, final_record["output_base"]),
+         (DESCRIPTOR_V2_SPACE_IOVA, output_iova),
+         (DESCRIPTOR_V2_SPACE_LOCAL, 0),
+         (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+        descriptor_tag=next_tag,
+    )
+    append_descriptor("output_writeback", 0x08, writeback,
+                      output_iova=output_iova, expected_words=final_words)
+
+    return {
+        "descriptors": tuple(program),
+        "descriptor_words": tuple(item["descriptor"] for item in program),
+        "bank0_init": tuple(sorted(bank0_init.items())),
+        "bank1_init": tuple(sorted(bank1_init.items())),
+        "layers": tuple(layer_records),
+        "final_output": tuple(current),
+        "final_output_words": tuple(final_words),
+        "output_iova": output_iova,
+        "bank0_used_bytes": bank0_cursor - LOCAL_REGIONS_V2["weights"][0],
+        "bank1_used_bytes": bank1_cursor - LOCAL_REGIONS_V2["working"][0],
+        "bank1_end_address": bank1_cursor,
+    }

@@ -32,7 +32,7 @@ MAC_ACCUMULATOR_BITS = 20
 RMS_SQ_ACCUMULATOR_BITS = 24
 MAX_DESCRIPTOR_LENGTH = (1 << 10) - 1
 BANK0_WEIGHT_BYTES = 576
-BANK1_WORKING_BYTES = BANK_BYTES
+BANK1_WORKING_BYTES = 1024
 KV_PLANE_BYTES = 2048
 PROBABILITY_SUM = 7
 EXP_ONE_Q12 = 4096
@@ -783,6 +783,8 @@ class HostBoundaryCounters:
     dma_write_address_handshakes: int = 0
     dma_write_bytes: int = 0
     initialization_preload_bytes: int = 0
+    weight_ingress_bytes: int = 0
+    input_token_ingress_bytes: int = 0
     final_output_egress_bytes: int = 0
     forbidden_intermediate_activation_bytes: int = 0
     forbidden_kv_bytes: int = 0
@@ -807,8 +809,11 @@ class HostBoundaryCounters:
     def record_read_data_handshake(self, byte_count: int = 4, *, opcode: int,
                                    inference_window: bool) -> None:
         self._add("dma_read_bytes", byte_count)
-        if opcode == 0x01 and not inference_window:
+        if opcode == 0x01:
             self._add("initialization_preload_bytes", byte_count)
+            self._add("weight_ingress_bytes", byte_count)
+        elif opcode == 0x0C:
+            self._add("input_token_ingress_bytes", byte_count)
         else:
             self._add("forbidden_intermediate_activation_bytes", byte_count)
 
@@ -1283,26 +1288,38 @@ def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[in
         columns = len(matrix[0])
         return ((rows + 3) // 4) * ((columns + 7) // 8) * 16
 
-    bank0_weight_bytes = sum(matrix_storage_bytes(matrix) for matrix in (
+    bank0_weight_total_bytes = sum(matrix_storage_bytes(matrix) for matrix in (
         block.q_weights, block.k_weights, block.v_weights,
         block.ffn1_weights, block.ffn2_weights,
     ))
+    qkv_weight_resident_bytes = sum(matrix_storage_bytes(matrix) for matrix in (
+        block.q_weights, block.k_weights, block.v_weights,
+    ))
+    ffn1_group_weight_bytes = ((width + 7) // 8) * 16
+    ffn2_group_weight_bytes = ((hidden + 7) // 8) * 16
+    bank0_weight_bytes = max(qkv_weight_resident_bytes, ffn1_group_weight_bytes,
+                             ffn2_group_weight_bytes)
     kv_k_bytes = sequence * 8
     kv_v_bytes = sequence * 8
     kv_cache_bytes = kv_k_bytes + kv_v_bytes
 
-    qkv_scratch = ((width + 7) // 8) * 16 + ((3 * 16 + 3) // 4) * 16 + 16 + ((3 * width + 7) // 8) * 4
-    qk_scratch = 8 + 4 * sequence + 4
-    softmax_scratch = (4 * sequence) + (4 * ((sequence + 31) // 32)) + (4 * ((sequence + 7) // 8))
-    ffn1_scratch = ((width + 7) // 8) * 16 + ((hidden + 3) // 4) * 16 + 16 + ((hidden + 7) // 8) * 4
-    ffn2_scratch = ((hidden + 7) // 8) * 16 + ((width + 3) // 4) * 16 + 16 + ((width + 7) // 8) * 4
-    bank1_scratch_peak_bytes = max(qkv_scratch, qk_scratch, softmax_scratch,
-                                   ffn1_scratch, ffn2_scratch, 64)
+    vector_bytes = ((width + 7) // 8) * 4
+    hidden_bytes = ((hidden + 7) // 8) * 4
+    probability_bytes = ((sequence + 7) // 8) * 4
+    qkv_stage_bytes = ((width + 7) // 8) * 16
+    ffn2_stage_bytes = ((hidden + 7) // 8) * 16
+    qkv_scratch = 128 + qkv_stage_bytes + 128
+    qk_stream_scratch = 128 + 8 + 4 + probability_bytes + 128
+    context_scratch = 128 + probability_bytes + vector_bytes + 128
+    ffn1_scratch = 128 + qkv_stage_bytes + hidden_bytes + 128
+    ffn2_scratch = 128 + ffn2_stage_bytes + hidden_bytes + 128
+    bank1_scratch_peak_bytes = max(qkv_scratch, qk_stream_scratch,
+                                   context_scratch, ffn1_scratch, ffn2_scratch)
     working_set_bytes = bank0_weight_bytes + bank1_scratch_peak_bytes + kv_cache_bytes
     if bank0_weight_bytes > BANK0_WEIGHT_BYTES:
-        raise ValueError("M8 projection/FFN weights exceed the 576-byte Bank-0 contract")
+        raise ValueError("M8 resident weight window exceeds the 576-byte Bank-0 contract")
     if bank1_scratch_peak_bytes > BANK1_WORKING_BYTES:
-        raise ValueError("M8 scratch schedule exceeds the 2-KiB Bank-1 contract")
+        raise ValueError("M8 liveness schedule exceeds the 1-KiB Bank-1 working allocation")
     if kv_cache_bytes > 2 * KV_PLANE_BYTES:
         raise ValueError("M8 local KV cache exceeds Bank-2/Bank-3 capacity")
     if working_set_bytes > TOTAL_LOCAL_BYTES:
@@ -1335,7 +1352,9 @@ def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[in
     }
     result["working_set"] = {
         "bank0_weight_bytes": bank0_weight_bytes,
+        "bank0_weight_total_bytes": bank0_weight_total_bytes,
         "bank1_scratch_peak_bytes": bank1_scratch_peak_bytes,
+        "bank1_allocation_bytes": BANK1_WORKING_BYTES,
         "bank2_kv_bytes": kv_k_bytes,
         "bank3_kv_bytes": kv_v_bytes,
         "resident_working_set_bytes": working_set_bytes,

@@ -197,5 +197,48 @@ class OrcusV2VectorWrapperTests(unittest.TestCase):
             self.assertTrue(all(value <= 512 for value in cycles), run_result.stdout)
 
 
+    def test_implicit_causal_softmax_in_place_seq256(self):
+        rng = random.Random(0x156256)
+        scores = [rng.randint(-20, 20) for _ in range(256)]
+        probabilities = integer_softmax_int4(scores, implicit_causal_all_valid=True)
+        desc = encode_descriptor_v2(
+            0x04, 0, 256,
+            ((0, 2048), (0, 0), (0, 2048), (0, 0)),
+            op_arg1=1, descriptor_tag=0x1560,
+        )
+        score_words = [(i, value & 0xFFFFFFFF) for i, value in enumerate(scores)]
+        output_words = [
+            (i, pack_int4_word(probabilities[i * 8:(i + 1) * 8]))
+            for i in range(32)
+        ]
+        # The tail of the 256-word score source lies outside the packed output
+        # and must remain unchanged after the in-place writeback.
+        body = []
+        for row, value in score_words:
+            body.append(f"write_bank1(9'd{row},32'h{value:08x});")
+        body.append(f"run_command(320'h{desc:080x});")
+        for row, value in output_words:
+            body.append(f"expect_word(9'd{row},32'h{value:08x});")
+        for row, value in score_words[32:]:
+            body.append(f"expect_word(9'd{row},32'h{value:08x});")
+        tb = TB.replace("CASE_BODY", "\\n    ".join(body))
+        with tempfile.TemporaryDirectory() as temp:
+            temp_path = Path(temp)
+            tb_path = temp_path / "tb.sv"
+            sim_path = temp_path / "sim.out"
+            tb_path.write_text(tb)
+            compile_result = subprocess.run(
+                ["iverilog", "-g2012", "-s", "tb", "-o", str(sim_path),
+                 str(SRAM), str(UNITS), str(WRAPPER), str(tb_path)],
+                cwd=ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(compile_result.returncode, 0, compile_result.stdout + compile_result.stderr)
+            run_result = subprocess.run(
+                ["vvp", str(sim_path)], cwd=ROOT, text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(run_result.returncode, 0, run_result.stdout + run_result.stderr)
+            self.assertIn("CYCLES opcode=04 length=256", run_result.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

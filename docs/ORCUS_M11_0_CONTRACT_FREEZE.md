@@ -778,3 +778,21 @@ Rev 1.5.3 is an owner-approved architectural contract amendment. Existing Rev 1.
 - M8 top-level acceptance requires closed-loop descriptor execution at sequence lengths 10, 64 and 256; exact comparison with the local-KV integer golden; and zero `host_forbidden_intermediate_bytes` and `host_forbidden_kv_bytes` at every sequence length, especially 256.
 - The dedicated allowed-input ingress counter must equal the actual accepted raw-input DMA read-data bytes; it must not be used as a proxy for, or added to, either forbidden counter.
 - All unexecuted Python, Icarus, Yosys, synthesis, place-and-route and board checks remain `PENDING_LOCAL_EXECUTION`. Source-level implementation or authored testbenches are not execution receipts.
+
+
+## 17. M11 contract revision 1.5.5 — Bank-1 INT4 feature-vector assembly
+
+**Approval record:** Architectural owner approval received 2026-12-06. This amendment adds descriptor opcode `0x0D`, `INT4_FEATURE_ASSEMBLE`, without changing the 320-bit descriptor wire layout.
+
+- `length[35:20]` is the feature count, 1..16.
+- `tile_mask[19:16]` carries the source INT4 feature offset, 0..15.
+- `op_arg0[15:8]` carries the destination INT4 feature offset, 0..15.
+- `op_arg1` and `flags[63:61]` are zero.
+- Slot 0 is a 4-byte-aligned Bank-1 source byte address; slot 1 is a 4-byte-aligned Bank-1 destination byte address; slots 2 and 3 are zero.
+- Source and destination spans are each `ceil((feature_offset + length)/8) * 4` bytes. Both spans must remain within Bank 1's 2,048..4,096 byte working region and must not overlap.
+- The engine copies exactly `length` signed INT4 nibbles from source_feature_offset+i to destination_feature_offset+i. It preserves all destination nibbles outside that interval by synchronous destination-word read-modify-write. It does not modify the source.
+- Each feature is committed only after the destination Bank-1 write grant. Backpressure holds the current operation and address stable; completion is asserted only after the final feature write grant.
+- This operation is an on-chip Bank-1 transformation. It must not issue host DMA and does not relax the zero-intermediate/zero-KV spill boundary.
+- Destination ranges from separate descriptors may intentionally populate disjoint feature intervals of the same packed output vector. Within one descriptor, source and destination byte spans must be disjoint. Software compilers must reject overlapping destination feature intervals within one logical assembly program unless an explicit overwrite is intended and documented.
+
+This is a normative descriptor/operation contract. RTL implementation, standalone Icarus validation, full M8 execution, formal verification, synthesis and hardware behavior remain separate evidence gates.

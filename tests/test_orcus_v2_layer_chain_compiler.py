@@ -86,8 +86,18 @@ class OrcusV2LayerChainCompilerTests(unittest.TestCase):
             self.assertEqual(item["source_address"],
                              compiled["layers"][0]["output_base"])
             self.assertEqual(
-                compiled["bank1_init"] is not None, True
+                item["expected_word"],
+                compiled["layers"][0]["expected_packed_words"][item["k_row"]],
             )
+            descriptor = decode_descriptor_v2(item["descriptor"])
+            self.assertEqual(descriptor["slots"][0], (0, item["source_address"]))
+            self.assertEqual(descriptor["slots"][1], (0, item["destination_address"]))
+            self.assertEqual(descriptor["op_arg0"], item["tile"])
+
+        for address, _word in compiled["bank0_init"]:
+            self.assertGreaterEqual(address, 0)
+            self.assertLess(address + 4, 576)
+            self.assertEqual(address & 3, 0)
 
         # Every Bank-1 initialization write and every local descriptor span
         # remains within the frozen 2-KiB working region.

@@ -1,13 +1,12 @@
 # PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
 # Intended exclusive owner: EGS, Inc.; formal IP assignment to be executed upon incorporation.
 # No open-source or public redistribution license is granted. All rights reserved.
-"""Deterministic ORCUS v2 golden primitives inherited from validated M6/M7/M8 and M4.2.
+"""Deterministic ORCUS v2 golden primitives and Rev 1.5.3 layer/traffic reference models.
 
 This model deliberately separates mathematical integer behavior from finite RTL
 register widths. M8's Python arithmetic uses unbounded integers; M4.4 RTL's
 20-bit accumulator is recorded as a hardware precedent, not silently imposed
-on every M11 operation. New packet layouts and multi-client arbitration remain
-open and are rejected by the completeness gate.
+on every M11 operation. Rev 1.5.3 descriptor composition is specified separately from arithmetic and RTL integration.
 """
 from __future__ import annotations
 
@@ -701,6 +700,94 @@ def attention_context_mix_int4(
             raise ValueError("context accumulator exceeds signed 16-bit range")
         output.append(saturate_int4(round_divide_away(accumulator, 7)))
     return tuple(output)
+
+
+@dataclass
+class HostBoundaryCounters:
+    """Rev 1.5.3 handshake-derived host traffic ledger with saturating uint64 counters."""
+    dma_read_address_handshakes: int = 0
+    dma_read_bytes: int = 0
+    dma_write_address_handshakes: int = 0
+    dma_write_bytes: int = 0
+    initialization_preload_bytes: int = 0
+    final_output_egress_bytes: int = 0
+    forbidden_intermediate_activation_bytes: int = 0
+    forbidden_kv_bytes: int = 0
+    overflow: bool = False
+
+    MAX_U64 = (1 << 64) - 1
+
+    def _add(self, field_name: str, amount: int) -> None:
+        if type(amount) is not int or amount < 0:
+            raise ValueError("traffic increments must be nonnegative integers")
+        current = getattr(self, field_name)
+        total = current + amount
+        if total > self.MAX_U64:
+            setattr(self, field_name, self.MAX_U64)
+            self.overflow = True
+        else:
+            setattr(self, field_name, total)
+
+    def record_read_address_handshake(self) -> None:
+        self._add("dma_read_address_handshakes", 1)
+
+    def record_read_data_handshake(self, byte_count: int = 4, *, opcode: int,
+                                   inference_window: bool) -> None:
+        self._add("dma_read_bytes", byte_count)
+        if opcode == 0x01 and not inference_window:
+            self._add("initialization_preload_bytes", byte_count)
+        else:
+            self._add("forbidden_intermediate_activation_bytes", byte_count)
+
+    def record_write_address_handshake(self) -> None:
+        self._add("dma_write_address_handshakes", 1)
+
+    def record_write_data_handshake(self, byte_count: int = 4, *, opcode: int,
+                                    inference_window: bool) -> None:
+        self._add("dma_write_bytes", byte_count)
+        if opcode == 0x08 and inference_window:
+            self._add("final_output_egress_bytes", byte_count)
+        else:
+            self._add("forbidden_intermediate_activation_bytes", byte_count)
+
+    def record_forbidden_kv_handshake(self, byte_count: int = 8) -> None:
+        self._add("forbidden_kv_bytes", byte_count)
+
+    @property
+    def zero_spill(self) -> bool:
+        return (not self.overflow and
+                self.forbidden_intermediate_activation_bytes == 0 and
+                self.forbidden_kv_bytes == 0)
+
+
+def execute_int4_layer_chain(
+    activations: Sequence[int],
+    layers: Sequence[tuple[Sequence[Sequence[int]], int, int, bool]],
+) -> tuple[tuple[int, ...], ...]:
+    """Execute dense signed-INT4 layers with explicit per-layer requantization.
+
+    Each layer is (output_weight_rows, multiplier, shift, relu). The returned
+    tuple includes every layer output, making producer/consumer boundaries
+    independently comparable against RTL. This is an arithmetic oracle only;
+    it does not claim that descriptor scheduling or SRAM dataflow is integrated.
+    """
+    current = tuple(activations)
+    if not current or any(type(x) is not int or not INT4_MIN <= x <= INT4_MAX
+                          for x in current):
+        raise ValueError("initial activations must be nonempty signed INT4")
+    outputs = []
+    for weights, multiplier, shift, relu in layers:
+        rows = tuple(tuple(row) for row in weights)
+        if not rows or any(len(row) != len(current) for row in rows):
+            raise ValueError("each output weight row must match the current activation width")
+        accumulators = tuple(dot_int4(row, current) for row in rows)
+        current = requantize_accumulators_int4(
+            accumulators, multiplier, shift, relu=relu, accumulator_bits=32
+        )
+        outputs.append(current)
+    if not outputs:
+        raise ValueError("layer chain must contain at least one layer")
+    return tuple(outputs)
 
 def encode_descriptor_v2(opcode: int, tile_mask: int, length: int,
                          slots: Sequence[tuple[int, int]], *,

@@ -322,12 +322,18 @@ module orcus_v2_qk_score_engine (
                 end
 
                 ST_STREAM: begin
-                    if (krow_req && krow_ready)
-                        issue_count_q <= issue_count_q + 1'b1;
-                    if (krow_valid) begin
-                        response_count_q <= response_count_q + 1'b1;
-                        if (response_count_q + 1'b1 == key_count_q)
-                            state <= ST_DRAIN;
+                    if (stream_mode_q && softmax_error) begin
+                        error <= 1'b1;
+                        fifo_count <= 0;
+                        state <= ST_RELEASE;
+                    end else begin
+                        if (krow_req && krow_ready)
+                            issue_count_q <= issue_count_q + 1'b1;
+                        if (krow_valid) begin
+                            response_count_q <= response_count_q + 1'b1;
+                            if (response_count_q + 1'b1 == key_count_q)
+                                state <= ST_DRAIN;
+                        end
                     end
                 end
 

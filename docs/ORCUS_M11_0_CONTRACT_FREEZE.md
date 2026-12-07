@@ -800,3 +800,46 @@ This is a normative descriptor/operation contract. RTL implementation, standalon
 ## 18. M11 contract revision 1.5.6 — causal all-valid in-place SOFTMAX
 
 **Approval record:** Architectural owner approval received 2026-12-07. The 320-bit descriptor layout is unchanged. SOFTMAX opcode 0x04 retains its masked mode (op_arg1=0) and adds implicit-causal-all-valid mode (op_arg1=1). In the new mode, the descriptor is valid only when QK_SCORE has already produced exactly the causal committed-prefix score vector; slot 0 is the Bank-1 score base, slot 1 is all-zero (no external mask), and slot 2 is exactly the same Bank-1 base as slot 0. The score vector is fully captured into the vector engine's internal score register before the first output write; therefore packed probability output may safely overwrite the beginning of the original score span. The output occupies ceil(length/8)*4 bytes at the same base. The vector engine initializes its internal allowed mask to all ones, skips external mask reads, computes probabilities from the captured score register, then writes packed probabilities in place. op_arg1=1 is rejected for RMSNORM and all other opcodes. Masked SOFTMAX behavior remains unchanged and continues to require three disjoint spans. Queue and vector-wrapper validation independently enforce exact same-base aliasing, zero mask slot, Bank-1 bounds and output bounds; arbitrary partial overlaps are forbidden. This removes the redundant external mask allocation only when upstream QK_SCORE prefix bounds are guaranteed by the compiled descriptor program; it does not itself prove the complete M8 schedule fits Bank 1. The compiler must still perform aggregate liveness analysis against the 1,024-byte Bank-1 allocation. All unexecuted tests and proofs remain PENDING_LOCAL_EXECUTION.
+
+## 19. Rev 1.5.7 — bounded direct QK_SCORE → SOFTMAX stream (owner-approved; specification freeze)
+
+**Approval:** The architectural owner approved a bounded internal ready/valid score stream. The purpose is to remove the 1,024-byte sequence-256 QK score vector from Bank 1 while preserving the existing standalone QK_SCORE and standalone SOFTMAX descriptor modes.
+
+### 19.1 Fused descriptor and compatibility
+
+- Reserve opcode `0x0E` as `QK_SOFTMAX_STREAM`. It is a fused execution transaction: QK_SCORE produces the causal-prefix score stream and SOFTMAX consumes that stream without a Bank-1 score-vector write/read.
+- The 320-bit descriptor retains the existing version-2 header and four 64-bit slots. `op_arg1=1` is required; `op_arg0[7:4]` is the feature offset and `op_arg0[3:0]+1` is the feature count, as in QK_SCORE. `length` is the causal-prefix key count (1..256); `tile_mask` must be nonzero; reserved flags remain zero.
+- Slot 0: 8-byte Bank-1 query vector (two 32-bit words).
+- Slot 1: Bank-2 K-row base, 8-byte aligned, with `length` committed 64-bit rows.
+- Slot 2: Bank-1 packed INT4 probability output, `ceil(length/8)*4` bytes.
+- Slot 3: 4-byte Bank-1 score-control record. Its shift field and reserved bits retain the existing QK_SCORE validation.
+- All Bank-1 spans must lie inside the 1,024-byte compiler working allocation `[2048,3072)`; query, output and control spans must be pairwise disjoint. Slot 1 must lie within Bank 2 and every requested K row must be committed before the QK reservation is acquired.
+- Existing opcode `0x02` QK_SCORE-to-Bank-1 behavior is unchanged. Existing opcode `0x04` masked and Rev 1.5.6 implicit-causal in-place SOFTMAX behavior is unchanged. Opcode `0x0E` is the only fused streaming mode; it does not reinterpret old descriptors.
+
+### 19.2 Internal ready/valid protocol
+
+- QK_SCORE is the sole producer; SOFTMAX is the sole consumer. Signals are `score_stream_valid`, `score_stream_ready`, `score_stream_data[31:0]`, and `score_stream_last`.
+- A score transfers exactly on a rising edge where `valid && ready`. The producer must hold valid, data and last stable while valid is high and ready is low. No score may be dropped, duplicated, reordered, or accepted more than once.
+- Scores are emitted in strictly increasing causal key index order, beginning at key 0 and ending at key `length-1`. The stream contains exactly `length` signed 32-bit QK score words. The final transfer asserts `last`; no earlier transfer may assert it.
+- The consumer is permitted to backpressure. The producer uses a bounded two-entry score FIFO and must stop issuing additional K-row requests when accepting another returned row could overflow that FIFO. It must not overwrite an unconsumed score.
+- The consumer captures each accepted word into its internal score register array. It may start the unchanged integer Softmax core only after exactly `length` words have been captured and the correctly positioned `last` handshake has occurred. It uses the existing all-valid mask semantics; causal masking is already enforced by the K-row prefix bounds.
+- The fused transaction retires only after the producer has transferred the final score, the consumer has completed integer Softmax, all packed probability writes have been granted, and the QK K-row reservation has been released. A producer/consumer count mismatch, early/missing `last`, invalid committed-token range, or internal protocol violation fails the fused transaction and raises its operation error. Reset clears stream state and both sides' in-flight valid state.
+- Completion is exactly once at the existing sequencer completion boundary. A completion for opcode `0x0E` represents completion of both QK_SCORE and SOFTMAX, not merely stream production.
+
+### 19.3 Arithmetic and system boundaries
+
+- The score arithmetic, integer approximation, rounding, saturation behavior and probability allocation remain bit-identical to the existing QK_SCORE and integer SOFTMAX golden models. The stream transports the exact signed 32-bit QK result; it does not quantize or transform scores.
+- The K-row prefix is validated against committed Bank-2 metadata before lock acquisition. No future/uncommitted token is visible. K rows are requested and emitted in ascending token order.
+- The stream is internal RTL wiring only. It is not a DMA channel, host port, host buffer, Bank-1 intermediate allocation, or host-visible KV path.
+- The existing zero-host-intermediate and zero-host-KV requirements remain unchanged. The host-boundary counters must remain zero for forbidden intermediate and KV bytes in successful fused M8 inference.
+- This amendment does not claim that the full M8 two-head context/FFN schedule fits Bank 1. The compiler must prove aggregate liveness within the 1,024-byte Bank-1 allocation, including Q/K/V staging, per-head context accumulation, residual and RMSNorm/FFN scratch. A successful Softmax stream alone is not proof of full-block fit.
+
+### 19.4 Verification obligations
+
+- Golden descriptor tests must accept valid opcode `0x0E` descriptors and reject invalid alignment, span overflow, Bank-1 over-allocation, overlapping query/output/control spans, uncommitted K ranges and malformed header fields.
+- A standalone Icarus stream regression must force consumer stalls and prove stable producer payload, exactly-once ordered delivery, exact `last` placement, no FIFO overflow/underflow, arithmetic equivalence, completion only after Softmax output writeback, and reset/error recovery.
+- The closed-loop M8 Icarus matrix must exercise sequence lengths 10, 64 and 256 against the Python golden; at sequence 256 it must assert `host_forbidden_intermediate_bytes == 0` and `host_forbidden_kv_bytes == 0`.
+- Integrated Yosys SAT checks must be bounded and state their assumptions. At minimum prove FIFO occupancy bounds, no stream transfer without valid/ready, payload stability under backpressure, count/last consistency within the bounded transaction, and no host intermediate/KV request path in the fused configuration. SAT results are not substitutes for Icarus arithmetic equivalence.
+- Until those checks are executed on the exact feature head, all such tests/builds remain `PENDING_LOCAL_EXECUTION`. No synthesis, timing, power, physical-board or cloud-FPGA result is implied by this contract.
+
+**Freeze status:** Owner-approved architecture/specification only. RTL, golden validator, compiler, Icarus and SAT implementation/verification are separate gates.

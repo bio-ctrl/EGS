@@ -55,6 +55,8 @@ module orcus_v2_postprocess_engine (
     localparam [4:0] ST_VROW_RELEASE     = 5'd17;
     localparam [4:0] ST_CONTEXT_FINALIZE = 5'd18;
     localparam [4:0] ST_CONTEXT_WRITE    = 5'd19;
+    localparam [4:0] ST_CONTEXT_OLD_REQ = 5'd20;
+    localparam [4:0] ST_CONTEXT_OLD_CAP = 5'd21;
 
     reg [4:0] state;
     reg [7:0] opcode_q;
@@ -63,6 +65,9 @@ module orcus_v2_postprocess_engine (
     reg [4:0] feature_count_q;
     reg [8:0] source0_base_q, source1_base_q, source2_base_q;
     reg [7:0] vrow_base_q;
+    reg [3:0] context_feature_offset_q;
+    reg [31:0] context_old_word_q;
+    reg [31:0] context_merged_word_q;
     reg [8:0] accumulator_index_q;
     reg [8:0] accumulator_issue_index_q;
     reg [8:0] accumulator_capture_index_q;
@@ -196,6 +201,7 @@ module orcus_v2_postprocess_engine (
                 ST_RES_LEFT_REQ:  rd_addr[45 +: 9] = source0_base_q + word_index_q;
                 ST_RES_RIGHT_REQ: rd_addr[45 +: 9] = source1_base_q + word_index_q;
                 ST_PROB_REQ:      rd_addr[45 +: 9] = source0_base_q + probability_word_index_q;
+                ST_CONTEXT_OLD_REQ: rd_addr[45 +: 9] = source2_base_q + word_index_q;
                 default: ;
             endcase
         end
@@ -210,7 +216,7 @@ module orcus_v2_postprocess_engine (
         end else if (state == ST_CONTEXT_WRITE) begin
             wr_req[3] = 1'b1;
             wr_addr[27 +: 9] = source2_base_q + word_index_q;
-            wr_data[96 +: 32] = context_output_q[word_index_q[0]*32 +: 32];
+            wr_data[96 +: 32] = context_merged_word_q;
         end
     end
 
@@ -240,6 +246,9 @@ module orcus_v2_postprocess_engine (
             left_word_q <= 0;
             output_word_q <= 0;
             context_output_q <= 0;
+            context_feature_offset_q <= 0;
+            context_old_word_q <= 0;
+            context_merged_word_q <= 0;
             probability_sum_q <= 0;
             probability_error_q <= 0;
             done <= 0;
@@ -277,6 +286,7 @@ module orcus_v2_postprocess_engine (
                         for (feature = 0; feature < 16; feature = feature + 1)
                             context_accumulator[feature] <= 0;
 
+                        context_feature_offset_q <= {descriptor[63:61], descriptor[44]};
                         if (descriptor[7:0] == 8'h09) begin
                             output_words_q <= (descriptor[35:20] + 16'd7) >> 3;
                             state <= ST_PARAM_REQ;
@@ -291,7 +301,7 @@ module orcus_v2_postprocess_engine (
                                 vrow_base_q <= (descriptor[189:128] - 62'd6144) >> 3;
                                 feature_count_q <= descriptor[40:36];
                                 probability_words_q <= (descriptor[35:20] + 16'd7) >> 3;
-                                output_words_q <= (descriptor[43:36] + 8'd7) >> 3;
+                                output_words_q <= (({4'd0,descriptor[63:61],descriptor[44]} + descriptor[43:36] + 8'd7) >> 3);
                                 state <= ST_PROB_REQ;
                             end
                         end else begin
@@ -481,7 +491,7 @@ module orcus_v2_postprocess_engine (
                                 context_accumulator[feature] <=
                                     context_accumulator[feature] +
                                     $signed(multiply_int4_probability(
-                                        vrow_data[feature*4 +: 4],
+                                        vrow_data[(context_feature_offset_q + feature)*4 +: 4],
                                         probabilities[vrow_response_count_q]));
                         end
                         vrow_response_count_q <= vrow_response_count_q + 1'b1;
@@ -502,7 +512,24 @@ module orcus_v2_postprocess_engine (
                                 quantize_context_lane(context_accumulator[feature]);
                     end
                     context_output_q <= context_output_work;
-                    word_index_q <= 0;
+                    word_index_q <= context_feature_offset_q >> 3;
+                    state <= ST_CONTEXT_OLD_REQ;
+                end
+
+                ST_CONTEXT_OLD_REQ: begin
+                    if (rd_grant[5])
+                        state <= ST_CONTEXT_OLD_CAP;
+                end
+
+                ST_CONTEXT_OLD_CAP: begin
+                    context_old_word_q <= rd_client_data[160 +: 32];
+                    context_merged_word_q = rd_client_data[160 +: 32];
+                    for (lane = 0; lane < 8; lane = lane + 1) begin
+                        if (((word_index_q * 8 + lane) >= context_feature_offset_q) &&
+                            ((word_index_q * 8 + lane) < (context_feature_offset_q + feature_count_q)))
+                            context_merged_word_q[lane*4 +: 4] =
+                                context_output_q[((word_index_q * 8 + lane - context_feature_offset_q) * 4) +: 4];
+                    end
                     state <= ST_CONTEXT_WRITE;
                 end
 
@@ -515,6 +542,7 @@ module orcus_v2_postprocess_engine (
                             state <= ST_IDLE;
                         end else begin
                             word_index_q <= word_index_q + 1'b1;
+                            state <= ST_CONTEXT_OLD_REQ;
                         end
                     end
                 end

@@ -35,6 +35,7 @@ module orcus_v2_vector_wrapper (
     localparam [3:0] ST_R_START    = 4'd8;
     localparam [3:0] ST_R_WAIT     = 4'd9;
     localparam [3:0] ST_R_WRITE    = 4'd10;
+    localparam [3:0] ST_SM_STREAM  = 4'd11;
 
     localparam [1:0] CAP_SCORE = 2'd0;
     localparam [1:0] CAP_MASK  = 2'd1;
@@ -44,6 +45,7 @@ module orcus_v2_vector_wrapper (
     reg [3:0] state;
     reg [15:0] length_q;
     reg softmax_all_valid_q;
+    reg [8:0] stream_count_q;
     reg [8:0] score_base_row_q, mask_base_row_q, output_base_row_q;
     reg [8:0] x_base_row_q, gamma_base_row_q, y_base_row_q;
     reg [8:0] read_index;
@@ -94,6 +96,11 @@ module orcus_v2_vector_wrapper (
     wire [63:0] rms_x_end = slot0_addr + rms_span_bytes;
     wire [63:0] rms_gamma_end = slot1_addr + rms_span_bytes;
     wire [63:0] rms_y_end = slot2_addr + rms_span_bytes;
+    wire [63:0] stream_query_end = slot0_addr + 64'd8;
+    wire [63:0] stream_output_end = slot2_addr + sm_output_bytes;
+    wire [63:0] stream_control_end = {2'b00, descriptor[317:256]} + 64'd4;
+    wire [63:0] stream_k_end = slot1_addr + (n * 64'd8);
+    wire [4:0] stream_feature_end = {1'b0,descriptor[43:40]} + {1'b0,descriptor[39:36]} + 5'd1;
 
     wire header_valid = (descriptor[15:8] == 8'd2) &&
                         (descriptor[63:61] == 3'd0) &&
@@ -124,6 +131,23 @@ module orcus_v2_vector_wrapper (
         (sm_output_end <= 64'd4096) && sm_nonoverlap;
     wire sm_descriptor_valid = header_valid && (descriptor[7:0] == 8'h04) &&
         (sm_implicit_inplace_valid || sm_masked_valid);
+    wire stream_descriptor_valid =
+        (descriptor[7:0] == 8'h0E) && (descriptor[15:8] == 8'd2) &&
+        (descriptor[63:61] == 3'd0) && (descriptor[19:16] != 0) &&
+        (descriptor[44] == 1'b1) && (stream_feature_end <= 5'd16) &&
+        (n >= 1) && (n <= 256) &&
+        (slot0_addr[1:0] == 0) && (slot0_addr >= 64'd2048) &&
+        (stream_query_end <= 64'd3072) &&
+        (slot1_addr >= 64'd4096) && (slot1_addr[2:0] == 0) &&
+        (stream_k_end <= 64'd6144) &&
+        (slot2_addr[1:0] == 0) && (slot2_addr >= 64'd2048) &&
+        (stream_output_end <= 64'd3072) &&
+        (descriptor[319:318] == 2'b00) &&
+        ({2'b00,descriptor[317:256]} >= 64'd2048) &&
+        (stream_control_end <= 64'd3072) &&
+        ((stream_query_end <= slot2_addr) || (stream_output_end <= slot0_addr)) &&
+        ((stream_query_end <= {2'b00,descriptor[317:256]}) || (stream_control_end <= slot0_addr)) &&
+        ((stream_output_end <= {2'b00,descriptor[317:256]}) || (stream_control_end <= slot2_addr));
     wire rms_descriptor_valid = header_valid && (descriptor[7:0] == 8'h05) &&
         (descriptor[44] == 1'b0) &&
         (slot0_addr[1:0] == 0) && (slot1_addr[1:0] == 0) && (slot2_addr[1:0] == 0) &&
@@ -132,6 +156,7 @@ module orcus_v2_vector_wrapper (
         (rms_y_end <= 64'd4096) && rms_nonoverlap;
 
     assign cmd_ready = (state == ST_IDLE);
+    assign score_stream_ready = (state == ST_SM_STREAM);
 
     always @* begin
         rd_req = 12'd0;
@@ -167,6 +192,7 @@ module orcus_v2_vector_wrapper (
             state <= ST_IDLE;
             length_q <= 0;
             softmax_all_valid_q <= 1'b0;
+            stream_count_q <= 0;
             score_base_row_q <= 0;
             mask_base_row_q <= 0;
             output_base_row_q <= 0;
@@ -220,7 +246,18 @@ module orcus_v2_vector_wrapper (
                 ST_IDLE: begin
                     if (cmd_valid) begin
                         completed_units <= 0;
-                        if (sm_descriptor_valid) begin
+                        if (stream_descriptor_valid) begin
+                            length_q <= descriptor[35:20];
+                            output_base_row_q <= (slot2_addr - 64'd2048) >> 2;
+                            write_index <= 0;
+                            write_words_q <= (descriptor[35:20] + 7) >> 3;
+                            scores_q <= 0;
+                            mask_q <= {256{1'b1}};
+                            softmax_all_valid_q <= 1'b1;
+                            stream_count_q <= 0;
+                            capture_pending <= 0;
+                            state <= ST_SM_STREAM;
+                        end else if (sm_descriptor_valid) begin
                             length_q <= descriptor[35:20];
                             score_base_row_q <= (slot0_addr - 64'd2048) >> 2;
                             mask_base_row_q <= (slot1_addr - 64'd2048) >> 2;
@@ -249,6 +286,25 @@ module orcus_v2_vector_wrapper (
                             state <= ST_R_X;
                         end else begin
                             error <= 1;
+                        end
+                    end
+                end
+
+                ST_SM_STREAM: begin
+                    if (score_stream_valid && score_stream_ready) begin
+                        scores_q[stream_count_q*32 +: 32] <= score_stream_data;
+                        if (score_stream_last) begin
+                            if (stream_count_q + 1'b1 != length_q) begin
+                                error <= 1'b1;
+                                state <= ST_IDLE;
+                            end else begin
+                                state <= ST_SM_START;
+                            end
+                        end else if (stream_count_q + 1'b1 >= length_q) begin
+                            error <= 1'b1;
+                            state <= ST_IDLE;
+                        end else begin
+                            stream_count_q <= stream_count_q + 1'b1;
                         end
                     end
                 end

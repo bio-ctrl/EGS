@@ -668,3 +668,83 @@ The QK_SCORE mode consumes one complete 8-byte K row per key. Reading the two le
 - The conservative 256-key budget is: Q row (two Bank-1 word reads) + control record (one Bank-1 word read) + K-row lock (at most three intervening grants) + 256 K-row requests/responses + 256 score writes, with the score pipeline overlapped with K-row service. The implementation must prove a <=512 acceptance-to-retirement bound by cycle-accurate Icarus regression; this arithmetic schedule is a target, not a measured result.
 - The K-row read must be included in synthesis resource reporting. Do not claim a free 64-bit read port or a particular DP16KD mapping.
 
+
+## 15. M11 contract revision 1.5.3 — owner-approved closed-loop workload composition
+
+**Approval record:** The architectural owner approved Revision 1.5.3 on 2026-12-07 UTC to close the four M11.5 Phase 2B integration gaps. This section supplements Rev 1.5.2. It does not change the 320-bit descriptor width/version, field positions, opcode identities, bank capacities, address-space tags, arithmetic/rounding definitions, atomic 64-bit K/V row reservation interfaces, descriptor-tag semantics, or 512-cycle per-descriptor watchdog. These amendments define integrated behavior and acceptance boundaries; they do not themselves establish RTL implementation or validation.
+
+### 15.1 Descriptor-chain execution model
+
+1. The sequencer remains single-command dispatch: descriptor D(n+1) may be accepted into the queue while D(n) executes, but it may not issue until D(n) has completed successfully and all SRAM writes/reservations belonging to D(n) have retired.
+2. A producer destination span may be used as a consumer source span only when both refer to the same physical tile-local Bank-1 address space and the producer completion record has been retired. No host DMA read/write may be inserted between those descriptors except WEIGHT_LOAD before inference and OUTPUT_WRITEBACK for final output.
+3. Every descriptor has its own tag and completion. A failed descriptor aborts the chain: no dependent descriptor may issue, no partial output is advertised as valid, and the sequencer reports the original failing opcode/tag.
+4. All local spans remain disjoint within an operation as required by opcode validation. Across operations, intentional producer-output/consumer-input aliasing is allowed only after producer completion; no simultaneous read/write alias is implied.
+5. The unchanged 512-cycle watchdog applies to each descriptor individually. Workload cycle totals are sums of measured descriptor acceptance-to-retirement intervals and explicit handoff cycles; analytical estimates are not measured receipts.
+
+### 15.2 Ring receive to Bank-1 staging
+
+The Rev 1.5.2 opcode 0x03 activation-staging descriptor is normative. Receive-side completion is clarified:
+
+- The destination tile's Bank-1 write client is internal, not host/DMA. A receive flit is consumed only on valid-and-ready; payload, destination and last remain stable under backpressure.
+- The receiver derives the destination word address from slot1 plus four times the accepted-word index. It issues exactly one Bank-1 write per accepted flit, preserves order, and increments the index only on the write grant.
+- done may assert only after the final write grant. An unexpected last index, wrong destination, duplicate terminal flit, address overflow or aborted transfer fails closed.
+- The following COMPUTE descriptor reads the staged span through the normal Bank-1 compute operand interface. tile_ingress is a fabric handshake, not a substitute for SRAM commit.
+- Acceptance requires a ring-stall regression proving stable flit fields and exactly-once writes, plus an end-to-end test where changing a ring-transferred activation changes the downstream compute result.
+
+### 15.3 M5.3/M6 on-chip layer chaining
+
+- Each layer follows COMPUTE then REQUANTIZE_INT4. The packed INT4 output span of opcode 0x09 is the activation input span of the next layer's opcode 0x02 legacy MLP descriptor. The parameter record and arithmetic remain those of Rev 1.5.1/1.5.2; multiplier, shift, ReLU selection, signed accumulator interpretation, ties-away rounding and INT4 saturation are not redefined.
+- A layer wider than the four result lanes of one compute descriptor is tiled by output-channel descriptors. Tile completion is a prerequisite for the corresponding packed activation span to be marked complete. Ring staging is used only when the topology requires replication to another tile; it is not an external-memory copy.
+- M5.3 is the complete signed-INT4 8→8→4 program; M6 is the complete signed-INT4 10→5→3 program. Tests initialize weights/parameters before inference, execute every layer and tile, compare every intermediate packed activation and final output against an independent Python golden, and count all host-boundary handshakes.
+- During inference, allowed host-boundary traffic is zero for intermediate activation payloads and zero for KV payloads. Initialization preload and final output egress are separately classified, not counted as intermediate spill.
+
+### 15.4 M8 descriptor-chain schedule and head slicing
+
+For each token and each head, the required logical order is:
+1. Q/K/V projection COMPUTE descriptors, with local layer requantization as required;
+2. KV_APPEND for the token's K/V rows, followed by committed-token visibility;
+3. QK_SCORE using that head's query feature slice and the Bank-2 atomic K-row interface;
+4. SOFTMAX over the causal score prefix;
+5. ATTENTION_CONTEXT_MIX using the same head's probability vector, Bank-3 atomic V-row interface and that head's feature offset;
+6. head-output concatenation/projection and RESIDUAL_ADD_INT4;
+7. RMSNORM;
+8. first FFN projection, REQUANTIZE_INT4, second FFN projection, REQUANTIZE_INT4, and the final residual/normalization operation required by the frozen M8 golden.
+
+Head 0 and head 1 use disjoint feature slices. Opcode 0x0B feature offset is the Rev 1.5.2 encoding (flags << 1) | op_arg1; selected V features must match the Q/K head slice. The two heads may not reuse the wrong probability vector or feature slice. Causal prefix bounds derive from committed token metadata; no uncommitted token is visible.
+
+The descriptor list must be generated from existing M8 golden layer/head parameters, not hand-authored constants that diverge from the golden. KV rows remain resident in Bank 2/3. No host KV read/write, KV spill or host intermediate activation transfer is permitted between token steps.
+
+### 15.5 Host-boundary accounting and integrated formal obligations
+
+The top-level verification interface shall maintain independent 64-bit saturating counters for:
+- external DMA read-address handshakes and read-data bytes;
+- external DMA write-address handshakes and write-data bytes;
+- initialization preload bytes;
+- final OUTPUT_WRITEBACK egress bytes;
+- forbidden inference-time intermediate activation bytes;
+- forbidden inference-time KV bytes.
+
+Counters are driven only by actual ready/valid handshakes, not descriptor intent or expected byte counts. Counter overflow is a verification failure. Initialization and final egress are classified separately; the two forbidden counters must remain exactly zero for every inference workload, especially M8 sequence length 256. The harness distinguishes preload/egress phases from the inference window and fails if a host transaction occurs in the forbidden window.
+
+Bounded Yosys SAT harnesses shall cover, at minimum:
+- no accepted Bank-1 ring flit is lost, duplicated, reordered or written outside its declared destination span within the bounded transfer window;
+- downstream compute cannot observe a destination word before its ring write grant;
+- no same-address Bank-1 read/write collision is accepted;
+- producer/consumer dependency prevents consumer issue before producer completion;
+- Bank-2/Bank-3 atomic row reservations are exclusive and expose only committed token rows;
+- no forbidden host DMA request is asserted during the inference window;
+- watchdog and completion/fault transitions remain bounded and fail closed.
+
+Each proof publishes its exact top module, clock/reset assumptions, bounded depth, constrained and unconstrained inputs, and solver result. A bounded proof is not an unbounded correctness proof and must be labelled accordingly.
+
+### 15.6 Required Phase 2B acceptance matrix
+
+- M5.3 complete 8→8→4 and M6 complete 10→5→3: independent golden comparison for all intermediate layers, all output-channel tiles, ring replication where used, and final output.
+- M8: full two-head Q/K/V, causal KV append/prefix, QK score, Softmax, Attn×V, residual, RMSNorm and two-layer FFN at sequence lengths 10, 64 and 256.
+- Every workload reports per-descriptor cycles, total cycles, exact source commit, descriptor-program hash, golden-output hash, SRAM/KV occupancy, allowed initialization/final-egress bytes and forbidden intermediate/KV byte counters.
+- Sequence-256 acceptance requires exactly zero forbidden intermediate activation bytes and exactly zero forbidden KV bytes.
+- All Icarus, Python and Yosys results remain PENDING_LOCAL_EXECUTION until run locally against the exact branch head. No CI workflow may be triggered under the current owner instruction.
+
+### 15.7 Revision status and compatibility
+
+Rev 1.5.3 is an owner-approved architectural contract amendment. Existing Rev 1.5.2 descriptor encodings and arithmetic primitives remain normative. Implementation is incomplete until the ring receiver is connected to Bank-1 write arbitration, complete layer/attention descriptor programs are generated and executed through the top-level sequencer, counters and SAT harnesses are integrated, and the full acceptance matrix passes. No full-workload, zero-spill, formal, synthesis, board or cloud-FPGA pass is claimed by this specification alone.

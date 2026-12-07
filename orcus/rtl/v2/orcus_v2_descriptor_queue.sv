@@ -149,15 +149,18 @@ module orcus_v2_descriptor_queue #(
                       !spans_overlap(addr0, bytes_words, addr1, bytes_words)));
 
                 8'h04: semantic_valid =
-                    (tile_mask == 0) && (op_arg0 == 0) && !op_arg1 &&
+                    (tile_mask == 0) && (op_arg0 == 0) &&
                     (length <= 256) && (space0 == 2'b00) &&
-                    (space1 == 2'b00) && (space2 == 2'b00) && slot3_zero &&
+                    (space2 == 2'b00) && slot3_zero &&
                     local_span(addr0, bytes_words, 14'd2048, 14'd4096) &&
-                    local_span(addr1, bytes_softmask, 14'd2048, 14'd4096) &&
                     local_span(addr2, bytes_packed_int4, 14'd2048, 14'd4096) &&
-                    !spans_overlap(addr0, bytes_words, addr1, bytes_softmask) &&
-                    !spans_overlap(addr0, bytes_words, addr2, bytes_packed_int4) &&
-                    !spans_overlap(addr1, bytes_softmask, addr2, bytes_packed_int4);
+                    ((op_arg1 == 1) ?
+                        (slot1_zero && (addr2 == addr0)) :
+                        ((space1 == 2'b00) &&
+                         local_span(addr1, bytes_softmask, 14'd2048, 14'd4096) &&
+                         !spans_overlap(addr0, bytes_words, addr1, bytes_softmask) &&
+                         !spans_overlap(addr0, bytes_words, addr2, bytes_packed_int4) &&
+                         !spans_overlap(addr1, bytes_softmask, addr2, bytes_packed_int4)));
 
                 8'h05: semantic_valid =
                     (tile_mask == 0) && (op_arg0 == 0) && !op_arg1 &&

@@ -97,6 +97,9 @@ module tb;
         send_desc(make_desc(8'h02,4'hf,16'd2,0,0,16'h0002,
             {2'b00,62'd0},{2'b00,62'd3500},{2'b00,62'd4000},0),1);
         // Rev 1.5.2 QK_SCORE: 5-feature slice beginning at feature 5.
+        // Rev 1.5.7 fused QK_SCORE -> SOFTMAX: no Bank-1 score vector.
+        send_desc(make_desc(8'h0E,4'h1,16'd256,8'h54,1,16'h1570,
+            {2'b00,62'd2048},{2'b00,62'd4096},{2'b00,62'd2080},{2'b00,62'd2056}),1);
         send_desc(make_desc(8'h02,4'h1,16'd2,8'h54,1,16'h0021,
             {2'b00,62'd2048},{2'b00,62'd4096},{2'b00,62'd2064},{2'b00,62'd2056}),1);
         send_desc(make_desc(8'h03,4'h1,16'd4,8'd2,1,16'h0003,
@@ -152,6 +155,11 @@ module tb;
             send_desc(make_desc(8'h02,4'hf,16'd2,0,0,16'h0015,
                 {2'b00,62'd0},{2'b00,62'd2048},{2'b00,62'd2056},0),0);
             // QK_SCORE rejects feature overflow, misaligned K rows, and output/control aliasing.
+            // Fused stream rejects Bank-1 output outside the 1-KiB working allocation and query/output overlap.
+            send_desc(make_desc(8'h0E,4'h1,16'd256,8'h54,1,16'h1571,
+                {2'b00,62'd2048},{2'b00,62'd4096},{2'b00,62'd3000},{2'b00,62'd2056}),0);
+            send_desc(make_desc(8'h0E,4'h1,16'd10,8'h54,1,16'h1572,
+                {2'b00,62'd2048},{2'b00,62'd4096},{2'b00,62'd2048},{2'b00,62'd2056}),0);
             send_desc(make_desc(8'h02,4'h1,16'd2,8'hF1,1,16'h0022,
                 {2'b00,62'd2048},{2'b00,62'd4096},{2'b00,62'd2064},{2'b00,62'd2056}),0);
             send_desc(make_desc(8'h02,4'h1,16'd2,8'h54,1,16'h0023,

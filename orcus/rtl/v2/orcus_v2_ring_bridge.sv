@@ -54,6 +54,13 @@ module orcus_v2_ring_bridge (
 
     wire [62:0] source_end =
         {1'b0,descriptor[125:64]} + ({47'd0,descriptor[35:20]} << 2);
+    wire [62:0] destination_end =
+        {1'b0,descriptor[189:128]} + ({47'd0,descriptor[35:20]} << 2);
+    wire destination_span_valid =
+        (descriptor[191:190] == 2'b00) &&
+        (descriptor[189:128] >= 2048) &&
+        (descriptor[189:128][1:0] == 2'b00) &&
+        (destination_end <= 63'd4096);
     wire [3:0] descriptor_tile_mask = descriptor[19:16];
     wire [31:0] read_word = rd_client_data[160 +: 32];
     wire [35:0] destination_flit =
@@ -129,8 +136,10 @@ module orcus_v2_ring_bridge (
                             (descriptor[65:64] != 0) ||
                             (descriptor[125:64] < 2048) ||
                             (source_end > 63'd4096) ||
-                            (descriptor[191:128] != 64'd0) ||
                             (descriptor[255:192] != 64'd0) ||
+                            (descriptor[44] && (descriptor[191:128] != 64'd0)) ||
+                            (!descriptor[44] && (descriptor[191:128] != 64'd0) &&
+                             !destination_span_valid) ||
                             (descriptor[319:256] != 64'd0) ||
                             !((descriptor_tile_mask == 4'b0001) ||
                               (descriptor_tile_mask == 4'b0010) ||

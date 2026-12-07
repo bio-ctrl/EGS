@@ -901,7 +901,7 @@ def decode_descriptor_v2(word: int) -> dict:
                            descriptor_tag, slots, flags)
     return {"opcode": opcode, "version": version, "tile_mask": tile_mask,
             "length": length, "op_arg0": op_arg0, "op_arg1": op_arg1,
-            "feature_offset": ((flags << 1) | op_arg1) if opcode == 0x0B else 0,
+            "feature_offset": ((flags << 1) | op_arg1) if opcode == 0x0B else ((op_arg0 >> 4) & 0xF) if opcode == 0x0E else 0,
             "descriptor_tag": descriptor_tag, "flags": flags,
             "slots": tuple(slots)}
 

@@ -1370,3 +1370,447 @@ def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[in
     }
     result["local_kv_golden_match"] = True
     return result
+
+
+def compile_m8_block_descriptors_v2(
+    block,
+    tokens: Sequence[Sequence[int]],
+    *,
+    host_iova_base: int = 0x100000,
+    output_iova_base: int = 0x400000,
+    tag_base: int = 0x6000,
+) -> dict:
+    """Compile a causal d_model=16 M8 Transformer block into a closed-loop M11 program.
+
+    The program uses descriptor-driven WEIGHT_LOAD / INPUT_TOKEN_LOAD ingress,
+    Bank-1 ring staging, four-tile INT4 projections, local KV_APPEND, fused
+    QK_SOFTMAX_STREAM, Bank-3 context mixing, residual/RMSNorm, FFN and final
+    OUTPUT_WRITEBACK. No intermediate activation or KV vector is written to
+    host memory. Bank-1 uses a fixed 1,024-byte allocation [2048,3072); the
+    phase liveness proof reports the high-water live bytes separately.
+
+    This is a deterministic compiler and golden-package generator. Hardware
+    execution evidence is supplied only by the separate top-level Icarus test.
+    """
+    from orcus.transformer_block import validate_transformer
+
+    sequence, width, hidden = validate_transformer(block, tokens)
+    if width != 16:
+        raise ValueError("M8 v2 top-level compiler currently requires d_model=16")
+    if not block.causal:
+        raise ValueError("M8 v2 top-level compiler requires causal attention")
+    if hidden > 256 or ((hidden + 7) // 8) > 36:
+        raise ValueError("FFN hidden width exceeds the 36-row compute-engine limit")
+    if type(host_iova_base) is not int or host_iova_base < 0 or host_iova_base & 3:
+        raise ValueError("host_iova_base must be a nonnegative 4-byte-aligned IOVA")
+    if type(output_iova_base) is not int or output_iova_base < 0 or output_iova_base & 3:
+        raise ValueError("output_iova_base must be a nonnegative 4-byte-aligned IOVA")
+    if host_iova_base >= (1 << DESCRIPTOR_V2_ADDRESS_BITS) or output_iova_base >= (1 << DESCRIPTOR_V2_ADDRESS_BITS):
+        raise ValueError("host IOVA exceeds the 62-bit descriptor address space")
+    if type(tag_base) is not int or not 0 <= tag_base <= 0xFFFF:
+        raise ValueError("tag_base must be unsigned 16-bit")
+
+    reference = _m8_run_transformer_golden(block, tokens)
+    local_reference = execute_m8_local_kv_v2(block, tokens)
+    if not reference["full_prefix_recompute_match"] or not local_reference["local_kv_golden_match"]:
+        raise AssertionError("M8 reference/local-KV arithmetic cross-check failed")
+
+    # Fixed, non-overlapping Bank-1 allocation. Small temporaries share the
+    # 128-byte scratch region according to the descriptor lifetimes below.
+    ZERO_BASE = 2048
+    ACT_BASE = 2176
+    HIDDEN_BASE = 2688
+    PROB_BASE = 2816
+    SCRATCH_BASE = 2944
+    INPUT_BASE = SCRATCH_BASE
+    QUERY_BASE = SCRATCH_BASE + 8
+    K_BASE = SCRATCH_BASE + 16
+    V_BASE = SCRATCH_BASE + 24
+    CONTEXT_BASE = SCRATCH_BASE + 32
+    RESIDUAL1_BASE = SCRATCH_BASE + 40
+    NORM1_BASE = SCRATCH_BASE + 48
+    FFN2_OUT_BASE = SCRATCH_BASE + 56
+    RESIDUAL2_BASE = SCRATCH_BASE + 64
+    NORM2_BASE = SCRATCH_BASE + 72
+    GAMMA_BASE = SCRATCH_BASE + 80
+    CONTROL_BASE = SCRATCH_BASE + 88
+    PARAM_BASE = SCRATCH_BASE + 92
+    ACCUM_BASE = SCRATCH_BASE + 108
+    GROUP_BASE = SCRATCH_BASE + 124
+    BANK1_LIMIT = 3072
+    bank1_layout = {
+        "zero_fill": (ZERO_BASE, 128),
+        "activation_stage": (ACT_BASE, 512),
+        "ffn_hidden": (HIDDEN_BASE, 128),
+        "probabilities": (PROB_BASE, 128),
+        "small_scratch": (SCRATCH_BASE, 128),
+    }
+    ordered_spans = sorted((base, base + size, name) for name, (base, size) in bank1_layout.items())
+    if ordered_spans[0][0] != 2048 or ordered_spans[-1][1] != BANK1_LIMIT:
+        raise AssertionError("Bank-1 static allocation does not exactly cover [2048,3072)")
+    for left, right in zip(ordered_spans, ordered_spans[1:]):
+        if left[1] != right[0]:
+            raise AssertionError("Bank-1 static allocation contains a gap or overlap")
+
+    program: list[dict] = []
+    host_memory_words: dict[int, int] = {}
+    host_cursor = host_iova_base
+
+    def add_host_words(words: Sequence[int]) -> int:
+        nonlocal host_cursor
+        values = tuple(words)
+        if not values:
+            raise ValueError("host memory allocations must not be empty")
+        if host_cursor & 3:
+            host_cursor = (host_cursor + 3) & ~3
+        base = host_cursor
+        for index, value in enumerate(values):
+            if type(value) is not int or not 0 <= value <= 0xFFFFFFFF:
+                raise ValueError("host memory image contains a non-uint32 word")
+            host_memory_words[base + index * 4] = value
+        host_cursor += len(values) * 4
+        if host_cursor >= (1 << DESCRIPTOR_V2_ADDRESS_BITS):
+            raise ValueError("host memory image exceeds the 62-bit IOVA space")
+        return base
+
+    def matrix_group_words(matrix: Sequence[Sequence[int]], group: int, k_rows: int) -> tuple[int, ...]:
+        words = []
+        for k_row in range(k_rows):
+            for tile in range(4):
+                channel = group * 4 + tile
+                if channel < len(matrix):
+                    values = tuple(matrix[channel][k_row * 8:(k_row + 1) * 8])
+                else:
+                    values = ()
+                words.append(pack_int4(values if values else (0,) * 8))
+        return tuple(words)
+
+    def matrix_words(matrix: Sequence[Sequence[int]]) -> tuple[int, ...]:
+        k_rows = (len(matrix[0]) + 7) // 8
+        groups = (len(matrix) + 3) // 4
+        return tuple(word for group in range(groups)
+                     for word in matrix_group_words(matrix, group, k_rows))
+
+    qkv_matrices = {
+        "Q": (block.q_weights, 0),
+        "K": (block.k_weights, 128),
+        "V": (block.v_weights, 256),
+    }
+    qkv_iovas = {
+        name: add_host_words(matrix_words(matrix))
+        for name, (matrix, _) in qkv_matrices.items()
+    }
+
+    ffn1_k_rows = (width + 7) // 8
+    ffn1_groups = (hidden + 3) // 4
+    ffn1_iovas = tuple(
+        add_host_words(matrix_group_words(block.ffn1_weights, group, ffn1_k_rows))
+        for group in range(ffn1_groups)
+    )
+    ffn2_k_rows = (hidden + 7) // 8
+    ffn2_groups = (width + 3) // 4
+    ffn2_iovas = tuple(
+        add_host_words(matrix_group_words(block.ffn2_weights, group, ffn2_k_rows))
+        for group in range(ffn2_groups)
+    )
+
+    def parameter_words(shift: int, relu: bool = False) -> tuple[int, int, int, int]:
+        return (1, 0, shift | (int(relu) << 8), 0)
+
+    projection_param_iova = add_host_words(parameter_words(block.projection_shift))
+    ffn1_param_iova = add_host_words(parameter_words(block.ffn1_shift, True))
+    ffn2_param_iova = add_host_words(parameter_words(block.ffn2_shift))
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+    gamma_ffn = _vector(block.gamma_ffn, width, "gamma_ffn")
+    gamma_attn_iova = add_host_words((pack_int4(gamma_attn[:8]), pack_int4(gamma_attn[8:])))
+    gamma_ffn_iova = add_host_words((pack_int4(gamma_ffn[:8]), pack_int4(gamma_ffn[8:])))
+    control_iova = add_host_words((block.score_shift,))
+    token_iovas = tuple(
+        add_host_words((pack_int4(tuple(row[:8])), pack_int4(tuple(row[8:16]))))
+        for row in tokens
+    )
+
+    def emit(kind: str, opcode: int, tile_mask: int, length: int,
+             slots: Sequence[tuple[int, int]], *, op_arg0: int = 0,
+             op_arg1: int = 0, flags: int = 0, token: Optional[int] = None,
+             **metadata) -> int:
+        tag = (tag_base + len(program)) & 0xFFFF
+        descriptor = encode_descriptor_v2(
+            opcode, tile_mask, length, slots, op_arg0=op_arg0,
+            op_arg1=op_arg1, descriptor_tag=tag, flags=flags,
+        )
+        decoded = decode_descriptor_v2(descriptor)
+        if decoded["descriptor_tag"] != tag:
+            raise AssertionError("M8 compiler descriptor tag mismatch")
+        program.append({
+            "sequence": len(program), "kind": kind, "opcode": opcode,
+            "tag": tag, "descriptor": descriptor, "token": token, **metadata,
+        })
+        return descriptor
+
+    def input_load(iova: int, destination: int, words: int, *, token: Optional[int], purpose: str) -> None:
+        emit("input_ingress", 0x0C, 0, words,
+             ((DESCRIPTOR_V2_SPACE_IOVA, iova),
+              (DESCRIPTOR_V2_SPACE_LOCAL, destination),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             token=token, purpose=purpose, bytes=words * 4)
+
+    def weight_load(iova: int, destination: int, words: int, *, token: Optional[int], purpose: str) -> None:
+        emit("weight_ingress", 0x01, 0xF, words,
+             ((DESCRIPTOR_V2_SPACE_IOVA, iova),
+              (DESCRIPTOR_V2_SPACE_LOCAL, destination),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             token=token, purpose=purpose, bytes=words * 4)
+
+    def ring_copy(source: int, destination: int, words: int, *, token: int, purpose: str) -> None:
+        emit("local_ring_copy", 0x03, 0x1, words,
+             ((DESCRIPTOR_V2_SPACE_LOCAL, source),
+              (DESCRIPTOR_V2_SPACE_LOCAL, destination),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             op_arg0=0, token=token, purpose=purpose, bytes=words * 4)
+
+    def stage_activation(source: int, k_rows: int, *, token: int, purpose: str) -> None:
+        for k_row in range(k_rows):
+            source_word = source + k_row * 4
+            for tile in range(4):
+                destination_word = ACT_BASE + (k_row * 4 + tile) * 4
+                emit("activation_stage", 0x03, 1 << tile, 1,
+                     ((DESCRIPTOR_V2_SPACE_LOCAL, source_word),
+                      (DESCRIPTOR_V2_SPACE_LOCAL, destination_word),
+                      (DESCRIPTOR_V2_SPACE_LOCAL, 0),
+                      (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+                     op_arg0=tile, token=token, purpose=purpose,
+                     k_row=k_row, tile=tile)
+
+    def compute_group(weight_base: int, k_rows: int, valid_lanes: int,
+                      output_base: int, destination_offset: int,
+                      *, token: int, purpose: str, relu: bool = False) -> None:
+        lane_mask = (1 << valid_lanes) - 1
+        emit("compute", 0x02, lane_mask, k_rows,
+             ((DESCRIPTOR_V2_SPACE_LOCAL, weight_base),
+              (DESCRIPTOR_V2_SPACE_LOCAL, ACT_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, ACCUM_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             token=token, purpose=purpose, valid_lanes=valid_lanes)
+        emit("requantize", 0x09, 0, valid_lanes,
+             ((DESCRIPTOR_V2_SPACE_LOCAL, ACCUM_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, PARAM_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, GROUP_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             token=token, purpose=purpose, relu=relu)
+        emit("feature_assemble", 0x0D, 0, valid_lanes,
+             ((DESCRIPTOR_V2_SPACE_LOCAL, GROUP_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, output_base),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             op_arg0=destination_offset, token=token, purpose=purpose,
+             destination_offset=destination_offset)
+
+    def project_qkv(matrix_name: str, matrix_base: int, output_base: int,
+                    *, token: int) -> None:
+        ring_copy(ZERO_BASE, output_base, 2, token=token, purpose="clear_" + matrix_name.lower())
+        for group in range(4):
+            compute_group(
+                matrix_base + group * 32, 2, 4, output_base, group * 4,
+                token=token, purpose=matrix_name + "_projection",
+            )
+
+    # The score-control word is immutable for the complete inference window.
+    input_load(control_iova, CONTROL_BASE, 1, token=None, purpose="qk_score_control")
+
+    for token_index in range(sequence):
+        input_load(projection_param_iova, PARAM_BASE, 4, token=token_index, purpose="projection_quantization")
+        for name, (_, matrix_base) in qkv_matrices.items():
+            weight_load(qkv_iovas[name], matrix_base, 32, token=token_index, purpose=name + "_weights")
+
+        input_load(token_iovas[token_index], INPUT_BASE, 2, token=token_index, purpose="token_ingress")
+        stage_activation(INPUT_BASE, 2, token=token_index, purpose="qkv_input_fanout")
+
+        project_qkv("Q", 0, QUERY_BASE, token=token_index)
+        project_qkv("K", 128, K_BASE, token=token_index)
+        project_qkv("V", 256, V_BASE, token=token_index)
+
+        emit("kv_append", 0x06, 0, 2,
+             ((DESCRIPTOR_V2_SPACE_LOCAL, K_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, V_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             op_arg0=token_index, token=token_index,
+             committed_kv_bytes=16)
+
+        ring_copy(ZERO_BASE, CONTEXT_BASE, 2, token=token_index, purpose="clear_context")
+        head_dim = width // block.num_heads
+        for head in range(block.num_heads):
+            feature_offset = head * head_dim
+            prefix_length = token_index + 1
+            qk_arg = (feature_offset << 4) | (head_dim - 1)
+            emit("qk_softmax_stream", 0x0E, 0x1, prefix_length,
+                 ((DESCRIPTOR_V2_SPACE_LOCAL, QUERY_BASE),
+                  (DESCRIPTOR_V2_SPACE_LOCAL, 4096),
+                  (DESCRIPTOR_V2_SPACE_LOCAL, PROB_BASE),
+                  (DESCRIPTOR_V2_SPACE_LOCAL, CONTROL_BASE)),
+                 op_arg0=qk_arg, op_arg1=1, token=token_index,
+                 head=head, causal_prefix=prefix_length)
+            emit("attention_context_mix", 0x0B, 0, prefix_length,
+                 ((DESCRIPTOR_V2_SPACE_LOCAL, PROB_BASE),
+                  (DESCRIPTOR_V2_SPACE_LOCAL, 6144),
+                  (DESCRIPTOR_V2_SPACE_LOCAL, CONTEXT_BASE),
+                  (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+                 op_arg0=head_dim, op_arg1=feature_offset & 1,
+                 flags=(feature_offset >> 1) & 0x7, token=token_index,
+                 head=head, feature_offset=feature_offset,
+                 feature_count=head_dim)
+
+        emit("residual_add", 0x0A, 0, width,
+             ((DESCRIPTOR_V2_SPACE_LOCAL, INPUT_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, CONTEXT_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, RESIDUAL1_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             token=token_index, purpose="attention_residual")
+        input_load(gamma_attn_iova, GAMMA_BASE, 2, token=token_index, purpose="attention_gamma")
+        emit("rmsnorm", 0x05, 0, width,
+             ((DESCRIPTOR_V2_SPACE_LOCAL, RESIDUAL1_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, GAMMA_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, NORM1_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             token=token_index, purpose="attention_rmsnorm")
+
+        input_load(ffn1_param_iova, PARAM_BASE, 4, token=token_index, purpose="ffn1_quantization")
+        hidden_words = (hidden + 7) // 8
+        ring_copy(ZERO_BASE, HIDDEN_BASE, hidden_words, token=token_index, purpose="clear_ffn_hidden")
+        stage_activation(NORM1_BASE, 2, token=token_index, purpose="ffn1_input_fanout")
+        for group in range(ffn1_groups):
+            valid_lanes = min(4, hidden - group * 4)
+            weight_load(ffn1_iovas[group], 0, ffn1_k_rows * 4,
+                        token=token_index, purpose="ffn1_group_weights")
+            compute_group(0, ffn1_k_rows, valid_lanes,
+                          HIDDEN_BASE + (group // 4) * 8, (group % 4) * 4,
+                          token=token_index, purpose="ffn1_group", relu=True)
+
+        input_load(ffn2_param_iova, PARAM_BASE, 4, token=token_index, purpose="ffn2_quantization")
+        ring_copy(ZERO_BASE, FFN2_OUT_BASE, 2, token=token_index, purpose="clear_ffn2_output")
+        stage_activation(HIDDEN_BASE, ffn2_k_rows, token=token_index, purpose="ffn2_input_fanout")
+        for group in range(ffn2_groups):
+            weight_load(ffn2_iovas[group], 0, ffn2_k_rows * 4,
+                        token=token_index, purpose="ffn2_group_weights")
+            compute_group(0, ffn2_k_rows, 4, FFN2_OUT_BASE, group * 4,
+                          token=token_index, purpose="ffn2_group")
+
+        emit("residual_add", 0x0A, 0, width,
+             ((DESCRIPTOR_V2_SPACE_LOCAL, NORM1_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, FFN2_OUT_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, RESIDUAL2_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             token=token_index, purpose="ffn_residual")
+        input_load(gamma_ffn_iova, GAMMA_BASE, 2, token=token_index, purpose="ffn_gamma")
+        emit("rmsnorm", 0x05, 0, width,
+             ((DESCRIPTOR_V2_SPACE_LOCAL, RESIDUAL2_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, GAMMA_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, NORM2_BASE),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             token=token_index, purpose="ffn_rmsnorm")
+        emit("output_writeback", 0x08, 0, 2,
+             ((DESCRIPTOR_V2_SPACE_LOCAL, NORM2_BASE),
+              (DESCRIPTOR_V2_SPACE_IOVA, output_iova_base + token_index * 8),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0),
+              (DESCRIPTOR_V2_SPACE_LOCAL, 0)),
+             token=token_index, bytes=8, final_output=True)
+
+    # Verify all descriptors are self-consistent and no host intermediate/KV
+    # opcode has been introduced by a helper or future edit.
+    for record in program:
+        decode_descriptor_v2(record["descriptor"])
+    if any(record["opcode"] not in (0x01, 0x03, 0x02, 0x05, 0x06, 0x08,
+                                    0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E)
+           for record in program):
+        raise AssertionError("M8 program contains an opcode outside the local execution contract")
+    if sum(record["opcode"] == 0x08 for record in program) != sequence:
+        raise AssertionError("M8 program must write back exactly one final output per token")
+
+    bank1_liveness = (
+        {"phase": "QKV projection", "live_bytes": 128 + 32 + 128},
+        {"phase": "causal QK/Softmax/context", "live_bytes": 128 + 128 + 128},
+        {"phase": "FFN1", "live_bytes": 128 + 32 + 128 + 128},
+        {"phase": "FFN2", "live_bytes": 128 + ffn2_k_rows * 16 + hidden_words * 4 + 128},
+    )
+    bank1_scratch_peak_bytes = max(item["live_bytes"] for item in bank1_liveness)
+    if bank1_scratch_peak_bytes > BANK1_WORKING_BYTES:
+        raise ValueError("compiled M8 phase liveness exceeds the 1-KiB Bank-1 allocation")
+
+    bank0_qkv_resident = 3 * 128
+    bank0_ffn1_group = ffn1_k_rows * 16
+    bank0_ffn2_group = ffn2_k_rows * 16
+    bank0_weight_peak_bytes = max(bank0_qkv_resident, bank0_ffn1_group, bank0_ffn2_group)
+    if bank0_weight_peak_bytes > BANK0_WEIGHT_BYTES:
+        raise ValueError("compiled M8 resident Bank-0 weight window exceeds 576 bytes")
+
+    kv_cache_bytes = sequence * 16
+    if kv_cache_bytes > 2 * KV_PLANE_BYTES:
+        raise ValueError("compiled M8 K/V cache exceeds Bank-2/Bank-3 capacity")
+    working_set_bytes = bank0_weight_peak_bytes + bank1_scratch_peak_bytes + kv_cache_bytes
+    if working_set_bytes > TOTAL_LOCAL_BYTES:
+        raise ValueError("compiled M8 local working set exceeds total on-chip SRAM")
+
+    weight_ingress_bytes_per_token = 3 * 128 + ffn1_groups * ffn1_k_rows * 16 + ffn2_groups * ffn2_k_rows * 16
+    input_ingress_bytes_per_token = 8 + 16 + 8 + 16 + 16 + 8
+    host_boundary_plan = {
+        "weight_ingress_bytes": sequence * weight_ingress_bytes_per_token,
+        "input_token_and_parameter_ingress_bytes": sequence * input_ingress_bytes_per_token + 4,
+        "final_output_egress_bytes": sequence * 8,
+        "forbidden_intermediate_bytes": 0,
+        "forbidden_kv_bytes": 0,
+        "zero_spill": True,
+        "note": "planned descriptor traffic; top-level handshake counters must independently assert both forbidden counters remain zero",
+    }
+
+    bank1_init = tuple((address >> 2, 0)
+                       for address in range(ZERO_BASE, ZERO_BASE + 128, 4))
+    expected_output_words = tuple(
+        (pack_int4(row[:8]), pack_int4(row[8:16]))
+        for row in reference["output"]
+    )
+    return {
+        "schema": "orcus-m8-block-descriptor-program-v2",
+        "compiler_revision": "M11.5 / Rev 1.5.7",
+        "shape": {"sequence": sequence, "d_model": width,
+                  "heads": block.num_heads, "head_dim": width // block.num_heads,
+                  "ffn_hidden": hidden},
+        "descriptors": tuple(program),
+        "descriptor_words": tuple(record["descriptor"] for record in program),
+        "descriptor_count": len(program),
+        "descriptor_tag_base": tag_base,
+        "descriptor_tags_wrap": (tag_base + len(program) > 0x10000),
+        "bank0_init": (),
+        "bank1_init": bank1_init,
+        "bank1_layout": bank1_layout,
+        "bank1_allocation_bytes": BANK1_WORKING_BYTES,
+        "bank1_scratch_peak_bytes": bank1_scratch_peak_bytes,
+        "bank1_liveness": bank1_liveness,
+        "bank0_weight_peak_bytes": bank0_weight_peak_bytes,
+        "bank0_weight_total_bytes": sum(
+            ((len(matrix) + 3) // 4) * ((len(matrix[0]) + 7) // 8) * 16
+            for matrix in (block.q_weights, block.k_weights, block.v_weights,
+                           block.ffn1_weights, block.ffn2_weights)
+        ),
+        "kv_cache_bytes": kv_cache_bytes,
+        "resident_working_set_bytes": working_set_bytes,
+        "host_memory_words": tuple(sorted(host_memory_words.items())),
+        "host_iova_base": host_iova_base,
+        "host_iova_end": host_cursor,
+        "output_iova_base": output_iova_base,
+        "expected_output": tuple(tuple(row) for row in reference["output"]),
+        "expected_output_words": expected_output_words,
+        "expected_scores": local_reference["scores"],
+        "expected_probabilities": local_reference["probabilities"],
+        "expected_context": local_reference["context"],
+        "host_boundary_plan": host_boundary_plan,
+        "forbidden_intermediate_bytes": 0,
+        "forbidden_kv_bytes": 0,
+        "zero_spill": True,
+        "verification_status": "PENDING_LOCAL_EXECUTION",
+        "reference": reference,
+        "local_kv_reference": local_reference,
+    }

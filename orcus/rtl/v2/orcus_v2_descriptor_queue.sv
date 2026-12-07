@@ -57,7 +57,8 @@ module orcus_v2_descriptor_queue #(
     wire [19:0] bytes_packed_int4 = ((({4'd0,length} + 20'd7) >> 3) << 2);
     wire [19:0] bytes_context_values = {length,3'b000};
     wire [19:0] bytes_assemble_source = ((({15'd0,tile_mask} + {4'd0,length} + 20'd7) >> 3) << 2);
-    wire [19:0] bytes_assemble_destination = ((({12'd0,op_arg0} + {4'd0,length} + 20'd7) >> 3) << 2);\n    wire [19:0] bytes_context_output = ((({11'd0,context_feature_end} + 20'd7) >> 3) << 2);
+    wire [19:0] bytes_assemble_destination = ((({12'd0,op_arg0} + {4'd0,length} + 20'd7) >> 3) << 2);
+    wire [19:0] bytes_context_output = ((({11'd0,context_feature_end} + 20'd7) >> 3) << 2);
     wire [4:0] qk_feature_count = {1'b0,op_arg0[3:0]} + 5'd1;
     wire [4:0] qk_feature_end = {1'b0,op_arg0[7:4]} + qk_feature_count;
     wire [19:0] bytes_qk_scores = {length,2'b00};

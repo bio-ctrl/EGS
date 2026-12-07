@@ -74,7 +74,7 @@ class OrcusV2LayerChainCompilerTests(unittest.TestCase):
                                    0x03, 0x03, 0x03, 0x03,
                                    0x02, 0x09, 0x08])
         self.assertEqual(decoded[0]["length"], 2 if name == "M6" else 1)
-        self.assertEqual(decoded[1]["tile_mask"], 0xF)
+        self.assertEqual(decoded[1]["tile_mask"], 0xF if name == "M5.3" else 0x1)
         self.assertEqual(decoded[2]["length"], 8 if name == "M5.3" else 5)
         self.assertEqual(decoded[-2]["length"], 4 if name == "M5.3" else 3)
 

@@ -47,7 +47,7 @@ fi
 printf 'EGS ORCUS local validation\n'
 printf 'Commit: '; git rev-parse HEAD 2>/dev/null || printf 'unknown (source archive)\n'
 printf 'Python: '; python3 --version
-printf 'Icarus: '; iverilog -V 2>&1 | head -n 1
+printf 'Icarus: '; iverilog -V 2>&1 | sed -n '1p'
 printf 'Yosys: '; yosys -V
 for tool in "${optional_board_tools[@]}"; do
   if command -v "$tool" >/dev/null 2>&1; then

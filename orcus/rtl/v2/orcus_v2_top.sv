@@ -66,7 +66,18 @@ module orcus_v2_top (
     output wire         tile_ingress_last,
     output wire         ring_result_valid,
     input  wire         ring_result_ready,
-    output wire [79:0]  ring_result
+    output wire [79:0]  ring_result,
+
+    // Rev 1.5.3: saturating, handshake-derived host-boundary byte ledger.
+    output reg  [63:0]  host_dma_read_address_handshakes,
+    output reg  [63:0]  host_dma_read_bytes,
+    output reg  [63:0]  host_dma_write_address_handshakes,
+    output reg  [63:0]  host_dma_write_bytes,
+    output reg  [63:0]  host_initialization_preload_bytes,
+    output reg  [63:0]  host_final_output_egress_bytes,
+    output reg  [63:0]  host_forbidden_intermediate_bytes,
+    output reg  [63:0]  host_forbidden_kv_bytes,
+    output reg         host_traffic_counter_overflow
 );
     wire [319:0] engine_descriptor;
     wire sequencer_host_ready;
@@ -89,6 +100,71 @@ module orcus_v2_top (
     always @(posedge clk) begin
         if (rst) inference_started <= 1'b0;
         else if (host_valid && host_ready) inference_started <= 1'b1;
+    end
+
+    // Count only accepted ready/valid transfers. WEIGHT_LOAD reads are preload;
+    // OUTPUT_WRITEBACK writes are final egress. Any other DMA payload during
+    // descriptor execution is classified as forbidden intermediate traffic.
+    // The host KV counter is structurally zero: no host KV port exists.
+    always @(posedge clk) begin
+        if (rst) begin
+            host_dma_read_address_handshakes <= 64'd0;
+            host_dma_read_bytes <= 64'd0;
+            host_dma_write_address_handshakes <= 64'd0;
+            host_dma_write_bytes <= 64'd0;
+            host_initialization_preload_bytes <= 64'd0;
+            host_final_output_egress_bytes <= 64'd0;
+            host_forbidden_intermediate_bytes <= 64'd0;
+            host_forbidden_kv_bytes <= 64'd0;
+            host_traffic_counter_overflow <= 1'b0;
+        end else begin
+            if (dma_ar_valid && dma_ar_ready) begin
+                if (&host_dma_read_address_handshakes)
+                    host_traffic_counter_overflow <= 1'b1;
+                else
+                    host_dma_read_address_handshakes <= host_dma_read_address_handshakes + 1'b1;
+            end
+            if (dma_r_valid && dma_r_ready) begin
+                if (host_dma_read_bytes > 64'hffff_ffff_ffff_fffb)
+                    host_traffic_counter_overflow <= 1'b1;
+                else
+                    host_dma_read_bytes <= host_dma_read_bytes + 64'd4;
+                if (engine_descriptor[7:0] == 8'h01) begin
+                    if (host_initialization_preload_bytes > 64'hffff_ffff_ffff_fffb)
+                        host_traffic_counter_overflow <= 1'b1;
+                    else
+                        host_initialization_preload_bytes <= host_initialization_preload_bytes + 64'd4;
+                end else begin
+                    if (host_forbidden_intermediate_bytes > 64'hffff_ffff_ffff_fffb)
+                        host_traffic_counter_overflow <= 1'b1;
+                    else
+                        host_forbidden_intermediate_bytes <= host_forbidden_intermediate_bytes + 64'd4;
+                end
+            end
+            if (dma_aw_valid && dma_aw_ready) begin
+                if (&host_dma_write_address_handshakes)
+                    host_traffic_counter_overflow <= 1'b1;
+                else
+                    host_dma_write_address_handshakes <= host_dma_write_address_handshakes + 1'b1;
+            end
+            if (dma_w_valid && dma_w_ready) begin
+                if (host_dma_write_bytes > 64'hffff_ffff_ffff_fffb)
+                    host_traffic_counter_overflow <= 1'b1;
+                else
+                    host_dma_write_bytes <= host_dma_write_bytes + 64'd4;
+                if (engine_descriptor[7:0] == 8'h08) begin
+                    if (host_final_output_egress_bytes > 64'hffff_ffff_ffff_fffb)
+                        host_traffic_counter_overflow <= 1'b1;
+                    else
+                        host_final_output_egress_bytes <= host_final_output_egress_bytes + 64'd4;
+                end else begin
+                    if (host_forbidden_intermediate_bytes > 64'hffff_ffff_ffff_fffb)
+                        host_traffic_counter_overflow <= 1'b1;
+                    else
+                        host_forbidden_intermediate_bytes <= host_forbidden_intermediate_bytes + 64'd4;
+                end
+            end
+        end
     end
 
     wire weight_load_req, weight_load_ready, weight_load_done, weight_load_error;

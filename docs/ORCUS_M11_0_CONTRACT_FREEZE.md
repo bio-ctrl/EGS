@@ -748,3 +748,33 @@ Each proof publishes its exact top module, clock/reset assumptions, bounded dept
 ### 15.7 Revision status and compatibility
 
 Rev 1.5.3 is an owner-approved architectural contract amendment. Existing Rev 1.5.2 descriptor encodings and arithmetic primitives remain normative. Implementation is incomplete until the ring receiver is connected to Bank-1 write arbitration, complete layer/attention descriptor programs are generated and executed through the top-level sequencer, counters and SAT harnesses are integrated, and the full acceptance matrix passes. No full-workload, zero-spill, formal, synthesis, board or cloud-FPGA pass is claimed by this specification alone.
+
+
+## 16. Revision 1.5.4 owner-approved amendment — M8 input ingress and context assembly
+
+**Authority:** Owner architectural approval recorded 2026-12-06. This amendment is additive to Revision 1.5.3. It does not relax the prohibition on host transfer of intermediate activations or KV state.
+
+### 16.1 INPUT_TOKEN_LOAD (opcode 0x0C)
+
+- Opcode `0x0C` is `INPUT_TOKEN_LOAD`, a host-to-Bank-1 ingress operation for raw model input tokens only.
+- Slot 0 is the external IOVA source; slot 1 is the Bank-1 destination byte address. Slots 2 and 3 are zero.
+- Length is a count of 32-bit words. The transfer is bounded to Bank-1 [2048, 4096), aligned to four bytes, and cannot overlap a descriptor's active working-set spans.
+- `INPUT_TOKEN_LOAD` is the only post-initialization host-to-Bank-1 ingress operation. It is distinct from `WEIGHT_LOAD` (Bank 0) and `OUTPUT_WRITEBACK` (final output egress).
+- Add a dedicated saturating `host_allowed_input_ingress_bytes` counter. Increment it only for accepted DMA read-data handshakes while the active opcode is 0x0C. It is not included in, and must not be conflated with, `host_forbidden_intermediate_bytes` or `host_forbidden_kv_bytes`.
+- The raw input ingress counter is an allowed-input receipt, not a zero-spill exemption for any later intermediate or KV transfer. Intermediate activation and KV host traffic remain forbidden and must remain exactly zero at sequence length 256.
+- A descriptor program must schedule input loads in bounded tiles so Bank-1 retains space for scores, masks, probabilities, query/context and FFN working data. It must not assume that the full 256-token input tensor and the working set coexist in Bank 1.
+
+### 16.2 ATTENTION_CONTEXT_MIX feature-offset semantics
+
+- For opcode `0x0B`, `op_arg0[3:0]` encodes feature_count minus one; `op_arg0[7:4]` and `op_arg1` together encode the four-bit feature_offset.
+- V-row feature lane `i` is selected from Bank-3 lane `feature_offset + i`.
+- The resulting INT4 context values are placed at global feature indices `feature_offset + i` in the contiguous Bank-1 context vector.
+- Context output assembly is a Bank-1 read-modify-write: read the destination 32-bit word, replace only nibbles belonging to this head's feature interval, preserve all other nibbles, then write the merged word. Head descriptors must execute serially against the same context vector; the second head must preserve the first head's lanes.
+- Descriptor queue validation computes the context output span through `feature_offset + feature_count`, not feature_count alone. The full resulting context vector must fit in Bank 1 and must not overlap the probability, QK-score, K/V scratch or other live spans.
+- A multi-head context vector is not accepted as complete until every head's feature interval has been assembled. Subsequent RESIDUAL_ADD_INT4 and RMSNORM descriptors consume the contiguous merged vector.
+
+### 16.3 Acceptance and evidence
+
+- M8 top-level acceptance requires closed-loop descriptor execution at sequence lengths 10, 64 and 256; exact comparison with the local-KV integer golden; and zero `host_forbidden_intermediate_bytes` and `host_forbidden_kv_bytes` at every sequence length, especially 256.
+- The dedicated allowed-input ingress counter must equal the actual accepted raw-input DMA read-data bytes; it must not be used as a proxy for, or added to, either forbidden counter.
+- All unexecuted Python, Icarus, Yosys, synthesis, place-and-route and board checks remain `PENDING_LOCAL_EXECUTION`. Source-level implementation or authored testbenches are not execution receipts.

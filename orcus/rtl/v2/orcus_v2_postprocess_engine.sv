@@ -226,7 +226,9 @@ module orcus_v2_postprocess_engine (
             wr_data[96 +: 32] = output_word_q;
         end else if ((state == ST_CONTEXT_WRITE) || (state == ST_ASM_WRITE)) begin
             wr_req[3] = 1'b1;
-            wr_addr[27 +: 9] = source2_base_q + word_index_q;
+            wr_addr[27 +: 9] = (state == ST_ASM_WRITE) ?
+                (source2_base_q + ((asm_destination_offset_q + asm_feature_index_q) >> 3)) :
+                (source2_base_q + word_index_q);
             wr_data[96 +: 32] = context_merged_word_q;
         end
     end

@@ -1771,6 +1771,12 @@ def compile_m8_block_descriptors_v2(
 
     bank1_init = tuple((address >> 2, 0)
                        for address in range(ZERO_BASE, ZERO_BASE + 128, 4))
+    output_iova_end = output_iova_base + sequence * 8
+    if output_iova_end >= (1 << DESCRIPTOR_V2_ADDRESS_BITS):
+        raise ValueError("final output IOVA range exceeds the 62-bit descriptor address space")
+    if host_iova_base < output_iova_end and output_iova_base < host_cursor:
+        raise ValueError("host input/weight image overlaps final output IOVA range")
+
     expected_output_words = tuple(
         (pack_int4(row[:8]), pack_int4(row[8:16]))
         for row in reference["output"]
@@ -1789,7 +1795,7 @@ def compile_m8_block_descriptors_v2(
         "bank0_init": (),
         "bank1_init": bank1_init,
         "bank1_layout": bank1_layout,
-        "bank1_allocation_bytes": BANK1_WORKING_BYTES,
+        "bank1_allocation_bytes": M8_BANK1_WORKING_BYTES,
         "bank1_scratch_peak_bytes": bank1_scratch_peak_bytes,
         "bank1_liveness": bank1_liveness,
         "bank0_weight_peak_bytes": bank0_weight_peak_bytes,

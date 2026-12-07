@@ -385,7 +385,7 @@ DESCRIPTOR_V2_SPACE_LOCAL = 0b00
 DESCRIPTOR_V2_SPACE_IOVA = 0b01
 DESCRIPTOR_V2_SPACE_MMIO = 0b10
 DESCRIPTOR_V2_SPACE_INVALID = 0b11
-DESCRIPTOR_V2_OPCODE_SET = tuple(range(0x01, 0x0C))
+DESCRIPTOR_V2_OPCODE_SET = tuple(range(0x01, 0x0D))
 LOCAL_REGIONS_V2 = {
     "weights": (0, 576),
     "working": (2048, 4096),
@@ -569,6 +569,13 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
         output = local(2, size, LOCAL_REGIONS_V2["working"])
         require_unused(3)
         _v2_nonoverlap(((left, left + size), (right, right + size), (output, output + size)))
+    elif opcode == 0x0C:  # INPUT_TOKEN_LOAD
+        if tile_mask or op_arg0 or op_arg1 or length > 512:
+            raise ValueError("INPUT_TOKEN_LOAD scalar/tile/length rule violated")
+        source = require_slot(0, DESCRIPTOR_V2_SPACE_IOVA)
+        _v2_iova_span(source, length * 4)
+        destination = local(1, length * 4, LOCAL_REGIONS_V2["working"])
+        require_unused(2, 3)
     elif opcode == 0x0B:  # ATTENTION_CONTEXT_MIX
         feature_offset = (flags << 1) | op_arg1
         if (tile_mask or not 1 <= op_arg0 <= 16 or length > 256
@@ -579,7 +586,7 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
         values = local(1, length * 8, LOCAL_REGIONS_V2["kv_v"])
         if values & 0x7:
             raise ValueError("ATTENTION_CONTEXT_MIX V-cache row base must be 8-byte aligned")
-        output_bytes = ((op_arg0 + 7) // 8) * 4
+        output_bytes = ((feature_offset + op_arg0 + 7) // 8) * 4
         output = local(2, output_bytes, LOCAL_REGIONS_V2["working"])
         require_unused(3)
         _v2_nonoverlap(((probabilities, probabilities + probability_bytes),

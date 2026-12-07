@@ -9,7 +9,7 @@ module orcus_v2_sequencer #(
     parameter [255:0] OPCODE_ALLOW_MASK =
         ((256'd1 << 1) | (256'd1 << 2) | (256'd1 << 3) | (256'd1 << 4) |
          (256'd1 << 5) | (256'd1 << 6) | (256'd1 << 7) | (256'd1 << 8) |
-         (256'd1 << 9) | (256'd1 << 10) | (256'd1 << 11))
+         (256'd1 << 9) | (256'd1 << 10) | (256'd1 << 11) | (256'd1 << 12))
 ) (
     input  wire         clk,
     input  wire         rst,
@@ -21,9 +21,13 @@ module orcus_v2_sequencer #(
 
     output wire [319:0] engine_descriptor,
     output wire         weight_load_req,
+    output wire         input_token_load_req,
     input  wire         weight_load_ready,
     input  wire         weight_load_done,
     input  wire         weight_load_error,
+    input  wire         input_token_load_ready,
+    input  wire         input_token_load_done,
+    input  wire         input_token_load_error,
     output wire         compute_req,
     input  wire         compute_ready,
     input  wire         compute_done,
@@ -95,6 +99,7 @@ module orcus_v2_sequencer #(
     localparam [7:0] OP_REQUANTIZE_INT4 = 8'h09;
     localparam [7:0] OP_RESIDUAL_ADD_INT4 = 8'h0A;
     localparam [7:0] OP_ATTENTION_CONTEXT_MIX = 8'h0B;
+    localparam [7:0] OP_INPUT_TOKEN_LOAD = 8'h0C;
 
     reg [3:0] state;
     reg [319:0] active_descriptor;
@@ -142,6 +147,11 @@ module orcus_v2_sequencer #(
                 selected_ready = weight_load_ready;
                 selected_done = weight_load_done;
                 selected_error = weight_load_error;
+            end
+            OP_INPUT_TOKEN_LOAD: begin
+                selected_ready = input_token_load_ready;
+                selected_done = input_token_load_done;
+                selected_error = input_token_load_error;
             end
             OP_COMPUTE: begin
                 selected_ready = compute_ready;
@@ -194,6 +204,7 @@ module orcus_v2_sequencer #(
     assign host_ready = queue_host_ready && host_accept_enable;
     assign engine_descriptor = active_descriptor;
     assign weight_load_req = (state == ST_ISSUE) && (active_opcode == OP_WEIGHT_LOAD);
+    assign input_token_load_req = (state == ST_ISSUE) && (active_opcode == OP_INPUT_TOKEN_LOAD);
     assign compute_req = (state == ST_ISSUE) && (active_opcode == OP_COMPUTE);
     assign ring_transfer_req = (state == ST_ISSUE) && (active_opcode == OP_RING_TRANSFER);
     assign softmax_req = (state == ST_ISSUE) && (active_opcode == OP_SOFTMAX);

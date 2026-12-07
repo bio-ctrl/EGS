@@ -66,6 +66,7 @@ run_step "Rev 1.5.3 M5.3/M6 descriptor compiler and top-level chained Icarus reg
 run_step "M8 local Bank-2/Bank-3 KV golden matrix (seq 10/64/256)" python3 -m unittest discover -s tests -p 'test_orcus_v2_m8_local_kv.py' -v
 run_step "Rev 1.5.4 input ingress and multi-head context descriptor contract" python3 -m unittest discover -s tests -p 'test_orcus_v2_rev154_contract.py' -v
 run_step "Rev 1.5.5 standalone Bank-1 INT4 feature assembly Icarus regression" python3 -m unittest discover -s tests -p 'test_orcus_v2_int4_assembler.py' -v
+run_step "Rev 1.5.6 causal all-valid in-place SOFTMAX reuse regression" python3 -m unittest discover -s tests -p 'test_orcus_v2_softmax_reuse.py' -v
 run_step "All M10 unit tests" python3 -m unittest discover -s tests -p 'test_m10*.py' -v
 run_step "All ORCUS v2 golden and RTL tests (includes direct and top-level QK 256-key tests)" python3 -m unittest discover -s tests -p 'test_orcus_v2*.py' -v
 

@@ -56,7 +56,12 @@ module orcus_v2_postprocess_engine (
     localparam [4:0] ST_CONTEXT_FINALIZE = 5'd18;
     localparam [4:0] ST_CONTEXT_WRITE    = 5'd19;
     localparam [4:0] ST_CONTEXT_OLD_REQ = 5'd20;
-    localparam [4:0] ST_CONTEXT_OLD_CAP = 5'd21;\n    localparam [4:0] ST_ASM_SRC_REQ = 5'd22;\n    localparam [4:0] ST_ASM_SRC_CAP = 5'd23;\n    localparam [4:0] ST_ASM_DST_REQ = 5'd24;\n    localparam [4:0] ST_ASM_DST_CAP = 5'd25;\n    localparam [4:0] ST_ASM_WRITE = 5'd26;
+    localparam [4:0] ST_CONTEXT_OLD_CAP = 5'd21;
+    localparam [4:0] ST_ASM_SRC_REQ = 5'd22;
+    localparam [4:0] ST_ASM_SRC_CAP = 5'd23;
+    localparam [4:0] ST_ASM_DST_REQ = 5'd24;
+    localparam [4:0] ST_ASM_DST_CAP = 5'd25;
+    localparam [4:0] ST_ASM_WRITE = 5'd26;
 
     reg [4:0] state;
     reg [7:0] opcode_q;
@@ -67,7 +72,10 @@ module orcus_v2_postprocess_engine (
     reg [7:0] vrow_base_q;
     reg [3:0] context_feature_offset_q;
     reg [31:0] context_old_word_q;
-    reg [31:0] context_merged_word_q;\n    reg [3:0] asm_source_offset_q, asm_destination_offset_q;\n    reg [4:0] asm_feature_index_q;\n    reg [3:0] asm_nibble_q;
+    reg [31:0] context_merged_word_q;
+    reg [3:0] asm_source_offset_q, asm_destination_offset_q;
+    reg [4:0] asm_feature_index_q;
+    reg [3:0] asm_nibble_q;
     reg [8:0] accumulator_index_q;
     reg [8:0] accumulator_issue_index_q;
     reg [8:0] accumulator_capture_index_q;
@@ -193,7 +201,8 @@ module orcus_v2_postprocess_engine (
         rd_addr = 108'd0;
         if ((state == ST_PARAM_REQ) || (state == ST_RES_LEFT_REQ) ||
             (state == ST_RES_RIGHT_REQ) || (state == ST_PROB_REQ) ||
-            ((state == ST_ACC_REQ) && (accumulator_issue_index_q < accumulator_group_end)) ||\n            (state == ST_ASM_SRC_REQ) || (state == ST_ASM_DST_REQ)) begin
+            ((state == ST_ACC_REQ) && (accumulator_issue_index_q < accumulator_group_end)) ||
+            (state == ST_ASM_SRC_REQ) || (state == ST_ASM_DST_REQ)) begin
             rd_req[5] = 1'b1;
             case (state)
                 ST_PARAM_REQ:     rd_addr[45 +: 9] = source1_base_q + parameter_index_q;
@@ -201,7 +210,9 @@ module orcus_v2_postprocess_engine (
                 ST_RES_LEFT_REQ:  rd_addr[45 +: 9] = source0_base_q + word_index_q;
                 ST_RES_RIGHT_REQ: rd_addr[45 +: 9] = source1_base_q + word_index_q;
                 ST_PROB_REQ:      rd_addr[45 +: 9] = source0_base_q + probability_word_index_q;
-                ST_CONTEXT_OLD_REQ: rd_addr[45 +: 9] = source2_base_q + word_index_q;\n                ST_ASM_SRC_REQ: rd_addr[45 +: 9] = source0_base_q + ((asm_source_offset_q + asm_feature_index_q) >> 3);\n                ST_ASM_DST_REQ: rd_addr[45 +: 9] = source2_base_q + ((asm_destination_offset_q + asm_feature_index_q) >> 3);
+                ST_CONTEXT_OLD_REQ: rd_addr[45 +: 9] = source2_base_q + word_index_q;
+                ST_ASM_SRC_REQ: rd_addr[45 +: 9] = source0_base_q + ((asm_source_offset_q + asm_feature_index_q) >> 3);
+                ST_ASM_DST_REQ: rd_addr[45 +: 9] = source2_base_q + ((asm_destination_offset_q + asm_feature_index_q) >> 3);
                 default: ;
             endcase
         end
@@ -248,7 +259,11 @@ module orcus_v2_postprocess_engine (
             context_output_q <= 0;
             context_feature_offset_q <= 0;
             context_old_word_q <= 0;
-            context_merged_word_q <= 0;\n            asm_source_offset_q <= 0;\n            asm_destination_offset_q <= 0;\n            asm_feature_index_q <= 0;\n            asm_nibble_q <= 0;
+            context_merged_word_q <= 0;
+            asm_source_offset_q <= 0;
+            asm_destination_offset_q <= 0;
+            asm_feature_index_q <= 0;
+            asm_nibble_q <= 0;
             probability_sum_q <= 0;
             probability_error_q <= 0;
             done <= 0;
@@ -267,7 +282,9 @@ module orcus_v2_postprocess_engine (
                         length_q <= descriptor[35:20];
                         source0_base_q <= (descriptor[125:64] - 62'd2048) >> 2;
                         source1_base_q <= (descriptor[189:128] - 62'd2048) >> 2;
-                        source2_base_q <= (descriptor[253:192] - 62'd2048) >> 2;\n                        if (descriptor[7:0] == 8'h0D)\n                            source2_base_q <= (descriptor[189:128] - 62'd2048) >> 2;
+                        source2_base_q <= (descriptor[253:192] - 62'd2048) >> 2;
+                        if (descriptor[7:0] == 8'h0D)
+                            source2_base_q <= (descriptor[189:128] - 62'd2048) >> 2;
                         accumulator_format_q <= descriptor[43:36];
                         feature_count_q <= descriptor[40:36];
                         accumulator_index_q <= 0;
@@ -286,14 +303,19 @@ module orcus_v2_postprocess_engine (
                         for (feature = 0; feature < 16; feature = feature + 1)
                             context_accumulator[feature] <= 0;
 
-                        context_feature_offset_q <= {descriptor[63:61], descriptor[44]};\n                        asm_source_offset_q <= descriptor[19:16];\n                        asm_destination_offset_q <= descriptor[39:36];\n                        asm_feature_index_q <= 0;
+                        context_feature_offset_q <= {descriptor[63:61], descriptor[44]};
+                        asm_source_offset_q <= descriptor[19:16];
+                        asm_destination_offset_q <= descriptor[39:36];
+                        asm_feature_index_q <= 0;
                         if (descriptor[7:0] == 8'h09) begin
                             output_words_q <= (descriptor[35:20] + 16'd7) >> 3;
                             state <= ST_PARAM_REQ;
                         end else if (descriptor[7:0] == 8'h0A) begin
                             output_words_q <= (descriptor[35:20] + 16'd7) >> 3;
                             state <= ST_RES_LEFT_REQ;
-                        end else if (descriptor[7:0] == 8'h0D) begin\n                            state <= ST_ASM_SRC_REQ;\n                        end else if (descriptor[7:0] == 8'h0B) begin
+                        end else if (descriptor[7:0] == 8'h0D) begin
+                            state <= ST_ASM_SRC_REQ;
+                        end else if (descriptor[7:0] == 8'h0B) begin
                             if (!vrow_range_valid) begin
                                 error <= 1'b1;
                                 state <= ST_IDLE;

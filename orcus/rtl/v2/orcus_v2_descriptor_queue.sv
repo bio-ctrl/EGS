@@ -138,9 +138,13 @@ module orcus_v2_descriptor_queue #(
                     ((tile_mask == 4'b0001) || (tile_mask == 4'b0010) ||
                      (tile_mask == 4'b0100) || (tile_mask == 4'b1000)) &&
                     (op_arg0 <= 3) && (length <= 256) &&
-                    (space0 == 2'b00) && slot1_zero && slot2_zero && slot3_zero &&
+                    (space0 == 2'b00) && (space1 == 2'b00) &&
+                    slot2_zero && slot3_zero &&
                     local_span(addr0, bytes_words, 14'd2048, 14'd4096) &&
-                    (!op_arg1 || (length == 4));
+                    (!op_arg1 || ((length == 4) && slot1_zero)) &&
+                    (slot1_zero ||
+                     (local_span(addr1, bytes_words, 14'd2048, 14'd4096) &&
+                      !spans_overlap(addr0, bytes_words, addr1, bytes_words)));
 
                 8'h04: semantic_valid =
                     (tile_mask == 0) && (op_arg0 == 0) && !op_arg1 &&

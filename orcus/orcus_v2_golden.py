@@ -810,8 +810,9 @@ class HostBoundaryCounters:
                                    inference_window: bool) -> None:
         self._add("dma_read_bytes", byte_count)
         if opcode == 0x01:
-            self._add("initialization_preload_bytes", byte_count)
             self._add("weight_ingress_bytes", byte_count)
+            if not inference_window:
+                self._add("initialization_preload_bytes", byte_count)
         elif opcode == 0x0C:
             self._add("input_token_ingress_bytes", byte_count)
         else:
@@ -1180,9 +1181,10 @@ def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[in
     Attn×V use the selected head feature slice. The arithmetic result is
     checked against the inherited M8 reference before it is returned.
 
-    This is a local-KV golden and storage-accounting model. It does not claim
-    that the current top-level RTL has the required token-input ingress or
-    head-context scatter/merge data path.
+    This is a local-KV golden and storage-accounting model, not top-level
+    execution evidence. The top-level RTL exposes INPUT_TOKEN_LOAD ingress,
+    ATTENTION_CONTEXT_MIX and INT4_FEATURE_ASSEMBLE; the Rev 1.5.7 compiler
+    and closed-loop Icarus matrix must validate their complete composition.
     """
     from orcus.transformer_block import validate_transformer
 
@@ -1309,10 +1311,10 @@ def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[in
     qkv_stage_bytes = ((width + 7) // 8) * 16
     ffn2_stage_bytes = ((hidden + 7) // 8) * 16
     qkv_scratch = 128 + qkv_stage_bytes + 128
-    qk_stream_scratch = 128 + 8 + 4 + probability_bytes + 128
-    context_scratch = 128 + probability_bytes + vector_bytes + 128
-    ffn1_scratch = 128 + qkv_stage_bytes + hidden_bytes + 128
-    ffn2_scratch = 128 + ffn2_stage_bytes + hidden_bytes + 128
+    qk_stream_scratch = 128 + 128 + 128
+    context_scratch = 128 + 128 + 128
+    ffn1_scratch = 128 + qkv_stage_bytes + 128 + 128
+    ffn2_scratch = 128 + ffn2_stage_bytes + 128 + 128
     bank1_scratch_peak_bytes = max(qkv_scratch, qk_stream_scratch,
                                    context_scratch, ffn1_scratch, ffn2_scratch)
     working_set_bytes = bank0_weight_bytes + bank1_scratch_peak_bytes + kv_cache_bytes
@@ -1360,7 +1362,7 @@ def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[in
         "resident_working_set_bytes": working_set_bytes,
         "capacity_bytes": TOTAL_LOCAL_BYTES,
         "allowed_input_ingress_bytes": sequence * (((width + 7) // 8) * 4),
-        "input_ingress_is_top_level_integrated": False,
+        "input_ingress_is_top_level_integrated": True,
     }
     result["host_boundary"] = {
         "forbidden_intermediate_bytes": host_boundary.forbidden_intermediate_activation_bytes,
@@ -1734,7 +1736,7 @@ def compile_m8_block_descriptors_v2(
         {"phase": "QKV projection", "live_bytes": 128 + 32 + 128},
         {"phase": "causal QK/Softmax/context", "live_bytes": 128 + 128 + 128},
         {"phase": "FFN1", "live_bytes": 128 + 32 + 128 + 128},
-        {"phase": "FFN2", "live_bytes": 128 + ffn2_k_rows * 16 + hidden_words * 4 + 128},
+        {"phase": "FFN2", "live_bytes": 128 + ffn2_k_rows * 16 + 128 + 128},
     )
     bank1_scratch_peak_bytes = max(item["live_bytes"] for item in bank1_liveness)
     if bank1_scratch_peak_bytes > BANK1_WORKING_BYTES:

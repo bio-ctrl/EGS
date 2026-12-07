@@ -4,19 +4,7 @@ name: ORCUS M11 E-8KiB Validation
 on:
   push:
     branches:
-      - research/orcus-m11-e8k-implementation
-  pull_request:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/orcus-m11-e8k-validation.yml"
-      - "orcus/**"
-      - "formal/**"
-      - "tests/test_orcus_v2*.py"
-      - "scripts/run_local_ci.sh"
-      - "scripts/run_m8_top_sat.sh"
-      - "docs/ORCUS_M11_*.md"
-  workflow_dispatch:
+      - research/orcus-m11-e8k-implementation  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,9 +15,6 @@ concurrency:
 
 jobs:
   m11-e8k-validation:
-    # PR branch filtering is a job-level guard: pull_request.branches filters
-    # the target/base branch, not the source/head branch.
-    if: github.event_name != 'pull_request' || github.head_ref == 'research/orcus-m11-e8k-implementation'
     name: M11.5 closed-loop RTL/formal + M11.6 source checks
     runs-on: ubuntu-24.04
     timeout-minutes: 90

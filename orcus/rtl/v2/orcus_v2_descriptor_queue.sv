@@ -5,7 +5,7 @@
  // A host submission is atomic on host_valid && host_ready. Invalid descriptors
  // are rejected before enqueue and cannot cause engine side effects.
 module orcus_v2_descriptor_queue #(
-    parameter [255:0] OPCODE_ALLOW_MASK = 256'h00000000000000000000000000003FFE
+    parameter [255:0] OPCODE_ALLOW_MASK = 256'h00000000000000000000000000007FFE
 ) (
     input  wire         clk,
     input  wire         rst,

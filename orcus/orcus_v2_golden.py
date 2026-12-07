@@ -119,12 +119,18 @@ def signed_wrap(value: int, bits: int) -> int:
     return raw - (1 << bits) if raw & (1 << (bits - 1)) else raw
 
 
-def integer_softmax_int4(scores: Sequence[int], allowed: Optional[Sequence[bool]] = None) -> tuple[int, ...]:
-    """Inherited M7/M8 Q0.12 exp recurrence and largest-remainder sum-7 quantizer."""
+def integer_softmax_int4(scores: Sequence[int], allowed: Optional[Sequence[bool]] = None,
+                        *, implicit_causal_all_valid: bool = False) -> tuple[int, ...]:
+    """Inherited M7/M8 integer softmax; implicit mode assumes QK_SCORE already
+    bounded scores to the committed causal prefix and therefore needs no mask.
+    """
+    if implicit_causal_all_valid and allowed is not None:
+        raise ValueError("implicit causal all-valid mode does not accept an external mask")
     values = tuple(scores)
     if not values or any(type(x) is not int for x in values):
         raise ValueError("softmax requires a nonempty integer score sequence")
-    mask = tuple(allowed) if allowed is not None else (True,) * len(values)
+    mask = ((True,) * len(values) if implicit_causal_all_valid else
+            (tuple(allowed) if allowed is not None else (True,) * len(values)))
     if len(mask) != len(values) or any(type(x) is not bool for x in mask) or not any(mask):
         raise ValueError("softmax mask must match scores and allow at least one key")
     maximum = max(value for value, keep in zip(values, mask) if keep)
@@ -535,17 +541,21 @@ def validate_descriptor_v2(opcode: int, tile_mask: int, length: int,
             local(1, length * 4, LOCAL_REGIONS_V2["working"])
             require_unused(2, 3)
     elif opcode == 0x04:  # SOFTMAX
-        if tile_mask or op_arg0 or op_arg1 or length > 256:
+        if tile_mask or op_arg0 or length > 256:
             raise ValueError("SOFTMAX scalar/tile/key-count rule violated")
         scores = local(0, length * 4, LOCAL_REGIONS_V2["working"])
-        mask_bytes = ((length + 31) // 32) * 4
-        mask = local(1, mask_bytes, LOCAL_REGIONS_V2["working"])
         output_bytes = ((length + 7) // 8) * 4
         output = local(2, output_bytes, LOCAL_REGIONS_V2["working"])
         require_unused(3)
-        _v2_nonoverlap(((scores, scores + length * 4),
-                        (mask, mask + mask_bytes),
-                        (output, output + output_bytes)))
+        if op_arg1 == 1:
+            if decoded[1] != (DESCRIPTOR_V2_SPACE_LOCAL, 0) or output != scores:
+                raise ValueError("causal all-valid SOFTMAX requires zero mask slot and exact in-place score/output base")
+        else:
+            mask_bytes = ((length + 31) // 32) * 4
+            mask = local(1, mask_bytes, LOCAL_REGIONS_V2["working"])
+            _v2_nonoverlap(((scores, scores + length * 4),
+                            (mask, mask + mask_bytes),
+                            (output, output + output_bytes)))
     elif opcode == 0x05:  # RMSNORM
         if tile_mask or op_arg0 or op_arg1 or length > 256:
             raise ValueError("RMSNORM scalar/tile/lane-count rule violated")

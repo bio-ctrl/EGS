@@ -45,7 +45,7 @@ module orcus_v2_descriptor_queue #(
     wire [61:0] addr2 = slot2[61:0];
     wire [61:0] addr3 = slot3[61:0];
 
-    wire opcode_known = (opcode >= 8'h01) && (opcode <= 8'h0D) &&
+    wire opcode_known = (opcode >= 8'h01) && (opcode <= 8'h0E) &&
                         OPCODE_ALLOW_MASK[opcode];
     wire slot3_zero = (slot3 == 64'd0);
     wire slot2_zero = (slot2 == 64'd0);
@@ -135,6 +135,20 @@ module orcus_v2_descriptor_queue #(
                      !spans_overlap(addr0, 20'd8, addr2, bytes_qk_scores) &&
                      !spans_overlap(addr0, 20'd8, addr3, 20'd4) &&
                      !spans_overlap(addr2, bytes_qk_scores, addr3, 20'd4));
+
+                8'h0E: semantic_valid =
+                    (tile_mask != 0) && op_arg1 && (length <= 256) &&
+                    (qk_feature_end <= 5'd16) && (space0 == 2'b00) &&
+                    (space1 == 2'b00) && (space2 == 2'b00) &&
+                    (space3 == 2'b00) &&
+                    local_span(addr0, 20'd8, 14'd2048, 14'd3072) &&
+                    local_span(addr1, bytes_context_values, 14'd4096, 14'd6144) &&
+                    (addr1[2:0] == 3'b000) &&
+                    local_span(addr2, bytes_packed_int4, 14'd2048, 14'd3072) &&
+                    local_span(addr3, 20'd4, 14'd2048, 14'd3072) &&
+                    !spans_overlap(addr0, 20'd8, addr2, bytes_packed_int4) &&
+                    !spans_overlap(addr0, 20'd8, addr3, 20'd4) &&
+                    !spans_overlap(addr2, bytes_packed_int4, addr3, 20'd4);
 
                 8'h03: semantic_valid =
                     ((tile_mask == 4'b0001) || (tile_mask == 4'b0010) ||

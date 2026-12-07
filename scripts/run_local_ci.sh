@@ -72,6 +72,8 @@ run_step "Rev 1.5.7 QK-to-SOFTMAX ready/valid stream and backpressure regression
 run_step "M8 Rev 1.5.7 descriptor compiler and 1-KiB liveness proof" python3 -m unittest discover -s tests -p 'test_orcus_v2_m8_compiler.py' -v
 run_step "M8 closed-loop top-level seq-10/64/256 zero-spill Icarus matrix" python3 -m unittest discover -s tests -p 'test_orcus_v2_m8_top_matrix.py' -v
 run_step "M8 integrated top-level bounded Yosys SAT invariants" bash scripts/run_m8_top_sat.sh
+run_step "M11.6 cloud benchmark receipt evidence tests" python3 -m unittest discover -s tests -p 'test_orcus_m11_6_cloud_fpga.py' -v
+run_step "M11.6 UART/build script syntax" bash -c "bash -n scripts/build_m11_6_ulx3s.sh && python3 -m py_compile scripts/orcus_m11_6_uart_inference.py benchmarks/orcus_m11_6_cloud_fpga.py"
 run_step "All M10 unit tests" python3 -m unittest discover -s tests -p 'test_m10*.py' -v
 run_step "All ORCUS v2 golden and RTL tests (includes direct and top-level QK 256-key tests)" python3 -m unittest discover -s tests -p 'test_orcus_v2*.py' -v
 

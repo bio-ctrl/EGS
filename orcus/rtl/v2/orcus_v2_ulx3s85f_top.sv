@@ -249,7 +249,7 @@ module orcus_v2_ulx3s85f_top (
 
             if (host_valid_q && host_ready) begin
                 host_valid_q <= 1'b0;
-                response_shift <= {72'd0,8'h81};
+                response_shift <= host_error ? {72'd0,8'he1} : {72'd0,8'h81};
                 response_count <= 1;
             end
             if (mem_write_pending) begin

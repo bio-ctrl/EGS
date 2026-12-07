@@ -212,7 +212,7 @@ class OrcusV2QKSoftmaxStreamTests(unittest.TestCase):
         self.assertEqual(decoded["length"], 256)
         with self.assertRaises(ValueError):
             encode_descriptor_v2(0x0E, 1, 256,
-                ((0, 2048), (0, 4096), (0, 2060), (0, 2056)),
+                ((0, 2048), (0, 4096), (0, 2056), (0, 2056)),
                 op_arg0=0x54, op_arg1=1)
         with self.assertRaises(ValueError):
             encode_descriptor_v2(0x0E, 1, 256,

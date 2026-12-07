@@ -11,6 +11,7 @@ from orcus.transformer_block import (
 )
 from orcus.orcus_v2_golden import (
     BANK_BYTES, BANK_COUNT, BANK_WORDS, BANK1_WORKING_BYTES, TOTAL_LOCAL_BYTES,
+    HostBoundaryCounters, execute_int4_layer_chain,
     FourBankLocalSRAM, SameAddressCollisionError, WorkingSet,
     candidate_e_working_set, check_candidate_e_capacity, dot_int4,
     integer_softmax_int4, kv_bytes_for_sequence, m4_dot_width,
@@ -403,6 +404,43 @@ class OrcusV2GoldenTests(unittest.TestCase):
                     encode_descriptor_v2(opcode, mask, length, slots,
                                           op_arg0=arg0, op_arg1=arg1)
 
+
+    def test_rev153_layer_chain_returns_each_requantized_intermediate(self):
+        layers = (
+            (((1, 2), (3, -1)), 1, 0, False),
+            (((1, 1), (-1, 2)), 1, 0, False),
+        )
+        self.assertEqual(execute_int4_layer_chain((1, -2), layers),
+                         ((-3, 5), (2, 7)))
+        with self.assertRaises(ValueError):
+            execute_int4_layer_chain((1, 2), ())
+
+    def test_rev153_host_boundary_counters_are_handshake_based_and_zero_spill_aware(self):
+        counters = HostBoundaryCounters()
+        counters.record_read_address_handshake()
+        counters.record_read_data_handshake(16, opcode=0x01, inference_window=False)
+        counters.record_write_address_handshake()
+        counters.record_write_data_handshake(8, opcode=0x08, inference_window=True)
+        counters.record_forbidden_kv_handshake(64)
+        self.assertEqual(counters.dma_read_address_handshakes, 1)
+        self.assertEqual(counters.dma_read_bytes, 16)
+        self.assertEqual(counters.initialization_preload_bytes, 16)
+        self.assertEqual(counters.dma_write_address_handshakes, 1)
+        self.assertEqual(counters.dma_write_bytes, 8)
+        self.assertEqual(counters.final_output_egress_bytes, 8)
+        self.assertEqual(counters.forbidden_kv_bytes, 64)
+        self.assertFalse(counters.zero_spill)
+
+    def test_rev153_forbidden_dma_intermediate_and_counter_saturation(self):
+        counters = HostBoundaryCounters()
+        counters.record_read_data_handshake(4, opcode=0x02, inference_window=True)
+        self.assertEqual(counters.forbidden_intermediate_activation_bytes, 4)
+        self.assertFalse(counters.zero_spill)
+        counters._add("dma_read_bytes", HostBoundaryCounters.MAX_U64)
+        counters._add("dma_read_bytes", 1)
+        self.assertEqual(counters.dma_read_bytes, HostBoundaryCounters.MAX_U64)
+        self.assertTrue(counters.overflow)
+        self.assertFalse(counters.zero_spill)
 
 
 if __name__ == "__main__":

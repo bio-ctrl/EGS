@@ -30,7 +30,13 @@ module orcus_v2_qk_score_engine (
     input  wire         krow_ready,
     input  wire         krow_valid,
     input  wire [63:0]  krow_data,
-    input  wire         krow_range_valid
+    input  wire         krow_range_valid,
+    output wire         score_stream_valid,
+    input  wire         score_stream_ready,
+    output wire [31:0]  score_stream_data,
+    output wire         score_stream_last,
+    input  wire         softmax_done,
+    input  wire         softmax_error
 );
     localparam [3:0] ST_IDLE         = 4'd0;
     localparam [3:0] ST_QUERY0_REQ   = 4'd1;
@@ -46,6 +52,7 @@ module orcus_v2_qk_score_engine (
     localparam [3:0] ST_DONE         = 4'd11;
 
     reg [3:0] state;
+    reg stream_mode_q;
     reg [8:0] key_count_q;
     reg [3:0] feature_offset_q;
     reg [4:0] feature_count_q;
@@ -64,13 +71,17 @@ module orcus_v2_qk_score_engine (
     reg fifo_rd_ptr;
     reg [1:0] fifo_count;
 
-    wire score_pop = (fifo_count != 0) && wr_grant[3];
+    wire score_pop = (fifo_count != 0) && (stream_mode_q ? score_stream_ready : wr_grant[3]);
     wire [2:0] fifo_count_after = {1'b0,fifo_count} +
                                   (krow_valid ? 3'd1 : 3'd0) -
                                   (score_pop ? 3'd1 : 3'd0);
     wire score_can_issue = (fifo_count_after < 3'd2);
 
+    wire stream_descriptor = (descriptor[7:0] == 8'h0E);
     assign cmd_ready = (state == ST_IDLE);
+    assign score_stream_valid = stream_mode_q && (fifo_count != 0);
+    assign score_stream_data = score_fifo[fifo_rd_ptr];
+    assign score_stream_last = score_stream_valid && (score_write_count_q + 1'b1 == key_count_q);
     assign krow_lock_req = (state == ST_LOCK_WAIT);
     assign krow_lock_release = (state == ST_RELEASE);
     assign krow_req = (state == ST_STREAM) &&
@@ -157,7 +168,7 @@ module orcus_v2_qk_score_engine (
         wr_req = 8'd0;
         wr_addr = 72'd0;
         wr_data = 256'd0;
-        if (fifo_count != 0) begin
+        if ((fifo_count != 0) && !stream_mode_q) begin
             wr_req[3] = 1'b1; // Bank-1 legacy write client 1.
             wr_addr[27 +: 9] = score_base_word_q + score_write_count_q;
             wr_data[96 +: 32] = score_fifo[fifo_rd_ptr];
@@ -167,6 +178,7 @@ module orcus_v2_qk_score_engine (
     always @(posedge clk) begin
         if (rst) begin
             state <= ST_IDLE;
+            stream_mode_q <= 1'b0;
             key_count_q <= 0;
             feature_offset_q <= 0;
             feature_count_q <= 0;
@@ -211,7 +223,7 @@ module orcus_v2_qk_score_engine (
                 ST_IDLE: begin
                     if (cmd_valid) begin
                         completed_units <= 0;
-                        if ((descriptor[7:0] != 8'h02) ||
+                        if (((descriptor[7:0] != 8'h02) && (descriptor[7:0] != 8'h0E)) ||
                             (descriptor[15:8] != 8'd2) ||
                             (descriptor[44] != 1'b1) ||
                             (descriptor[63:61] != 3'b000) ||
@@ -225,19 +237,21 @@ module orcus_v2_qk_score_engine (
                             (descriptor[255:254] != 2'b00) ||
                             (descriptor[319:318] != 2'b00) ||
                             (descriptor[125:64] < 2048) ||
-                            (({1'b0,descriptor[125:64]} + 63'd8) > 63'd4096) ||
+                            (({1'b0,descriptor[125:64]} + 63'd8) > (stream_descriptor ? 63'd3072 : 63'd4096)) ||
                             (descriptor[189:128] < 4096) ||
                             (({1'b0,descriptor[189:128]} +
                               ({47'd0,descriptor[35:20]} << 3)) > 63'd6144) ||
                             (descriptor[130:128] != 3'b000) ||
                             (descriptor[253:192] < 2048) ||
                             (({1'b0,descriptor[253:192]} +
-                              ({47'd0,descriptor[35:20]} << 2)) > 63'd4096) ||
+                              (stream_descriptor ? ((({54'd0,descriptor[35:20]} + 63'd7) >> 3) << 2) : ({47'd0,descriptor[35:20]} << 2))) >
+                             (stream_descriptor ? 63'd3072 : 63'd4096)) ||
                             (descriptor[317:256] < 2048) ||
-                            (({1'b0,descriptor[317:256]} + 63'd4) > 63'd4096)) begin
+                            (({1'b0,descriptor[317:256]} + 63'd4) > (stream_descriptor ? 63'd3072 : 63'd4096))) begin
                             error <= 1'b1;
                             state <= ST_IDLE;
                         end else begin
+                            stream_mode_q <= stream_descriptor;
                             key_count_q <= descriptor[35:20];
                             feature_offset_q <= descriptor[43:40];
                             feature_count_q <= {1'b0,descriptor[39:36]} + 5'd1;
@@ -318,8 +332,14 @@ module orcus_v2_qk_score_engine (
                 end
 
                 ST_DRAIN: begin
-                    if ((fifo_count == 0) && !krow_valid)
+                    if (stream_mode_q && softmax_error) begin
+                        error <= 1'b1;
+                        fifo_count <= 0;
                         state <= ST_RELEASE;
+                    end else if ((fifo_count == 0) && !krow_valid &&
+                                 (!stream_mode_q || softmax_done)) begin
+                        state <= ST_RELEASE;
+                    end
                 end
 
                 ST_RELEASE: state <= ST_DONE;

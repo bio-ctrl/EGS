@@ -337,8 +337,9 @@ module orcus_v2_sequencer #(
                     ST_VALIDATE: begin
                         if ((active_version != 8'd2) ||
                             (active_opcode < OP_WEIGHT_LOAD) ||
-                            (active_opcode > OP_ATTENTION_CONTEXT_MIX) ||
-                            (active_length == 0) || (active_flags != 0)) begin
+                            (active_opcode > OP_INPUT_TOKEN_LOAD) ||
+                            (active_length == 0) ||
+                            ((active_flags != 0) && (active_opcode != OP_ATTENTION_CONTEXT_MIX))) begin
                             pending_completion_record <= {
                                 3'd0, 2'd0, 11'd0, 16'd0,
                                 6'd6, 2'd1, active_opcode, active_tag
@@ -393,6 +394,7 @@ module orcus_v2_sequencer #(
                             pending_completion_record <= {
                                 3'd0, 2'd0, 11'd0, engine_completed_units,
                                 ((active_opcode == OP_WEIGHT_LOAD) ||
+                                 (active_opcode == OP_INPUT_TOKEN_LOAD) ||
                                  (active_opcode == OP_OUTPUT_WRITEBACK)) ? 6'd4 : 6'd5,
                                 2'd2, active_opcode, active_tag
                             };

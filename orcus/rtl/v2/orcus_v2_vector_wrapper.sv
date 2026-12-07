@@ -146,7 +146,7 @@ module orcus_v2_vector_wrapper (
         (stream_k_end <= 64'd6144) &&
         (slot2_addr[1:0] == 0) && (slot2_addr >= 64'd2048) &&
         (stream_output_end <= 64'd3072) &&
-        (descriptor[319:318] == 2'b00) &&
+        (descriptor[319:318] == 2'b00) && (descriptor[257:256] == 2'b00) &&
         ({2'b00,descriptor[317:256]} >= 64'd2048) &&
         (stream_control_end <= 64'd3072) &&
         ((stream_query_end <= slot2_addr) || (stream_output_end <= slot0_addr)) &&

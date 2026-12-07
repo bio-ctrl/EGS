@@ -60,9 +60,11 @@ class M8DescriptorCompilerTests(unittest.TestCase):
                 self.assertEqual(compiled["host_boundary_plan"]["forbidden_kv_bytes"], 0)
                 self.assertEqual(sum(r["opcode"] == 0x06 for r in records), sequence)
                 self.assertEqual(sum(r["opcode"] == 0x08 for r in records), sequence)
-                self.assertEqual(sum(r["opcode"] == 0x0E for r in records),
-                                 2 * (sequence * (sequence + 1) // 2))
-                self.assertEqual(sum(r["opcode"] == 0x0B for r in records),
+                qk_records = [r for r in records if r["opcode"] == 0x0E]
+                context_records = [r for r in records if r["opcode"] == 0x0B]
+                self.assertEqual(len(qk_records), 2 * sequence)
+                self.assertEqual(len(context_records), 2 * sequence)
+                self.assertEqual(sum(r["causal_prefix"] for r in qk_records),
                                  2 * (sequence * (sequence + 1) // 2))
                 for record in records:
                     decoded = decode_descriptor_v2(record["descriptor"])

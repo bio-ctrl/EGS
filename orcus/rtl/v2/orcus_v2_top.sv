@@ -17,8 +17,8 @@ module orcus_v2_top (
     input  wire [319:0] host_descriptor,
     output wire         host_error,
 
-    // Initialization-only SRAM write aperture. It is permanently locked after
-    // the first accepted descriptor; no host KV/activation access exists in-run.
+    // Initialization-only SRAM write aperture. INPUT_TOKEN_LOAD is the only
+    // descriptor-driven in-run input path into Bank 1; intermediate/KV egress is forbidden.
     input  wire         init_enable,
     input  wire         init_valid,
     output wire         init_ready,
@@ -74,6 +74,7 @@ module orcus_v2_top (
     output reg  [63:0]  host_dma_write_address_handshakes,
     output reg  [63:0]  host_dma_write_bytes,
     output reg  [63:0]  host_initialization_preload_bytes,
+    output reg  [63:0]  host_allowed_input_ingress_bytes,
     output reg  [63:0]  host_final_output_egress_bytes,
     output reg  [63:0]  host_forbidden_intermediate_bytes,
     output reg  [63:0]  host_forbidden_kv_bytes,
@@ -113,6 +114,7 @@ module orcus_v2_top (
             host_dma_write_address_handshakes <= 64'd0;
             host_dma_write_bytes <= 64'd0;
             host_initialization_preload_bytes <= 64'd0;
+            host_allowed_input_ingress_bytes <= 64'd0;
             host_final_output_egress_bytes <= 64'd0;
             host_forbidden_intermediate_bytes <= 64'd0;
             host_forbidden_kv_bytes <= 64'd0;
@@ -134,6 +136,11 @@ module orcus_v2_top (
                         host_traffic_counter_overflow <= 1'b1;
                     else
                         host_initialization_preload_bytes <= host_initialization_preload_bytes + 64'd4;
+                end else if (engine_descriptor[7:0] == 8'h0C) begin
+                    if (host_allowed_input_ingress_bytes > 64'hffff_ffff_ffff_fffb)
+                        host_traffic_counter_overflow <= 1'b1;
+                    else
+                        host_allowed_input_ingress_bytes <= host_allowed_input_ingress_bytes + 64'd4;
                 end else begin
                     if (host_forbidden_intermediate_bytes > 64'hffff_ffff_ffff_fffb)
                         host_traffic_counter_overflow <= 1'b1;
@@ -168,6 +175,7 @@ module orcus_v2_top (
     end
 
     wire weight_load_req, weight_load_ready, weight_load_done, weight_load_error;
+    wire input_token_load_req, input_token_load_ready, input_token_load_done, input_token_load_error;
     wire compute_req, compute_ready, compute_done, compute_error;
     wire ring_transfer_req, ring_transfer_ready, ring_transfer_done, ring_transfer_error;
     wire softmax_req, softmax_ready, softmax_done, softmax_error;
@@ -216,6 +224,10 @@ module orcus_v2_top (
         .engine_descriptor(engine_descriptor),
         .weight_load_req(weight_load_req), .weight_load_ready(weight_load_ready),
         .weight_load_done(weight_load_done), .weight_load_error(weight_load_error),
+        .input_token_load_req(input_token_load_req),
+        .input_token_load_ready(input_token_load_ready),
+        .input_token_load_done(input_token_load_done),
+        .input_token_load_error(input_token_load_error),
         .compute_req(compute_req), .compute_ready(compute_ready),
         .compute_done(compute_done), .compute_error(compute_error),
         .ring_transfer_req(ring_transfer_req), .ring_transfer_ready(ring_transfer_ready),
@@ -246,13 +258,16 @@ module orcus_v2_top (
     );
 
     // WEIGHT_LOAD and OUTPUT_WRITEBACK share one descriptor-driven DMA master.
-    wire dma_cmd_valid = weight_load_req || output_writeback_req;
+    wire dma_cmd_valid = weight_load_req || input_token_load_req || output_writeback_req;
     wire dma_cmd_ready, dma_done, dma_error;
     assign weight_load_ready = dma_cmd_ready;
+    assign input_token_load_ready = dma_cmd_ready;
     assign output_writeback_ready = dma_cmd_ready;
     assign weight_load_done = dma_done;
+    assign input_token_load_done = dma_done;
     assign output_writeback_done = dma_done;
     assign weight_load_error = dma_error;
+    assign input_token_load_error = dma_error;
     assign output_writeback_error = dma_error;
 
     orcus_v2_dma_engine dma_engine (
@@ -493,7 +508,7 @@ module orcus_v2_top (
 
     always @* begin
         case (engine_descriptor[7:0])
-            8'h01, 8'h08: engine_completed_units = dma_completed_units;
+            8'h01, 8'h08, 8'h0C: engine_completed_units = dma_completed_units;
             8'h02: engine_completed_units = compute_completed_units;
             8'h03: engine_completed_units = ring_completed_units;
             8'h04, 8'h05: engine_completed_units = vector_completed_units;

@@ -286,7 +286,8 @@ module orcus_v2_top (
         .rd_grant(rd_grant), .rd_client_data(rd_client_data)
     );
 
-    wire qk_mode = (engine_descriptor[7:0] == 8'h02) && engine_descriptor[44];
+    wire qk_stream_mode = (engine_descriptor[7:0] == 8'h0E);
+    wire qk_mode = ((engine_descriptor[7:0] == 8'h02) && engine_descriptor[44]) || qk_stream_mode;
     wire compute_done_i, compute_error_i, compute_cmd_ready;
     wire qk_done_i, qk_error_i, qk_cmd_ready;
     wire [11:0] qk_rd_req;
@@ -298,6 +299,10 @@ module orcus_v2_top (
     wire qk_krow_req, qk_krow_ready, qk_krow_valid;
     wire [7:0] qk_krow_index;
     wire [63:0] qk_krow_data;
+    wire qk_score_stream_valid, qk_score_stream_ready, qk_score_stream_last;
+    wire [31:0] qk_score_stream_data;
+    wire vector_cmd_ready, vector_done_i, vector_error_i;
+    wire vector_cmd_valid = softmax_req || rmsnorm_req || (qk_stream_mode && compute_req);
 
     wire [11:0] legacy_compute_rd_req;
     wire [107:0] legacy_compute_rd_addr;
@@ -305,9 +310,9 @@ module orcus_v2_top (
     wire [71:0] legacy_compute_wr_addr;
     wire [255:0] legacy_compute_wr_data;
 
-    assign compute_ready = qk_mode ? qk_cmd_ready : compute_cmd_ready;
+    assign compute_ready = qk_mode ? (qk_cmd_ready && (!qk_stream_mode || vector_cmd_ready)) : compute_cmd_ready;
     assign compute_done = qk_mode ? qk_done_i : compute_done_i;
-    assign compute_error = qk_mode ? qk_error_i : compute_error_i;
+    assign compute_error = qk_mode ? (qk_error_i || (qk_stream_mode && vector_error_i)) : compute_error_i;
     assign compute_completed_units = qk_mode ? qk_completed_units :
                                                   legacy_compute_completed_units;
     assign compute_rd_req = qk_mode ? qk_rd_req : legacy_compute_rd_req;
@@ -339,7 +344,12 @@ module orcus_v2_top (
         .krow_lock_release(qk_krow_lock_release), .krow_req(qk_krow_req),
         .krow_index(qk_krow_index), .krow_ready(qk_krow_ready),
         .krow_valid(qk_krow_valid), .krow_data(qk_krow_data),
-        .krow_range_valid(krow_range_valid)
+        .krow_range_valid(krow_range_valid),
+        .score_stream_valid(qk_score_stream_valid),
+        .score_stream_ready(qk_score_stream_ready),
+        .score_stream_data(qk_score_stream_data),
+        .score_stream_last(qk_score_stream_last),
+        .softmax_done(vector_done_i), .softmax_error(vector_error_i)
     );
 
     wire ring_done_i, ring_error_i, ring_cmd_ready;
@@ -388,9 +398,7 @@ module orcus_v2_top (
     assign ring_result_valid = ring_rx_result_valid;
     assign ring_result = ring_rx_result;
 
-    wire vector_cmd_ready, vector_done_i, vector_error_i;
-    wire vector_cmd_valid = softmax_req || rmsnorm_req;
-    assign softmax_ready = vector_cmd_ready;
+        assign softmax_ready = vector_cmd_ready;
     assign rmsnorm_ready = vector_cmd_ready;
     assign softmax_done = vector_done_i;
     assign rmsnorm_done = vector_done_i;
@@ -403,7 +411,11 @@ module orcus_v2_top (
         .completed_units(vector_completed_units),
         .wr_req(vector_wr_req), .wr_addr(vector_wr_addr), .wr_data(vector_wr_data),
         .wr_grant(wr_grant), .rd_req(vector_rd_req), .rd_addr(vector_rd_addr),
-        .rd_grant(rd_grant), .rd_client_data(rd_client_data)
+        .rd_grant(rd_grant), .rd_client_data(rd_client_data),
+        .score_stream_valid(qk_score_stream_valid),
+        .score_stream_ready(qk_score_stream_ready),
+        .score_stream_data(qk_score_stream_data),
+        .score_stream_last(qk_score_stream_last)
     );
 
     wire kv_error_i;
@@ -422,7 +434,7 @@ module orcus_v2_top (
     wire vrow_lock_pending;
     // Reserved for the forthcoming opcode-0x02 QK_SCORE engine; no QK engine is integrated yet.
     wire krow_lock_pending;
-    wire [7:0] krow_base_index = (engine_descriptor[7:0] == 8'h02 && engine_descriptor[44]) ?
+    wire [7:0] krow_base_index = ((engine_descriptor[7:0] == 8'h02 && engine_descriptor[44]) || (engine_descriptor[7:0] == 8'h0E)) ?
                                  ((active_slot1_address - 62'd4096) >> 3) : 8'd0;
     wire [8:0] krow_count = (engine_descriptor[7:0] == 8'h02 && engine_descriptor[44]) ?
                             engine_descriptor[28:20] : 9'd0;
@@ -509,7 +521,7 @@ module orcus_v2_top (
     always @* begin
         case (engine_descriptor[7:0])
             8'h01, 8'h08, 8'h0C: engine_completed_units = dma_completed_units;
-            8'h02: engine_completed_units = compute_completed_units;
+            8'h02, 8'h0E: engine_completed_units = compute_completed_units;
             8'h03: engine_completed_units = ring_completed_units;
             8'h04, 8'h05: engine_completed_units = vector_completed_units;
             8'h06, 8'h07: engine_completed_units = kv_completed_units;

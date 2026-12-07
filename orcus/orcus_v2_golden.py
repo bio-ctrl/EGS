@@ -32,7 +32,8 @@ MAC_ACCUMULATOR_BITS = 20
 RMS_SQ_ACCUMULATOR_BITS = 24
 MAX_DESCRIPTOR_LENGTH = (1 << 10) - 1
 BANK0_WEIGHT_BYTES = 576
-BANK1_WORKING_BYTES = 1024
+BANK1_WORKING_BYTES = BANK_BYTES
+M8_BANK1_WORKING_BYTES = 1024
 KV_PLANE_BYTES = 2048
 PROBABILITY_SUM = 7
 EXP_ONE_Q12 = 4096
@@ -1320,7 +1321,7 @@ def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[in
     working_set_bytes = bank0_weight_bytes + bank1_scratch_peak_bytes + kv_cache_bytes
     if bank0_weight_bytes > BANK0_WEIGHT_BYTES:
         raise ValueError("M8 resident weight window exceeds the 576-byte Bank-0 contract")
-    if bank1_scratch_peak_bytes > BANK1_WORKING_BYTES:
+    if bank1_scratch_peak_bytes > M8_BANK1_WORKING_BYTES:
         raise ValueError("M8 liveness schedule exceeds the 1-KiB Bank-1 working allocation")
     if kv_cache_bytes > 2 * KV_PLANE_BYTES:
         raise ValueError("M8 local KV cache exceeds Bank-2/Bank-3 capacity")
@@ -1356,7 +1357,7 @@ def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[in
         "bank0_weight_bytes": bank0_weight_bytes,
         "bank0_weight_total_bytes": bank0_weight_total_bytes,
         "bank1_scratch_peak_bytes": bank1_scratch_peak_bytes,
-        "bank1_allocation_bytes": BANK1_WORKING_BYTES,
+        "bank1_allocation_bytes": M8_BANK1_WORKING_BYTES,
         "bank2_kv_bytes": kv_k_bytes,
         "bank3_kv_bytes": kv_v_bytes,
         "resident_working_set_bytes": working_set_bytes,
@@ -1739,7 +1740,7 @@ def compile_m8_block_descriptors_v2(
         {"phase": "FFN2", "live_bytes": 128 + ffn2_k_rows * 16 + 128 + 128},
     )
     bank1_scratch_peak_bytes = max(item["live_bytes"] for item in bank1_liveness)
-    if bank1_scratch_peak_bytes > BANK1_WORKING_BYTES:
+    if bank1_scratch_peak_bytes > M8_BANK1_WORKING_BYTES:
         raise ValueError("compiled M8 phase liveness exceeds the 1-KiB Bank-1 allocation")
 
     bank0_qkv_resident = 3 * 128

@@ -69,6 +69,8 @@ run_step "Rev 1.5.5 standalone Bank-1 INT4 feature assembly Icarus regression" p
 run_step "Rev 1.5.6 causal all-valid in-place SOFTMAX golden/descriptor regression" python3 -m unittest discover -s tests -p 'test_orcus_v2_softmax_reuse.py' -v
 run_step "Rev 1.5.6 causal all-valid in-place SOFTMAX seq-256 Icarus regression" python3 -m unittest discover -s tests -p 'test_orcus_v2_vector_wrapper.py' -v
 run_step "Rev 1.5.7 QK-to-SOFTMAX ready/valid stream and backpressure regressions" python3 -m unittest discover -s tests -p 'test_orcus_v2_qk_softmax_stream.py' -v
+run_step "M8 Rev 1.5.7 descriptor compiler and 1-KiB liveness proof" python3 -m unittest discover -s tests -p 'test_orcus_v2_m8_compiler.py' -v
+run_step "M8 closed-loop top-level seq-10/64/256 zero-spill Icarus matrix" python3 -m unittest discover -s tests -p 'test_orcus_v2_m8_top_matrix.py' -v
 run_step "All M10 unit tests" python3 -m unittest discover -s tests -p 'test_m10*.py' -v
 run_step "All ORCUS v2 golden and RTL tests (includes direct and top-level QK 256-key tests)" python3 -m unittest discover -s tests -p 'test_orcus_v2*.py' -v
 

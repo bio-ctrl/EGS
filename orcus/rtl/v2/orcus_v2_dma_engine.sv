@@ -155,7 +155,6 @@ module orcus_v2_dma_engine (
                         completed_units <= 0;
                         if ((descriptor[7:0] == 8'h01) || (descriptor[7:0] == 8'h0C)) begin
                             // WEIGHT_LOAD -> Bank 0; INPUT_TOKEN_LOAD -> Bank 1.
-                            ;
                             external_addr_q <= descriptor[125:64];
                             local_word_q <= descriptor[189:128] >> 2;
                             if ((descriptor[127:126] != 2'b01) ||

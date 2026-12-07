@@ -60,6 +60,10 @@ def build_tb() -> tuple[str, list[int]]:
     for i, word in enumerate(v_words):
         init_lines.append(f"init_word(11'd{512 + 466 + i},32'h{word:08x});")
 
+    # Destination context words begin as zero; the two head descriptors
+    # must preserve each other's already-written nibbles.
+    init_lines.append("init_word(11'd544,32'd0);")
+    init_lines.append("init_word(11'd545,32'd0);")
     probability_words = [
         pack_int4(probabilities[i:i + 8]) for i in range(0, length, 8)
     ]

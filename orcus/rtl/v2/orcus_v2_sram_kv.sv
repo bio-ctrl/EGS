@@ -194,13 +194,13 @@ module orcus_v2_sram_kv (
             // row index and reads both lanes together. One array read
             // expression per lane permits ECP5 1R1W BRAM inference.
             wire [7:0] k_mem_rd_addr = krow_lock_active ?
-                                      krow_index : rd_candidate_addr[7:0];
+                                      krow_index : rd_candidate_addr[8:1];
             wire krow_read_en = krow_lock_active && krow_req &&
                                 krow_ready && !krow_lock_release;
             wire klegacy_read_en = !krow_lock_active && (|rd_grant[8:6]);
             wire k_mem_rd_en = krow_read_en || klegacy_read_en;
-            wire k_mem_low_rd_en = krow_read_en || (klegacy_read_en && !rd_candidate_addr[8]);
-            wire k_mem_high_rd_en = krow_read_en || (klegacy_read_en && rd_candidate_addr[8]);
+            wire k_mem_low_rd_en = krow_read_en || (klegacy_read_en && !rd_candidate_addr[0]);
+            wire k_mem_high_rd_en = krow_read_en || (klegacy_read_en && rd_candidate_addr[0]);
             wire [31:0] k_mem_legacy_rd_q = k_read_high_q ?
                                             k_mem_high_rd_q : k_mem_low_rd_q;
             wire [31:0] k_client_data0 = (k_read_owner_q == 2'd0) ? k_mem_legacy_rd_q : k_client_hold[0];
@@ -322,9 +322,9 @@ module orcus_v2_sram_kv (
                             default: krow_hold_q <= {k_mem_high_rd_q,k_mem_low_rd_q};
                         endcase
                         if (krow_read_en) k_read_owner_q <= 2'd3;
-                        else if (rd_grant[6]) begin k_read_owner_q <= 2'd0; k_read_high_q <= rd_candidate_addr[8]; end
-                        else if (rd_grant[7]) begin k_read_owner_q <= 2'd1; k_read_high_q <= rd_candidate_addr[8]; end
-                        else if (rd_grant[8]) begin k_read_owner_q <= 2'd2; k_read_high_q <= rd_candidate_addr[8]; end
+                        else if (rd_grant[6]) begin k_read_owner_q <= 2'd0; k_read_high_q <= rd_candidate_addr[0]; end
+                        else if (rd_grant[7]) begin k_read_owner_q <= 2'd1; k_read_high_q <= rd_candidate_addr[0]; end
+                        else if (rd_grant[8]) begin k_read_owner_q <= 2'd2; k_read_high_q <= rd_candidate_addr[0]; end
                     end
                     if (krow_lock_release && krow_lock_active) begin
                         krow_lock_active <= 1'b0;
@@ -393,13 +393,13 @@ module orcus_v2_sram_kv (
             // One physical read address per 256x32 lane, shared by the
             // legacy word interface and the atomic V-row interface.
             wire [7:0] v_mem_rd_addr = vrow_lock_active ?
-                                      vrow_index : rd_candidate_addr[7:0];
+                                      vrow_index : rd_candidate_addr[8:1];
             wire vrow_read_en = vrow_lock_active && vrow_req &&
                                 vrow_ready && !vrow_lock_release;
             wire vlegacy_read_en = !vrow_lock_active && (|rd_grant[11:9]);
             wire v_mem_rd_en = vrow_read_en || vlegacy_read_en;
-            wire v_mem_low_rd_en = vrow_read_en || (vlegacy_read_en && !rd_candidate_addr[8]);
-            wire v_mem_high_rd_en = vrow_read_en || (vlegacy_read_en && rd_candidate_addr[8]);
+            wire v_mem_low_rd_en = vrow_read_en || (vlegacy_read_en && !rd_candidate_addr[0]);
+            wire v_mem_high_rd_en = vrow_read_en || (vlegacy_read_en && rd_candidate_addr[0]);
             wire [31:0] v_mem_legacy_rd_q = v_read_high_q ?
                                             v_mem_high_rd_q : v_mem_low_rd_q;
             wire [31:0] v_client_data0 = (v_read_owner_q == 2'd0) ? v_mem_legacy_rd_q : v_client_hold[0];
@@ -521,9 +521,9 @@ module orcus_v2_sram_kv (
                             default: vrow_hold_q <= {v_mem_high_rd_q,v_mem_low_rd_q};
                         endcase
                         if (vrow_read_en) v_read_owner_q <= 2'd3;
-                        else if (rd_grant[9]) begin v_read_owner_q <= 2'd0; v_read_high_q <= rd_candidate_addr[8]; end
-                        else if (rd_grant[10]) begin v_read_owner_q <= 2'd1; v_read_high_q <= rd_candidate_addr[8]; end
-                        else if (rd_grant[11]) begin v_read_owner_q <= 2'd2; v_read_high_q <= rd_candidate_addr[8]; end
+                        else if (rd_grant[9]) begin v_read_owner_q <= 2'd0; v_read_high_q <= rd_candidate_addr[0]; end
+                        else if (rd_grant[10]) begin v_read_owner_q <= 2'd1; v_read_high_q <= rd_candidate_addr[0]; end
+                        else if (rd_grant[11]) begin v_read_owner_q <= 2'd2; v_read_high_q <= rd_candidate_addr[0]; end
                     end
                     if (vrow_lock_release && vrow_lock_active) begin
                         vrow_lock_active <= 1'b0;

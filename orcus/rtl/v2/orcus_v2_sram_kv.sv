@@ -173,7 +173,11 @@ module orcus_v2_sram_kv (
         begin : g_bank2_krow
             (* ram_style = "block" *) reg [31:0] k_mem_low  [0:255];
             (* ram_style = "block" *) reg [31:0] k_mem_high [0:255];
-            reg [31:0] client_data [0:2];
+            reg [31:0] k_client_hold [0:2];
+            reg [31:0] k_mem_low_rd_q, k_mem_high_rd_q;
+            reg [63:0] krow_hold_q;
+            reg [1:0] k_read_owner_q;
+            reg k_read_high_q;
             reg wr_rr;
             reg [1:0] rd_rr;
             reg krow_lock_active;
@@ -182,7 +186,6 @@ module orcus_v2_sram_kv (
             reg [8:0] wr_candidate_addr, rd_candidate_addr;
             reg wr_valid, rd_valid, bank_collision;
             reg [1:0] rd_selected_id;
-            reg [63:0] krow_data_q;
             reg krow_valid_q;
             wire krow_lock_grant_i;
 
@@ -192,11 +195,17 @@ module orcus_v2_sram_kv (
             // expression per lane permits ECP5 1R1W BRAM inference.
             wire [7:0] k_mem_rd_addr = krow_lock_active ?
                                       krow_index : rd_candidate_addr[7:0];
-            wire [31:0] k_mem_low_rd_data = k_mem_low[k_mem_rd_addr];
-            wire [31:0] k_mem_high_rd_data = k_mem_high[k_mem_rd_addr];
-            wire [31:0] k_mem_legacy_rd_data = rd_candidate_addr[8] ?
-                                               k_mem_high_rd_data :
-                                               k_mem_low_rd_data;
+            wire krow_read_en = krow_lock_active && krow_req &&
+                                krow_ready && !krow_lock_release;
+            wire klegacy_read_en = !krow_lock_active && (|rd_grant[8:6]);
+            wire k_mem_rd_en = krow_read_en || klegacy_read_en;
+            wire [31:0] k_mem_legacy_rd_q = k_read_high_q ?
+                                            k_mem_high_rd_q : k_mem_low_rd_q;
+            wire [31:0] k_client_data0 = (k_read_owner_q == 2'd0) ? k_mem_legacy_rd_q : k_client_hold[0];
+            wire [31:0] k_client_data1 = (k_read_owner_q == 2'd1) ? k_mem_legacy_rd_q : k_client_hold[1];
+            wire [31:0] k_client_data2 = (k_read_owner_q == 2'd2) ? k_mem_legacy_rd_q : k_client_hold[2];
+            wire [63:0] krow_data_out = (k_read_owner_q == 2'd3) ?
+                                        {k_mem_high_rd_q,k_mem_low_rd_q} : krow_hold_q;
 
             always @* begin
                 wr_candidate = 2'b00;
@@ -281,7 +290,7 @@ module orcus_v2_sram_kv (
             assign krow_lock_grant = krow_lock_grant_i;
             assign krow_ready = krow_lock_active && !rst;
             assign krow_valid = krow_valid_q;
-            assign krow_data = krow_data_q;
+            assign krow_data = krow_data_out;
 
             assign collision_fault[2] = bank_collision;
             assign fault_client_id[8:6] = bank_collision ?
@@ -297,8 +306,24 @@ module orcus_v2_sram_kv (
                     rd_rr <= 2'd0;
                     krow_lock_active <= 1'b0;
                     krow_valid_q <= 1'b0;
+                    k_read_owner_q <= 2'd0;
+                    k_read_high_q <= 1'b0;
                 end else begin
                     krow_valid_q <= 1'b0;
+                    if (k_mem_rd_en) begin
+                        k_mem_low_rd_q <= k_mem_low[k_mem_rd_addr];
+                        k_mem_high_rd_q <= k_mem_high[k_mem_rd_addr];
+                        case (k_read_owner_q)
+                            2'd0: k_client_hold[0] <= k_mem_legacy_rd_q;
+                            2'd1: k_client_hold[1] <= k_mem_legacy_rd_q;
+                            2'd2: k_client_hold[2] <= k_mem_legacy_rd_q;
+                            default: krow_hold_q <= {k_mem_high_rd_q,k_mem_low_rd_q};
+                        endcase
+                        if (krow_read_en) k_read_owner_q <= 2'd3;
+                        else if (rd_grant[6]) begin k_read_owner_q <= 2'd0; k_read_high_q <= rd_candidate_addr[8]; end
+                        else if (rd_grant[7]) begin k_read_owner_q <= 2'd1; k_read_high_q <= rd_candidate_addr[8]; end
+                        else if (rd_grant[8]) begin k_read_owner_q <= 2'd2; k_read_high_q <= rd_candidate_addr[8]; end
+                    end
                     if (krow_lock_release && krow_lock_active) begin
                         krow_lock_active <= 1'b0;
                     end else if (krow_lock_grant_i) begin
@@ -306,7 +331,6 @@ module orcus_v2_sram_kv (
                         rd_rr <= 2'd0;
                     end else if (krow_lock_active) begin
                         if (krow_req && krow_ready) begin
-                            krow_data_q <= {k_mem_high_rd_data,k_mem_low_rd_data};
                             krow_valid_q <= 1'b1;
                         end
                     end else begin
@@ -325,22 +349,19 @@ module orcus_v2_sram_kv (
                         end
 
                         if (rd_grant[6]) begin
-                            client_data[0] <= k_mem_legacy_rd_data;
                             rd_rr <= 2'd1;
                         end else if (rd_grant[7]) begin
-                            client_data[1] <= k_mem_legacy_rd_data;
                             rd_rr <= 2'd2;
                         end else if (rd_grant[8]) begin
-                            client_data[2] <= k_mem_legacy_rd_data;
                             rd_rr <= 2'd3;
                         end
                     end
                 end
             end
 
-            assign rd_client_data[192 +: 32] = client_data[0];
-            assign rd_client_data[224 +: 32] = client_data[1];
-            assign rd_client_data[256 +: 32] = client_data[2];
+            assign rd_client_data[192 +: 32] = k_client_data0;
+            assign rd_client_data[224 +: 32] = k_client_data1;
+            assign rd_client_data[256 +: 32] = k_client_data2;
         end
     endgenerate
 
@@ -351,7 +372,11 @@ module orcus_v2_sram_kv (
         begin : g_bank3_vrow
             (* ram_style = "block" *) reg [31:0] v_mem_low  [0:255];
             (* ram_style = "block" *) reg [31:0] v_mem_high [0:255];
-            reg [31:0] client_data [0:2];
+            reg [31:0] v_client_hold [0:2];
+            reg [31:0] v_mem_low_rd_q, v_mem_high_rd_q;
+            reg [63:0] vrow_hold_q;
+            reg [1:0] v_read_owner_q;
+            reg v_read_high_q;
             reg wr_rr;
             reg [1:0] rd_rr;
             reg vrow_lock_active;
@@ -360,7 +385,6 @@ module orcus_v2_sram_kv (
             reg [8:0] wr_candidate_addr, rd_candidate_addr;
             reg wr_valid, rd_valid, bank_collision;
             reg [1:0] rd_selected_id;
-            reg [63:0] vrow_data_q;
             reg vrow_valid_q;
             wire vrow_lock_grant_i;
 
@@ -368,11 +392,17 @@ module orcus_v2_sram_kv (
             // legacy word interface and the atomic V-row interface.
             wire [7:0] v_mem_rd_addr = vrow_lock_active ?
                                       vrow_index : rd_candidate_addr[7:0];
-            wire [31:0] v_mem_low_rd_data = v_mem_low[v_mem_rd_addr];
-            wire [31:0] v_mem_high_rd_data = v_mem_high[v_mem_rd_addr];
-            wire [31:0] v_mem_legacy_rd_data = rd_candidate_addr[8] ?
-                                               v_mem_high_rd_data :
-                                               v_mem_low_rd_data;
+            wire vrow_read_en = vrow_lock_active && vrow_req &&
+                                vrow_ready && !vrow_lock_release;
+            wire vlegacy_read_en = !vrow_lock_active && (|rd_grant[11:9]);
+            wire v_mem_rd_en = vrow_read_en || vlegacy_read_en;
+            wire [31:0] v_mem_legacy_rd_q = v_read_high_q ?
+                                            v_mem_high_rd_q : v_mem_low_rd_q;
+            wire [31:0] v_client_data0 = (v_read_owner_q == 2'd0) ? v_mem_legacy_rd_q : v_client_hold[0];
+            wire [31:0] v_client_data1 = (v_read_owner_q == 2'd1) ? v_mem_legacy_rd_q : v_client_hold[1];
+            wire [31:0] v_client_data2 = (v_read_owner_q == 2'd2) ? v_mem_legacy_rd_q : v_client_hold[2];
+            wire [63:0] vrow_data_out = (v_read_owner_q == 2'd3) ?
+                                        {v_mem_high_rd_q,v_mem_low_rd_q} : vrow_hold_q;
 
             always @* begin
                 wr_candidate = 2'b00;
@@ -457,7 +487,7 @@ module orcus_v2_sram_kv (
             assign vrow_lock_grant = vrow_lock_grant_i;
             assign vrow_ready = vrow_lock_active && !rst;
             assign vrow_valid = vrow_valid_q;
-            assign vrow_data = vrow_data_q;
+            assign vrow_data = vrow_data_out;
 
             assign collision_fault[3] = bank_collision;
             assign fault_client_id[11:9] = bank_collision ?
@@ -473,8 +503,24 @@ module orcus_v2_sram_kv (
                     rd_rr <= 2'd0;
                     vrow_lock_active <= 1'b0;
                     vrow_valid_q <= 1'b0;
+                    v_read_owner_q <= 2'd0;
+                    v_read_high_q <= 1'b0;
                 end else begin
                     vrow_valid_q <= 1'b0;
+                    if (v_mem_rd_en) begin
+                        v_mem_low_rd_q <= v_mem_low[v_mem_rd_addr];
+                        v_mem_high_rd_q <= v_mem_high[v_mem_rd_addr];
+                        case (v_read_owner_q)
+                            2'd0: v_client_hold[0] <= v_mem_legacy_rd_q;
+                            2'd1: v_client_hold[1] <= v_mem_legacy_rd_q;
+                            2'd2: v_client_hold[2] <= v_mem_legacy_rd_q;
+                            default: vrow_hold_q <= {v_mem_high_rd_q,v_mem_low_rd_q};
+                        endcase
+                        if (vrow_read_en) v_read_owner_q <= 2'd3;
+                        else if (rd_grant[9]) begin v_read_owner_q <= 2'd0; v_read_high_q <= rd_candidate_addr[8]; end
+                        else if (rd_grant[10]) begin v_read_owner_q <= 2'd1; v_read_high_q <= rd_candidate_addr[8]; end
+                        else if (rd_grant[11]) begin v_read_owner_q <= 2'd2; v_read_high_q <= rd_candidate_addr[8]; end
+                    end
                     if (vrow_lock_release && vrow_lock_active) begin
                         vrow_lock_active <= 1'b0;
                     end else if (vrow_lock_grant_i) begin
@@ -482,7 +528,6 @@ module orcus_v2_sram_kv (
                         rd_rr <= 2'd0;
                     end else if (vrow_lock_active) begin
                         if (vrow_req && vrow_ready) begin
-                            vrow_data_q <= {v_mem_high_rd_data,v_mem_low_rd_data};
                             vrow_valid_q <= 1'b1;
                         end
                     end else begin
@@ -501,22 +546,19 @@ module orcus_v2_sram_kv (
                         end
 
                         if (rd_grant[9]) begin
-                            client_data[0] <= v_mem_legacy_rd_data;
                             rd_rr <= 2'd1;
                         end else if (rd_grant[10]) begin
-                            client_data[1] <= v_mem_legacy_rd_data;
                             rd_rr <= 2'd2;
                         end else if (rd_grant[11]) begin
-                            client_data[2] <= v_mem_legacy_rd_data;
                             rd_rr <= 2'd3;
                         end
                     end
                 end
             end
 
-            assign rd_client_data[288 +: 32] = client_data[0];
-            assign rd_client_data[320 +: 32] = client_data[1];
-            assign rd_client_data[352 +: 32] = client_data[2];
+            assign rd_client_data[288 +: 32] = v_client_data0;
+            assign rd_client_data[320 +: 32] = v_client_data1;
+            assign rd_client_data[352 +: 32] = v_client_data2;
         end
     endgenerate
 

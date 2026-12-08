@@ -217,7 +217,8 @@ module orcus_v2_sequencer #(
     assign postprocess_req = (state == ST_ISSUE) &&
         ((active_opcode == OP_REQUANTIZE_INT4) ||
          (active_opcode == OP_RESIDUAL_ADD_INT4) ||
-         (active_opcode == OP_ATTENTION_CONTEXT_MIX));
+         (active_opcode == OP_ATTENTION_CONTEXT_MIX) ||
+         (active_opcode == OP_INT4_FEATURE_ASSEMBLE));
 
     assign queue_command_ready = (state == ST_IDLE_FETCH) && !fault_valid;
     assign state_debug = state;
@@ -339,7 +340,7 @@ module orcus_v2_sequencer #(
                     ST_VALIDATE: begin
                         if ((active_version != 8'd2) ||
                             (active_opcode < OP_WEIGHT_LOAD) ||
-                            (active_opcode > OP_INT4_FEATURE_ASSEMBLE) ||
+                            (active_opcode > OP_QK_SOFTMAX_STREAM) ||
                             (active_length == 0) ||
                             ((active_flags != 0) && (active_opcode != OP_ATTENTION_CONTEXT_MIX))) begin
                             pending_completion_record <= {
@@ -359,7 +360,9 @@ module orcus_v2_sequencer #(
                             (active_opcode == OP_RMSNORM) ||
                             (active_opcode == OP_REQUANTIZE_INT4) ||
                             (active_opcode == OP_RESIDUAL_ADD_INT4) ||
-                            (active_opcode == OP_ATTENTION_CONTEXT_MIX))
+                            (active_opcode == OP_ATTENTION_CONTEXT_MIX) ||
+                            (active_opcode == OP_INT4_FEATURE_ASSEMBLE) ||
+                            (active_opcode == OP_QK_SOFTMAX_STREAM))
                             watchdog_limit <= 11'd512;
                         else
                             watchdog_limit <= 11'd1024;

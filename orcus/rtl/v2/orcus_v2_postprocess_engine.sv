@@ -202,7 +202,7 @@ module orcus_v2_postprocess_engine (
         if ((state == ST_PARAM_REQ) || (state == ST_RES_LEFT_REQ) ||
             (state == ST_RES_RIGHT_REQ) || (state == ST_PROB_REQ) ||
             ((state == ST_ACC_REQ) && (accumulator_issue_index_q < accumulator_group_end)) ||
-            (state == ST_ASM_SRC_REQ) || (state == ST_ASM_DST_REQ)) begin
+            (state == ST_CONTEXT_OLD_REQ) || (state == ST_ASM_SRC_REQ) || (state == ST_ASM_DST_REQ)) begin
             rd_req[5] = 1'b1;
             case (state)
                 ST_PARAM_REQ:     rd_addr[45 +: 9] = source1_base_q + parameter_index_q;

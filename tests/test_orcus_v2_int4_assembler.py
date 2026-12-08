@@ -27,7 +27,7 @@ class Rev155AssemblerTests(unittest.TestCase):
             source, destination, source_offset=3, destination_offset=5,
             feature_count=7,
         )
-        self.assertEqual(result, (0x54311111, 0x22229987))
+        self.assertEqual(result, (0x54311111, 0x22229876))
 
     @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"),
                          "Icarus Verilog is required")

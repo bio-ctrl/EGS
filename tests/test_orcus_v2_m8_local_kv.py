@@ -78,7 +78,7 @@ class M8LocalKVGoldenTests(unittest.TestCase):
                 working = local["working_set"]
                 self.assertLessEqual(working["resident_working_set_bytes"], 8192)
                 self.assertEqual(working["capacity_bytes"], 8192)
-                self.assertEqual(working["input_ingress_is_top_level_integrated"], False)
+                self.assertEqual(working["input_ingress_is_top_level_integrated"], True)
                 self.assertEqual(working["allowed_input_ingress_bytes"], sequence * 8)
 
                 boundary = local["host_boundary"]

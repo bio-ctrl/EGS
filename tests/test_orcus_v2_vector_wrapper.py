@@ -221,7 +221,7 @@ class OrcusV2VectorWrapperTests(unittest.TestCase):
             body.append(f"expect_word(9'd{row},32'h{value:08x});")
         for row, value in score_words[32:]:
             body.append(f"expect_word(9'd{row},32'h{value:08x});")
-        tb = TB.replace("CASE_BODY", "\\n    ".join(body))
+        tb = TB.replace("CASE_BODY", "\n    ".join(body))
         with tempfile.TemporaryDirectory() as temp:
             temp_path = Path(temp)
             tb_path = temp_path / "tb.sv"

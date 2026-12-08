@@ -93,7 +93,7 @@ def _render_tb(compiled):
         f"    init_word(11'd{global_word},32'h{word:08x});"
         for global_word, word in init_words
     )
-    return f"""`timescale 1ns/1ps
+    tb = f"""`timescale 1ns/1ps
 module tb;
   localparam integer DESC_COUNT={len(descriptors)};
   localparam integer HOST_WORD_COUNT={host_count};
@@ -222,7 +222,7 @@ module tb;
       while(completion_valid!==1'b1 && fault_valid!==1'b1 && timeout<200000) begin
         @(posedge clk); #1; timeout=timeout+1;
       end
-      if(fault_valid) $fatal(1,"M8 descriptor fault opcode=%h code=%h address=%h",fault_opcode,fault_code,fault_global_word_addr);
+      if(fault_valid) $fatal(1,"M8 descriptor fault opcode=%h code=%h address=%h seq_state=%0d pp_state=%0d asm_idx=%0d len=%0d",fault_opcode,fault_code,fault_global_word_addr,dut.state_debug,dut.postprocess_engine.state,dut.postprocess_engine.asm_feature_index_q,dut.postprocess_engine.length_q);
       if(completion_valid!==1'b1) $fatal(1,"M8 descriptor timeout opcode=%h tag=%h",expected_opcode,expected_tag);
       if(completion_record[15:0]!==expected_tag || completion_record[23:16]!==expected_opcode)
         $fatal(1,"completion mismatch got=%h expected_tag=%h expected_opcode=%h",completion_record,expected_tag,expected_opcode);

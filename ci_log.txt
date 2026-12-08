@@ -1,0 +1,1281 @@
+EGS ORCUS local validation
+Commit: 90ccb0303d3e7788daa557204db31214f87712cd
+Python: Python 3.11.13
+Icarus: Icarus Verilog version 11.0 (stable) ()
+Yosys: Yosys 0.23 (git sha1 7ce5011c24b)
+BOARD TOOL MISSING: nextpnr-ecp5 (board build remains unavailable)
+BOARD TOOL MISSING: ecppack (board build remains unavailable)
+BOARD TOOL MISSING: openFPGALoader (board build remains unavailable)
+
+===== STEP: Python compileall =====
+*** Error compiling 'tests/test_orcus_v2_dma_engine.py'...
+  File "tests/test_orcus_v2_dma_engine.py", line 14
+    INPUT_DESC = encode_descriptor_v2(0x0C, 0, 2, ((1, 0x3000), (0, 2048), (0, 0), (0, 0)), descriptor_tag=0xC002)\nWRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 4088), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
+                                                                                                                   ^
+SyntaxError: unexpected character after line continuation character
+
+RESULT: FAIL — Python compileall (exit 1)
+
+===== STEP: M11 accumulator bounded-width Yosys SAT =====
+
+-- Running command `read_verilog -formal -sv formal/orcus_v2_accumulator_bounds.sv; prep -top orcus_v2_accumulator_bounds; sat -prove proof_ok 1 -verify' --
+
+1. Executing Verilog-2005 frontend: formal/orcus_v2_accumulator_bounds.sv
+Parsing formal SystemVerilog input from `formal/orcus_v2_accumulator_bounds.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_accumulator_bounds'.
+Successfully finished Verilog frontend.
+
+2. Executing PREP pass.
+
+2.1. Executing HIERARCHY pass (managing design hierarchy).
+
+2.1.1. Analyzing design hierarchy..
+Top module:  \orcus_v2_accumulator_bounds
+
+2.1.2. Analyzing design hierarchy..
+Top module:  \orcus_v2_accumulator_bounds
+Removed 0 unused modules.
+
+2.2. Executing PROC pass (convert processes to netlists).
+
+2.2.1. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Cleaned up 0 empty switches.
+
+2.2.2. Executing PROC_RMDEAD pass (remove dead branches from decision trees).
+Removed a total of 0 dead cases.
+
+2.2.3. Executing PROC_PRUNE pass (remove redundant assignments in processes).
+Removed 0 redundant assignments.
+Promoted 0 assignments to connections.
+
+2.2.4. Executing PROC_INIT pass (extract init attributes).
+
+2.2.5. Executing PROC_ARST pass (detect async resets in processes).
+
+2.2.6. Executing PROC_ROM pass (convert switches to ROMs).
+Converted 0 switches.
+
+2.2.7. Executing PROC_MUX pass (convert decision trees to multiplexers).
+
+2.2.8. Executing PROC_DLATCH pass (convert process syncs to latches).
+
+2.2.9. Executing PROC_DFF pass (convert process syncs to FFs).
+
+2.2.10. Executing PROC_MEMWR pass (convert process memory writes to cells).
+
+2.2.11. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Cleaned up 0 empty switches.
+
+2.2.12. Executing OPT_EXPR pass (perform const folding).
+Optimizing module orcus_v2_accumulator_bounds.
+
+2.3. Executing OPT_EXPR pass (perform const folding).
+Optimizing module orcus_v2_accumulator_bounds.
+
+2.4. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \orcus_v2_accumulator_bounds..
+Removed 0 unused cells and 4 unused wires.
+<suppressed ~1 debug messages>
+
+2.5. Executing CHECK pass (checking for obvious problems).
+Checking module orcus_v2_accumulator_bounds...
+Found and reported 0 problems.
+
+2.6. Executing OPT pass (performing simple optimizations).
+
+2.6.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module orcus_v2_accumulator_bounds.
+
+2.6.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\orcus_v2_accumulator_bounds'.
+Removed a total of 0 cells.
+
+2.6.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \orcus_v2_accumulator_bounds..
+  Creating internal representation of mux trees.
+  No muxes found in this module.
+Removed 0 multiplexer ports.
+
+2.6.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \orcus_v2_accumulator_bounds.
+Performed a total of 0 changes.
+
+2.6.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\orcus_v2_accumulator_bounds'.
+Removed a total of 0 cells.
+
+2.6.6. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \orcus_v2_accumulator_bounds..
+
+2.6.7. Executing OPT_EXPR pass (perform const folding).
+Optimizing module orcus_v2_accumulator_bounds.
+
+2.6.8. Finished OPT passes. (There is nothing left to do.)
+
+2.7. Executing WREDUCE pass (reducing word size of cells).
+Removed top 21 bits (of 32) from port A of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:12$1 ($mul).
+Removed top 24 bits (of 32) from port B of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:12$1 ($mul).
+Converting cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:12$1 ($mul) from signed to unsigned.
+Removed top 13 bits (of 32) from port Y of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:12$1 ($mul).
+Removed top 1 bits (of 11) from port A of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:12$1 ($mul).
+Removed top 1 bits (of 8) from port B of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:12$1 ($mul).
+Removed top 2 bits (of 19) from port Y of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:12$1 ($mul).
+Removed top 21 bits (of 32) from port A of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:13$2 ($mul).
+Removed top 25 bits (of 32) from port B of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:13$2 ($mul).
+Removed top 14 bits (of 32) from port Y of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:13$2 ($mul).
+Removed top 22 bits (of 32) from port A of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:14$3 ($mul).
+Removed top 25 bits (of 32) from port B of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:14$3 ($mul).
+Removed top 15 bits (of 32) from port Y of cell orcus_v2_accumulator_bounds.$mul$formal/orcus_v2_accumulator_bounds.sv:14$3 ($mul).
+Removed top 14 bits (of 32) from port A of cell orcus_v2_accumulator_bounds.$le$formal/orcus_v2_accumulator_bounds.sv:18$4 ($le).
+Removed top 12 bits (of 32) from port B of cell orcus_v2_accumulator_bounds.$le$formal/orcus_v2_accumulator_bounds.sv:18$4 ($le).
+Converting cell orcus_v2_accumulator_bounds.$le$formal/orcus_v2_accumulator_bounds.sv:18$4 ($le) from signed to unsigned.
+Removed top 1 bits (of 18) from port A of cell orcus_v2_accumulator_bounds.$le$formal/orcus_v2_accumulator_bounds.sv:18$4 ($le).
+Removed top 1 bits (of 20) from port B of cell orcus_v2_accumulator_bounds.$le$formal/orcus_v2_accumulator_bounds.sv:18$4 ($le).
+Removed top 14 bits (of 32) from port A of cell orcus_v2_accumulator_bounds.$ge$formal/orcus_v2_accumulator_bounds.sv:19$5 ($ge).
+Removed top 12 bits (of 32) from port B of cell orcus_v2_accumulator_bounds.$ge$formal/orcus_v2_accumulator_bounds.sv:19$5 ($ge).
+Removed top 15 bits (of 32) from port A of cell orcus_v2_accumulator_bounds.$lt$formal/orcus_v2_accumulator_bounds.sv:20$7 ($lt).
+Removed top 7 bits (of 32) from port B of cell orcus_v2_accumulator_bounds.$lt$formal/orcus_v2_accumulator_bounds.sv:20$7 ($lt).
+Removed top 15 bits (of 32) from wire orcus_v2_accumulator_bounds.mac_max_bound.
+Removed top 15 bits (of 32) from wire orcus_v2_accumulator_bounds.rms_squares_bound.
+
+2.8. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \orcus_v2_accumulator_bounds..
+Removed 0 unused cells and 2 unused wires.
+<suppressed ~1 debug messages>
+
+2.9. Executing MEMORY_COLLECT pass (generating $mem cells).
+
+2.10. Executing OPT pass (performing simple optimizations).
+
+2.10.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module orcus_v2_accumulator_bounds.
+
+2.10.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\orcus_v2_accumulator_bounds'.
+<suppressed ~3 debug messages>
+Removed a total of 1 cells.
+
+2.10.3. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \orcus_v2_accumulator_bounds..
+
+2.10.4. Finished fast OPT passes.
+
+2.11. Printing statistics.
+
+=== orcus_v2_accumulator_bounds ===
+
+   Number of wires:                 10
+   Number of wire bits:            113
+   Number of public wires:           6
+   Number of public wire bits:     109
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                  7
+     $ge                             1
+     $le                             1
+     $logic_and                      2
+     $lt                             1
+     $mul                            2
+
+2.12. Executing CHECK pass (checking for obvious problems).
+Checking module orcus_v2_accumulator_bounds...
+Found and reported 0 problems.
+
+3. Executing SAT pass (solving SAT problems in the circuit).
+
+Setting up SAT problem:
+Final constraint equation: { } = { }
+Imported 7 cells to SAT database.
+Import proof-constraint: \proof_ok = 1'1
+Final proof equation: \proof_ok = 1'1
+
+Solving problem with 1618 variables and 4742 clauses..
+SAT proof finished - no model found: SUCCESS!
+
+                  /$$$$$$      /$$$$$$$$     /$$$$$$$    
+                 /$$__  $$    | $$_____/    | $$__  $$   
+                | $$  \ $$    | $$          | $$  \ $$   
+                | $$  | $$    | $$$$$       | $$  | $$   
+                | $$  | $$    | $$__/       | $$  | $$   
+                | $$/$$ $$    | $$          | $$  | $$   
+                |  $$$$$$/ /$$| $$$$$$$$ /$$| $$$$$$$//$$
+                 \____ $$$|__/|________/|__/|_______/|__/
+                       \__/                              
+
+End of script. Logfile hash: eec834cc0c, CPU: user 0.03s system 0.01s, MEM: 13.38 MB peak
+Yosys 0.23 (git sha1 7ce5011c24b)
+Time spent: 39% 1x sat (0 sec), 17% 4x opt_clean (0 sec), ...
+RESULT: PASS — M11 accumulator bounded-width Yosys SAT
+
+===== STEP: Rev 1.5.3 ring-stager bounded address Yosys SAT =====
+
+-- Running command `read_verilog -formal -sv formal/orcus_v2_ring_stager_bounds.sv; prep -top orcus_v2_ring_stager_bounds; sat -prove proof_ok 1 -verify' --
+
+1. Executing Verilog-2005 frontend: formal/orcus_v2_ring_stager_bounds.sv
+Parsing formal SystemVerilog input from `formal/orcus_v2_ring_stager_bounds.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_ring_stager_bounds'.
+Successfully finished Verilog frontend.
+
+2. Executing PREP pass.
+
+2.1. Executing HIERARCHY pass (managing design hierarchy).
+
+2.1.1. Analyzing design hierarchy..
+Top module:  \orcus_v2_ring_stager_bounds
+
+2.1.2. Analyzing design hierarchy..
+Top module:  \orcus_v2_ring_stager_bounds
+Removed 0 unused modules.
+
+2.2. Executing PROC pass (convert processes to netlists).
+
+2.2.1. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Cleaned up 0 empty switches.
+
+2.2.2. Executing PROC_RMDEAD pass (remove dead branches from decision trees).
+Removed a total of 0 dead cases.
+
+2.2.3. Executing PROC_PRUNE pass (remove redundant assignments in processes).
+Removed 0 redundant assignments.
+Promoted 0 assignments to connections.
+
+2.2.4. Executing PROC_INIT pass (extract init attributes).
+
+2.2.5. Executing PROC_ARST pass (detect async resets in processes).
+
+2.2.6. Executing PROC_ROM pass (convert switches to ROMs).
+Converted 0 switches.
+
+2.2.7. Executing PROC_MUX pass (convert decision trees to multiplexers).
+
+2.2.8. Executing PROC_DLATCH pass (convert process syncs to latches).
+
+2.2.9. Executing PROC_DFF pass (convert process syncs to FFs).
+
+2.2.10. Executing PROC_MEMWR pass (convert process memory writes to cells).
+
+2.2.11. Executing PROC_CLEAN pass (remove empty switches from decision trees).
+Cleaned up 0 empty switches.
+
+2.2.12. Executing OPT_EXPR pass (perform const folding).
+Optimizing module orcus_v2_ring_stager_bounds.
+<suppressed ~1 debug messages>
+
+2.3. Executing OPT_EXPR pass (perform const folding).
+Optimizing module orcus_v2_ring_stager_bounds.
+
+2.4. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \orcus_v2_ring_stager_bounds..
+Removed 0 unused cells and 6 unused wires.
+<suppressed ~1 debug messages>
+
+2.5. Executing CHECK pass (checking for obvious problems).
+Checking module orcus_v2_ring_stager_bounds...
+Found and reported 0 problems.
+
+2.6. Executing OPT pass (performing simple optimizations).
+
+2.6.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module orcus_v2_ring_stager_bounds.
+
+2.6.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\orcus_v2_ring_stager_bounds'.
+Removed a total of 0 cells.
+
+2.6.3. Executing OPT_MUXTREE pass (detect dead branches in mux trees).
+Running muxtree optimizer on module \orcus_v2_ring_stager_bounds..
+  Creating internal representation of mux trees.
+  No muxes found in this module.
+Removed 0 multiplexer ports.
+
+2.6.4. Executing OPT_REDUCE pass (consolidate $*mux and $reduce_* inputs).
+  Optimizing cells in module \orcus_v2_ring_stager_bounds.
+Performed a total of 0 changes.
+
+2.6.5. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\orcus_v2_ring_stager_bounds'.
+Removed a total of 0 cells.
+
+2.6.6. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \orcus_v2_ring_stager_bounds..
+
+2.6.7. Executing OPT_EXPR pass (perform const folding).
+Optimizing module orcus_v2_ring_stager_bounds.
+
+2.6.8. Finished OPT passes. (There is nothing left to do.)
+
+2.7. Executing WREDUCE pass (reducing word size of cells).
+Removed top 1 bits (of 10) from port A of cell orcus_v2_ring_stager_bounds.$add$formal/orcus_v2_ring_stager_bounds.sv:11$1 ($add).
+Removed top 1 bits (of 10) from port B of cell orcus_v2_ring_stager_bounds.$add$formal/orcus_v2_ring_stager_bounds.sv:11$1 ($add).
+Removed top 1 bits (of 10) from port A of cell orcus_v2_ring_stager_bounds.$add$formal/orcus_v2_ring_stager_bounds.sv:12$2 ($add).
+Removed top 1 bits (of 10) from port B of cell orcus_v2_ring_stager_bounds.$add$formal/orcus_v2_ring_stager_bounds.sv:12$2 ($add).
+Removed top 1 bits (of 10) from port B of cell orcus_v2_ring_stager_bounds.$ge$formal/orcus_v2_ring_stager_bounds.sv:18$11 ($ge).
+
+2.8. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \orcus_v2_ring_stager_bounds..
+
+2.9. Executing MEMORY_COLLECT pass (generating $mem cells).
+
+2.10. Executing OPT pass (performing simple optimizations).
+
+2.10.1. Executing OPT_EXPR pass (perform const folding).
+Optimizing module orcus_v2_ring_stager_bounds.
+
+2.10.2. Executing OPT_MERGE pass (detect identical cells).
+Finding identical cells in module `\orcus_v2_ring_stager_bounds'.
+Removed a total of 0 cells.
+
+2.10.3. Executing OPT_CLEAN pass (remove unused cells and wires).
+Finding unused cells or wires in module \orcus_v2_ring_stager_bounds..
+
+2.10.4. Finished fast OPT passes.
+
+2.11. Printing statistics.
+
+=== orcus_v2_ring_stager_bounds ===
+
+   Number of wires:                 21
+   Number of wire bits:             63
+   Number of public wires:          10
+   Number of public wire bits:      52
+   Number of memories:               0
+   Number of memory bits:            0
+   Number of processes:              0
+   Number of cells:                 17
+     $add                            2
+     $ge                             1
+     $le                             1
+     $logic_and                      7
+     $logic_not                      1
+     $logic_or                       1
+     $lt                             3
+     $reduce_bool                    1
+
+2.12. Executing CHECK pass (checking for obvious problems).
+Checking module orcus_v2_ring_stager_bounds...
+Found and reported 0 problems.
+
+3. Executing SAT pass (solving SAT problems in the circuit).
+
+Setting up SAT problem:
+Final constraint equation: { } = { }
+Imported 17 cells to SAT database.
+Import proof-constraint: \proof_ok = 1'1
+Final proof equation: \proof_ok = 1'1
+
+Solving problem with 581 variables and 1594 clauses..
+SAT proof finished - no model found: SUCCESS!
+
+                  /$$$$$$      /$$$$$$$$     /$$$$$$$    
+                 /$$__  $$    | $$_____/    | $$__  $$   
+                | $$  \ $$    | $$          | $$  \ $$   
+                | $$  | $$    | $$$$$       | $$  | $$   
+                | $$  | $$    | $$__/       | $$  | $$   
+                | $$/$$ $$    | $$          | $$  | $$   
+                |  $$$$$$/ /$$| $$$$$$$$ /$$| $$$$$$$//$$
+                 \____ $$$|__/|________/|__/|_______/|__/
+                       \__/                              
+
+End of script. Logfile hash: ec7a8c71df, CPU: user 0.04s system 0.00s, MEM: 12.62 MB peak
+Yosys 0.23 (git sha1 7ce5011c24b)
+Time spent: 36% 1x sat (0 sec), 19% 5x opt_expr (0 sec), ...
+RESULT: PASS — Rev 1.5.3 ring-stager bounded address Yosys SAT
+
+===== STEP: Rev 1.5.3 ring-to-Bank-1 SRAM Icarus regression =====
+test_ring_words_commit_to_bank1_before_receive_completion (test_orcus_v2_ring_sram_stager.RingSramStagerTests.test_ring_words_commit_to_bank1_before_receive_completion) ... ok
+
+----------------------------------------------------------------------
+Ran 1 test in 0.028s
+
+OK
+RESULT: PASS — Rev 1.5.3 ring-to-Bank-1 SRAM Icarus regression
+
+===== STEP: Rev 1.5.3 golden layer-chain and traffic-ledger tests =====
+test_activation_flit_round_trip (test_orcus_v2_golden.OrcusV2GoldenTests.test_activation_flit_round_trip) ... ok
+test_bounds_and_invalid_inputs (test_orcus_v2_golden.OrcusV2GoldenTests.test_bounds_and_invalid_inputs) ... ok
+test_complete_transformer_wrapper_matches_m8_golden (test_orcus_v2_golden.OrcusV2GoldenTests.test_complete_transformer_wrapper_matches_m8_golden) ... ok
+test_dma_descriptor_round_trip (test_orcus_v2_golden.OrcusV2GoldenTests.test_dma_descriptor_round_trip) ... ok
+test_four_independent_synchronous_banks (test_orcus_v2_golden.OrcusV2GoldenTests.test_four_independent_synchronous_banks) ... ok
+test_frozen_packet_contract_and_priority (test_orcus_v2_golden.OrcusV2GoldenTests.test_frozen_packet_contract_and_priority) ... ok
+test_global_address_map_round_trips (test_orcus_v2_golden.OrcusV2GoldenTests.test_global_address_map_round_trips) ... ok
+test_logical_memory_budget_and_working_set (test_orcus_v2_golden.OrcusV2GoldenTests.test_logical_memory_budget_and_working_set) ... ok
+test_mathematical_dot_and_explicit_m4_width_precedent (test_orcus_v2_golden.OrcusV2GoldenTests.test_mathematical_dot_and_explicit_m4_width_precedent) ... ok
+test_rev13_descriptor_v2_rejects_bad_opcode_spans_and_overlap (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev13_descriptor_v2_rejects_bad_opcode_spans_and_overlap) ... ok
+test_rev13_descriptor_v2_rejects_bad_version_flags_and_tags (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev13_descriptor_v2_rejects_bad_version_flags_and_tags) ... ok
+test_rev13_descriptor_v2_round_trips_all_eight_opcodes (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev13_descriptor_v2_round_trips_all_eight_opcodes) ... ok
+test_rev14_bank1_full_capacity_and_vector_working_sets (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev14_bank1_full_capacity_and_vector_working_sets) ... ok
+test_rev152_qk_scores_match_inherited_m8_scaling (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev152_qk_scores_match_inherited_m8_scaling) ... ok
+test_rev152_ring_activation_staging_is_ordered_and_exactly_once (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev152_ring_activation_staging_is_ordered_and_exactly_once) ... ok
+test_rev153_forbidden_dma_intermediate_and_counter_saturation (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev153_forbidden_dma_intermediate_and_counter_saturation) ... ok
+test_rev153_host_boundary_counters_are_handshake_based_and_zero_spill_aware (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev153_host_boundary_counters_are_handshake_based_and_zero_spill_aware) ... ok
+test_rev153_layer_chain_returns_each_requantized_intermediate (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev153_layer_chain_returns_each_requantized_intermediate) ... ok
+test_rev15_attention_context_mix_matches_m8_integer_rule (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev15_attention_context_mix_matches_m8_integer_rule) ... ok
+test_rev15_descriptor_rejects_bad_spans_scalars_and_aliases (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev15_descriptor_rejects_bad_spans_scalars_and_aliases) ... ok
+test_rev15_descriptor_round_trips_new_opcodes (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev15_descriptor_round_trips_new_opcodes) ... ok
+test_rev15_requantization_matches_quantized_mlp_reference (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev15_requantization_matches_quantized_mlp_reference) ... ok
+test_rev15_residual_add_saturates_both_signed_limits (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev15_residual_add_saturates_both_signed_limits) ... ok
+test_rmsnorm_matches_inherited_m8_function (test_orcus_v2_golden.OrcusV2GoldenTests.test_rmsnorm_matches_inherited_m8_function) ... ok
+test_rounding_ties_away_from_zero (test_orcus_v2_golden.OrcusV2GoldenTests.test_rounding_ties_away_from_zero) ... ok
+test_signed_int4_packing_matches_inherited_m6 (test_orcus_v2_golden.OrcusV2GoldenTests.test_signed_int4_packing_matches_inherited_m6) ... ok
+test_softmax_matches_inherited_m7_m8_function (test_orcus_v2_golden.OrcusV2GoldenTests.test_softmax_matches_inherited_m7_m8_function) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 0.006s
+
+OK
+RESULT: PASS — Rev 1.5.3 golden layer-chain and traffic-ledger tests
+
+===== STEP: Rev 1.5.3 M5.3/M6 descriptor compiler and top-level chained Icarus regressions =====
+test_m53_8_to_8_to_4_descriptor_program (test_orcus_v2_layer_chain_compiler.OrcusV2LayerChainCompilerTests.test_m53_8_to_8_to_4_descriptor_program) ... ok
+test_m6_10_to_5_to_3_descriptor_program (test_orcus_v2_layer_chain_compiler.OrcusV2LayerChainCompilerTests.test_m6_10_to_5_to_3_descriptor_program) ... ok
+test_rejects_bank0_overflow (test_orcus_v2_layer_chain_compiler.OrcusV2LayerChainCompilerTests.test_rejects_bank0_overflow) ... ok
+test_rejects_invalid_int4_input (test_orcus_v2_layer_chain_compiler.OrcusV2LayerChainCompilerTests.test_rejects_invalid_int4_input) ... ok
+test_top_m53_8_to_8_to_4_descriptor_chain (test_orcus_v2_top_layer_chain.OrcusV2TopLayerChainTests.test_top_m53_8_to_8_to_4_descriptor_chain) ... ok
+test_top_m6_10_to_5_to_3_descriptor_chain (test_orcus_v2_top_layer_chain.OrcusV2TopLayerChainTests.test_top_m6_10_to_5_to_3_descriptor_chain) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.238s
+
+OK
+RESULT: PASS — Rev 1.5.3 M5.3/M6 descriptor compiler and top-level chained Icarus regressions
+
+===== STEP: M8 local Bank-2/Bank-3 KV golden matrix (seq 10/64/256) =====
+test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) ... 
+  test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=10) ... FAIL
+  test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=64) ... FAIL
+  test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=256) ... FAIL
+test_noncausal_block_rejected_by_m8_local_kv_profile (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_noncausal_block_rejected_by_m8_local_kv_profile) ... ok
+
+======================================================================
+FAIL: test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=10)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_local_kv.py", line 81, in test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths
+    self.assertEqual(working["input_ingress_is_top_level_integrated"], False)
+AssertionError: True != False
+
+======================================================================
+FAIL: test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=64)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_local_kv.py", line 81, in test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths
+    self.assertEqual(working["input_ingress_is_top_level_integrated"], False)
+AssertionError: True != False
+
+======================================================================
+FAIL: test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=256)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_local_kv.py", line 81, in test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths
+    self.assertEqual(working["input_ingress_is_top_level_integrated"], False)
+AssertionError: True != False
+
+----------------------------------------------------------------------
+Ran 2 tests in 3.581s
+
+FAILED (failures=3)
+RESULT: FAIL — M8 local Bank-2/Bank-3 KV golden matrix (seq 10/64/256) (exit 1)
+
+===== STEP: Rev 1.5.4 input ingress and multi-head context descriptor contract =====
+test_context_feature_interval_cannot_overrun_sixteen_lanes (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_context_feature_interval_cannot_overrun_sixteen_lanes) ... ok
+test_context_second_head_span_includes_feature_offset (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_context_second_head_span_includes_feature_offset) ... ok
+test_input_token_load_cannot_escape_bank1 (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_input_token_load_cannot_escape_bank1) ... ok
+test_input_token_load_targets_bank1_and_uses_iova_source (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_input_token_load_targets_bank1_and_uses_iova_source) ... ok
+test_rev155_assembly_descriptor_offsets_and_overlap (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_rev155_assembly_descriptor_offsets_and_overlap) ... FAIL
+
+======================================================================
+FAIL: test_rev155_assembly_descriptor_offsets_and_overlap (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_rev155_assembly_descriptor_offsets_and_overlap)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_rev154_contract.py", line 47, in test_rev155_assembly_descriptor_offsets_and_overlap
+    self.assertEqual(
+AssertionError: Tuples differ: (1412501777, 572692598) != (1412501777, 572692871)
+
+First differing element 1:
+572692598
+572692871
+
+- (1412501777, 572692598)
+?                    --
+
++ (1412501777, 572692871)
+?                     ++
+
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.002s
+
+FAILED (failures=1)
+RESULT: FAIL — Rev 1.5.4 input ingress and multi-head context descriptor contract (exit 1)
+
+===== STEP: Rev 1.5.5 standalone Bank-1 INT4 feature assembly Icarus regression =====
+test_golden_scatter_preserves_neighbor_nibbles (test_orcus_v2_int4_assembler.Rev155AssemblerTests.test_golden_scatter_preserves_neighbor_nibbles) ... FAIL
+test_standalone_rtl_nibble_read_modify_write (test_orcus_v2_int4_assembler.Rev155AssemblerTests.test_standalone_rtl_nibble_read_modify_write) ... ok
+
+======================================================================
+FAIL: test_golden_scatter_preserves_neighbor_nibbles (test_orcus_v2_int4_assembler.Rev155AssemblerTests.test_golden_scatter_preserves_neighbor_nibbles)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_int4_assembler.py", line 30, in test_golden_scatter_preserves_neighbor_nibbles
+    self.assertEqual(result, (0x54311111, 0x22229987))
+AssertionError: Tuples differ: (1412501777, 572692598) != (1412501777, 572692871)
+
+First differing element 1:
+572692598
+572692871
+
+- (1412501777, 572692598)
+?                    --
+
++ (1412501777, 572692871)
+?                     ++
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.027s
+
+FAILED (failures=1)
+RESULT: FAIL — Rev 1.5.5 standalone Bank-1 INT4 feature assembly Icarus regression (exit 1)
+
+===== STEP: Rev 1.5.6 causal all-valid in-place SOFTMAX golden/descriptor regression =====
+test_implicit_causal_mode_matches_all_valid_reference (test_orcus_v2_softmax_reuse.SoftmaxReuseTests.test_implicit_causal_mode_matches_all_valid_reference) ... ok
+test_implicit_mode_rejects_partial_alias_and_nonzero_mask (test_orcus_v2_softmax_reuse.SoftmaxReuseTests.test_implicit_mode_rejects_partial_alias_and_nonzero_mask) ... ok
+test_inplace_causal_descriptor_accepts_exact_alias (test_orcus_v2_softmax_reuse.SoftmaxReuseTests.test_inplace_causal_descriptor_accepts_exact_alias) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.000s
+
+OK
+RESULT: PASS — Rev 1.5.6 causal all-valid in-place SOFTMAX golden/descriptor regression
+
+===== STEP: Rev 1.5.6 causal all-valid in-place SOFTMAX seq-256 Icarus regression =====
+test_implicit_causal_softmax_in_place_seq256 (test_orcus_v2_vector_wrapper.OrcusV2VectorWrapperTests.test_implicit_causal_softmax_in_place_seq256) ... FAIL
+test_softmax_rmsnorm_lengths_and_512_cycle_watchdog (test_orcus_v2_vector_wrapper.OrcusV2VectorWrapperTests.test_softmax_rmsnorm_lengths_and_512_cycle_watchdog) ... ok
+
+======================================================================
+FAIL: test_implicit_causal_softmax_in_place_seq256 (test_orcus_v2_vector_wrapper.OrcusV2VectorWrapperTests.test_implicit_causal_softmax_in_place_seq256)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_vector_wrapper.py", line 239, in test_implicit_causal_softmax_in_place_seq256
+    self.assertEqual(run_result.returncode, 0, run_result.stdout + run_result.stderr)
+AssertionError: 255 != 0 : /tmp/tmppzrk73y5/sim.out: Unable to open input file.
+
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.259s
+
+FAILED (failures=1)
+CYCLES opcode=04 length=10 cycles=136
+CYCLES opcode=05 length=10 cycles=12
+CYCLES opcode=04 length=64 cycles=209
+CYCLES opcode=05 length=64 cycles=36
+CYCLES opcode=04 length=256 cycles=459
+CYCLES opcode=05 length=256 cycles=132
+PASS Rev 1.4 vector SRAM wrapper M7/M8 golden and <=512-cycle watchdog
+RESULT: FAIL — Rev 1.5.6 causal all-valid in-place SOFTMAX seq-256 Icarus regression (exit 1)
+
+===== STEP: Rev 1.5.7 QK-to-SOFTMAX ready/valid stream and backpressure regressions =====
+test_descriptor_golden_acceptance_and_fail_closed_rules (test_orcus_v2_qk_softmax_stream.OrcusV2QKSoftmaxStreamTests.test_descriptor_golden_acceptance_and_fail_closed_rules) ... ok
+test_qk_producer_backpressure_and_exact_ordered_stream (test_orcus_v2_qk_softmax_stream.OrcusV2QKSoftmaxStreamTests.test_qk_producer_backpressure_and_exact_ordered_stream) ... ok
+test_softmax_consumer_captures_stream_and_writes_integer_golden (test_orcus_v2_qk_softmax_stream.OrcusV2QKSoftmaxStreamTests.test_softmax_consumer_captures_stream_and_writes_integer_golden) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.116s
+
+OK
+RESULT: PASS — Rev 1.5.7 QK-to-SOFTMAX ready/valid stream and backpressure regressions
+
+===== STEP: M8 Rev 1.5.7 descriptor compiler and 1-KiB liveness proof =====
+test_bank1_static_layout_is_contiguous_and_within_one_kib (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_bank1_static_layout_is_contiguous_and_within_one_kib) ... ERROR
+test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) ... 
+  test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=10) ... ERROR
+  test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=64) ... ERROR
+  test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=256) ... ERROR
+test_rejects_noncausal_and_non16_feature_models (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_rejects_noncausal_and_non16_feature_models) ... ok
+
+======================================================================
+ERROR: test_bank1_static_layout_is_contiguous_and_within_one_kib (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_bank1_static_layout_is_contiguous_and_within_one_kib)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_compiler.py", line 78, in test_bank1_static_layout_is_contiguous_and_within_one_kib
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(10))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=10)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_compiler.py", line 51, in test_closed_loop_program_shapes_and_causal_prefixes
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=64)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_compiler.py", line 51, in test_closed_loop_program_shapes_and_causal_prefixes
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=256)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_compiler.py", line 51, in test_closed_loop_program_shapes_and_causal_prefixes
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+----------------------------------------------------------------------
+Ran 3 tests in 5.595s
+
+FAILED (errors=4)
+RESULT: FAIL — M8 Rev 1.5.7 descriptor compiler and 1-KiB liveness proof (exit 1)
+
+===== STEP: M8 closed-loop top-level seq-10/64/256 zero-spill Icarus matrix =====
+test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) ... 
+  test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=10) ... ERROR
+  test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=64) ... ERROR
+  test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=256) ... ERROR
+
+======================================================================
+ERROR: test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=10)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_top_matrix.py", line 272, in test_m8_top_level_seq10_64_256_zero_spill
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=64)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_top_matrix.py", line 272, in test_m8_top_level_seq10_64_256_zero_spill
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=256)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_top_matrix.py", line 272, in test_m8_top_level_seq10_64_256_zero_spill
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+----------------------------------------------------------------------
+Ran 1 test in 5.453s
+
+FAILED (errors=3)
+RESULT: FAIL — M8 closed-loop top-level seq-10/64/256 zero-spill Icarus matrix (exit 1)
+
+===== STEP: M8 integrated top-level bounded Yosys SAT invariants =====
+
+-- Running command `read_verilog -formal -sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_compute_array.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_descriptor_queue.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_sequencer.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_dma_engine.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_compute_engine.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_qk_score_engine.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_wrapper.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_ring_bridge.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_ring_sram_stager.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_activation_ring.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_kv_engine.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_postprocess_engine.sv /workspaces/EGS/orcus/rtl/v2/orcus_v2_top.sv /workspaces/EGS/formal/orcus_v2_m8_sat_sram_stub.sv /workspaces/EGS/formal/orcus_v2_m8_stream_sat.sv; prep -top orcus_v2_m8_stream_sat -flatten; memory_map; opt_clean; sat -seq 12 -prove-asserts -verify -set-init-zero' --
+
+1. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_compute_array.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_compute_array.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_compute_array_2x2'.
+Successfully finished Verilog frontend.
+
+2. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_descriptor_queue.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_descriptor_queue.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_descriptor_queue'.
+Successfully finished Verilog frontend.
+
+3. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_sequencer.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_sequencer.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_sequencer'.
+Successfully finished Verilog frontend.
+
+4. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_dma_engine.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_dma_engine.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_dma_engine'.
+Successfully finished Verilog frontend.
+
+5. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_compute_engine.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_compute_engine.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_compute_engine'.
+Successfully finished Verilog frontend.
+
+6. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_qk_score_engine.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_qk_score_engine.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_qk_score_engine'.
+Successfully finished Verilog frontend.
+
+7. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_integer_softmax'.
+Warning: Replacing memory \steps_left with list of registers. See /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv:93
+Warning: Replacing memory \exp_mem with list of registers. See /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv:90
+Warning: Replacing memory \exp_work with list of registers. See /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv:89
+Warning: Replacing memory \score_mem with list of registers. See /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv:87
+Generating RTLIL representation for module `\orcus_v2_integer_rmsnorm'.
+Successfully finished Verilog frontend.
+
+8. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_wrapper.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_wrapper.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_vector_wrapper'.
+Successfully finished Verilog frontend.
+
+9. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_ring_bridge.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_ring_bridge.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_ring_bridge'.
+Successfully finished Verilog frontend.
+
+10. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_ring_sram_stager.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_ring_sram_stager.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_ring_sram_stager'.
+Successfully finished Verilog frontend.
+
+11. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_activation_ring.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_activation_ring.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_activation_ring'.
+Warning: Replacing memory \slot_flit with list of registers. See /workspaces/EGS/orcus/rtl/v2/orcus_v2_activation_ring.sv:47
+Successfully finished Verilog frontend.
+
+12. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_kv_engine.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_kv_engine.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_kv_engine'.
+Successfully finished Verilog frontend.
+
+13. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_postprocess_engine.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_postprocess_engine.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_postprocess_engine'.
+Warning: Replacing memory \context_accumulator with list of registers. See /workspaces/EGS/orcus/rtl/v2/orcus_v2_postprocess_engine.sv:275
+Successfully finished Verilog frontend.
+
+14. Executing Verilog-2005 frontend: /workspaces/EGS/orcus/rtl/v2/orcus_v2_top.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/orcus/rtl/v2/orcus_v2_top.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_top'.
+Successfully finished Verilog frontend.
+
+15. Executing Verilog-2005 frontend: /workspaces/EGS/formal/orcus_v2_m8_sat_sram_stub.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/formal/orcus_v2_m8_sat_sram_stub.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_sram_kv'.
+Successfully finished Verilog frontend.
+
+16. Executing Verilog-2005 frontend: /workspaces/EGS/formal/orcus_v2_m8_stream_sat.sv
+Parsing formal SystemVerilog input from `/workspaces/EGS/formal/orcus_v2_m8_stream_sat.sv' to AST representation.
+Generating RTLIL representation for module `\orcus_v2_m8_stream_sat'.
+Successfully finished Verilog frontend.
+
+17. Executing PREP pass.
+
+17.1. Executing HIERARCHY pass (managing design hierarchy).
+
+17.1.1. Analyzing design hierarchy..
+Top module:  \orcus_v2_m8_stream_sat
+Used module:     \orcus_v2_top
+Used module:         \orcus_v2_sram_kv
+Used module:         \orcus_v2_activation_ring
+Used module:         \orcus_v2_kv_engine
+Used module:         \orcus_v2_postprocess_engine
+Used module:         \orcus_v2_vector_wrapper
+Used module:             \orcus_v2_integer_rmsnorm
+Used module:             \orcus_v2_integer_softmax
+Used module:         \orcus_v2_ring_bridge
+Used module:         \orcus_v2_ring_sram_stager
+Used module:         \orcus_v2_qk_score_engine
+Used module:         \orcus_v2_compute_engine
+Used module:             \orcus_v2_compute_array_2x2
+Used module:         \orcus_v2_dma_engine
+Used module:         \orcus_v2_sequencer
+Used module:             \orcus_v2_descriptor_queue
+Parameter \OPCODE_ALLOW_MASK = 256'0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000111111111111110
+
+17.1.2. Executing AST frontend in derive mode using pre-parsed AST for module `\orcus_v2_descriptor_queue'.
+Parameter \OPCODE_ALLOW_MASK = 256'0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000111111111111110
+Generating RTLIL representation for module `$paramod$7a6487d5eb143e613f4ba87b080a80eb473d4223\orcus_v2_descriptor_queue'.
+Parameter \MAX_LANES = 256
+
+17.1.3. Executing AST frontend in derive mode using pre-parsed AST for module `\orcus_v2_integer_rmsnorm'.
+Parameter \MAX_LANES = 256
+Generating RTLIL representation for module `$paramod\orcus_v2_integer_rmsnorm\MAX_LANES=s32'00000000000000000000000100000000'.
+Parameter \MAX_KEYS = 256
+
+17.1.4. Executing AST frontend in derive mode using pre-parsed AST for module `\orcus_v2_integer_softmax'.
+Parameter \MAX_KEYS = 256
+Generating RTLIL representation for module `$paramod\orcus_v2_integer_softmax\MAX_KEYS=s32'00000000000000000000000100000000'.
+Warning: Replacing memory \steps_left with list of registers. See /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv:93
+Warning: Replacing memory \exp_mem with list of registers. See /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv:90
+Warning: Replacing memory \exp_work with list of registers. See /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv:89
+Warning: Replacing memory \score_mem with list of registers. See /workspaces/EGS/orcus/rtl/v2/orcus_v2_vector_units.sv:87
+ERROR: Module `\orcus_v2_kv_append_prefix' referenced in module `\orcus_v2_kv_engine' in cell `\controller' is not part of the design.
+RESULT: FAIL — M8 integrated top-level bounded Yosys SAT invariants (exit 1)
+
+===== STEP: M11.6 cloud benchmark receipt evidence tests =====
+test_live_runtime_requires_raw_log_hash (test_orcus_m11_6_cloud_fpga.M116CloudReceiptTests.test_live_runtime_requires_raw_log_hash) ... ok
+test_live_runtime_uses_measured_elapsed_time (test_orcus_m11_6_cloud_fpga.M116CloudReceiptTests.test_live_runtime_uses_measured_elapsed_time) ... ok
+test_source_only_never_reports_measured_throughput (test_orcus_m11_6_cloud_fpga.M116CloudReceiptTests.test_source_only_never_reports_measured_throughput) ... ok
+test_unknown_evidence_class_is_rejected (test_orcus_m11_6_cloud_fpga.M116CloudReceiptTests.test_unknown_evidence_class_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+OK
+RESULT: PASS — M11.6 cloud benchmark receipt evidence tests
+
+===== STEP: M11.6 ULX3S and cloud wrapper source syntax =====
+RESULT: PASS — M11.6 ULX3S and cloud wrapper source syntax
+
+===== STEP: All M10 unit tests =====
+test_all_candidates_conserve_bytes_across_full_matrix (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_all_candidates_conserve_bytes_across_full_matrix) ... ok
+test_baseline_disabled_features_exactly_match_m10_2 (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_baseline_disabled_features_exactly_match_m10_2) ... ok
+test_candidate_a_ring_removes_intermediate_host_input (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_candidate_a_ring_removes_intermediate_host_input) ... ok
+test_candidate_b_kv_residency_and_capacity_falsification (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_candidate_b_kv_residency_and_capacity_falsification) ... ok
+test_candidate_c_dma_overhead_is_explicit_and_monotonic (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_candidate_c_dma_overhead_is_explicit_and_monotonic) ... ok
+test_candidate_d_bitserial_cycle_penalty_is_not_free (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_candidate_d_bitserial_cycle_penalty_is_not_free) ... ok
+test_candidate_e_unified_fabric_fits_10_spills_at_64_and_256 (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_candidate_e_unified_fabric_fits_10_spills_at_64_and_256) ... ok
+test_candidate_host_write_gates_and_m53_cold_start_falsification (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_candidate_host_write_gates_and_m53_cold_start_falsification) ... ok
+test_codec_is_lossless_and_does_not_assume_compression (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_codec_is_lossless_and_does_not_assume_compression) ... ok
+test_explicit_rle_payload_compression_is_byte_exact (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_explicit_rle_payload_compression_is_byte_exact) ... ok
+test_m53_uncompressed_weight_gate_is_not_hidden (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_m53_uncompressed_weight_gate_is_not_hidden) ... ok
+test_m8_kv_gate_separates_small_cache_pass_from_spill_accounting (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_m8_kv_gate_separates_small_cache_pass_from_spill_accounting) ... ok
+test_resource_and_arithmetic_intensity_are_reported (test_m10_architecture_sim.M10ArchitectureSimulatorTests.test_resource_and_arithmetic_intensity_are_reported) ... ok
+test_actual_m53_weight_compression_is_lossless_but_fails_cold_start_gate (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_actual_m53_weight_compression_is_lossless_but_fails_cold_start_gate) ... ok
+test_candidate_e_2k_and_8k_kv_capacity_at_all_context_lengths (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_candidate_e_2k_and_8k_kv_capacity_at_all_context_lengths) ... ok
+test_candidate_e_scaled_sram_preserves_long_context_arithmetic_intensity (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_candidate_e_scaled_sram_preserves_long_context_arithmetic_intensity) ... ok
+test_codec_rejects_truncated_and_nonprogress_records (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_codec_rejects_truncated_and_nonprogress_records) ... ok
+test_codec_round_trip_for_zero_sparse_and_incompressible_payloads (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_codec_round_trip_for_zero_sparse_and_incompressible_payloads) ... ok
+test_competitive_framework_keeps_vendor_boundaries_explicit (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_competitive_framework_keeps_vendor_boundaries_explicit) ... ok
+test_exported_m53_weight_image_matches_canonical_fixture_hash (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_exported_m53_weight_image_matches_canonical_fixture_hash) ... ok
+test_m8_aggregate_equation_residual_is_explicitly_unallocated (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_m8_aggregate_equation_residual_is_explicitly_unallocated) ... ok
+test_m8_subpackage_receipts_reproduce_exact_rtl_total (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_m8_subpackage_receipts_reproduce_exact_rtl_total) ... ok
+test_suite_covers_baseline_a_to_d_and_both_candidate_e_sizes (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_suite_covers_baseline_a_to_d_and_both_candidate_e_sizes) ... ok
+test_suite_is_deterministic_and_preserves_distinct_evidence_classes (test_m10_benchmark_v2.M10BenchmarkV2Tests.test_suite_is_deterministic_and_preserves_distinct_evidence_classes) ... ok
+test_bus_width_and_latency_sensitivity_are_monotonic (test_m10_bottleneck_model.M10BottleneckModelTests.test_bus_width_and_latency_sensitivity_are_monotonic) ... ok
+test_invalid_parameters_rejected (test_m10_bottleneck_model.M10BottleneckModelTests.test_invalid_parameters_rejected) ... ok
+test_m53_byte_counts_and_exact_cycle_receipt (test_m10_bottleneck_model.M10BottleneckModelTests.test_m53_byte_counts_and_exact_cycle_receipt) ... ok
+test_m6_10x5x3_transaction_receipt_and_payload_bytes (test_m10_bottleneck_model.M10BottleneckModelTests.test_m6_10x5x3_transaction_receipt_and_payload_bytes) ... ok
+test_m8_transformer_receipt_and_host_resident_kv_traffic (test_m10_bottleneck_model.M10BottleneckModelTests.test_m8_transformer_receipt_and_host_resident_kv_traffic) ... ok
+test_optional_intertile_forwarding_is_hypothetical_and_reduces_host_b (test_m10_bottleneck_model.M10BottleneckModelTests.test_optional_intertile_forwarding_is_hypothetical_and_reduces_host_b) ... ok
+test_tile_scaling_exposes_communication_roofline (test_m10_bottleneck_model.M10BottleneckModelTests.test_tile_scaling_exposes_communication_roofline) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 0.021s
+
+OK
+RESULT: PASS — All M10 unit tests
+
+===== STEP: All ORCUS v2 golden and RTL tests (includes direct and top-level QK 256-key tests) =====
+test_ring_backpressure_and_exact_delivery (test_orcus_v2_activation_ring.ActivationRingTests.test_ring_backpressure_and_exact_delivery) ... ok
+test_non_runtime_elapsed_time_is_rejected (test_orcus_v2_cloud_benchmark.CloudBenchmarkTests.test_non_runtime_elapsed_time_is_rejected) ... ok
+test_runtime_metrics_and_matched_comparison (test_orcus_v2_cloud_benchmark.CloudBenchmarkTests.test_runtime_metrics_and_matched_comparison) ... ok
+test_runtime_requires_elapsed_time (test_orcus_v2_cloud_benchmark.CloudBenchmarkTests.test_runtime_requires_elapsed_time) ... ok
+test_simulation_never_becomes_measured_throughput (test_orcus_v2_cloud_benchmark.CloudBenchmarkTests.test_simulation_never_becomes_measured_throughput) ... ok
+test_2x2_int4_compute_matches_golden (test_orcus_v2_compute_array.ComputeArrayTests.test_2x2_int4_compute_matches_golden) ... ok
+test_k_loop_accumulation_matches_python_golden (test_orcus_v2_compute_engine.OrcusV2ComputeEngineTests.test_k_loop_accumulation_matches_python_golden) ... ok
+test_microsequencer_holds_dispatch_until_ready (test_orcus_v2_descriptor_queue.DescriptorQueueTests.test_microsequencer_holds_dispatch_until_ready) ... ok
+test_queue_bounds_and_fail_closed_validation (test_orcus_v2_descriptor_queue.DescriptorQueueTests.test_queue_bounds_and_fail_closed_validation) ... ok
+test_descriptor_v2_queue_accepts_all_opcodes_and_rejects_invalid (test_orcus_v2_descriptor_queue_rtl.OrcusV2DescriptorQueueRTLTests.test_descriptor_v2_queue_accepts_all_opcodes_and_rejects_invalid) ... ok
+test_orcus_v2_dma_engine (unittest.loader._FailedTest.test_orcus_v2_dma_engine) ... ERROR
+test_activation_flit_round_trip (test_orcus_v2_golden.OrcusV2GoldenTests.test_activation_flit_round_trip) ... ok
+test_bounds_and_invalid_inputs (test_orcus_v2_golden.OrcusV2GoldenTests.test_bounds_and_invalid_inputs) ... ok
+test_complete_transformer_wrapper_matches_m8_golden (test_orcus_v2_golden.OrcusV2GoldenTests.test_complete_transformer_wrapper_matches_m8_golden) ... ok
+test_dma_descriptor_round_trip (test_orcus_v2_golden.OrcusV2GoldenTests.test_dma_descriptor_round_trip) ... ok
+test_four_independent_synchronous_banks (test_orcus_v2_golden.OrcusV2GoldenTests.test_four_independent_synchronous_banks) ... ok
+test_frozen_packet_contract_and_priority (test_orcus_v2_golden.OrcusV2GoldenTests.test_frozen_packet_contract_and_priority) ... ok
+test_global_address_map_round_trips (test_orcus_v2_golden.OrcusV2GoldenTests.test_global_address_map_round_trips) ... ok
+test_logical_memory_budget_and_working_set (test_orcus_v2_golden.OrcusV2GoldenTests.test_logical_memory_budget_and_working_set) ... ok
+test_mathematical_dot_and_explicit_m4_width_precedent (test_orcus_v2_golden.OrcusV2GoldenTests.test_mathematical_dot_and_explicit_m4_width_precedent) ... ok
+test_rev13_descriptor_v2_rejects_bad_opcode_spans_and_overlap (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev13_descriptor_v2_rejects_bad_opcode_spans_and_overlap) ... ok
+test_rev13_descriptor_v2_rejects_bad_version_flags_and_tags (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev13_descriptor_v2_rejects_bad_version_flags_and_tags) ... ok
+test_rev13_descriptor_v2_round_trips_all_eight_opcodes (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev13_descriptor_v2_round_trips_all_eight_opcodes) ... ok
+test_rev14_bank1_full_capacity_and_vector_working_sets (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev14_bank1_full_capacity_and_vector_working_sets) ... ok
+test_rev152_qk_scores_match_inherited_m8_scaling (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev152_qk_scores_match_inherited_m8_scaling) ... ok
+test_rev152_ring_activation_staging_is_ordered_and_exactly_once (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev152_ring_activation_staging_is_ordered_and_exactly_once) ... ok
+test_rev153_forbidden_dma_intermediate_and_counter_saturation (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev153_forbidden_dma_intermediate_and_counter_saturation) ... ok
+test_rev153_host_boundary_counters_are_handshake_based_and_zero_spill_aware (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev153_host_boundary_counters_are_handshake_based_and_zero_spill_aware) ... ok
+test_rev153_layer_chain_returns_each_requantized_intermediate (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev153_layer_chain_returns_each_requantized_intermediate) ... ok
+test_rev15_attention_context_mix_matches_m8_integer_rule (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev15_attention_context_mix_matches_m8_integer_rule) ... ok
+test_rev15_descriptor_rejects_bad_spans_scalars_and_aliases (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev15_descriptor_rejects_bad_spans_scalars_and_aliases) ... ok
+test_rev15_descriptor_round_trips_new_opcodes (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev15_descriptor_round_trips_new_opcodes) ... ok
+test_rev15_requantization_matches_quantized_mlp_reference (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev15_requantization_matches_quantized_mlp_reference) ... ok
+test_rev15_residual_add_saturates_both_signed_limits (test_orcus_v2_golden.OrcusV2GoldenTests.test_rev15_residual_add_saturates_both_signed_limits) ... ok
+test_rmsnorm_matches_inherited_m8_function (test_orcus_v2_golden.OrcusV2GoldenTests.test_rmsnorm_matches_inherited_m8_function) ... ok
+test_rounding_ties_away_from_zero (test_orcus_v2_golden.OrcusV2GoldenTests.test_rounding_ties_away_from_zero) ... ok
+test_signed_int4_packing_matches_inherited_m6 (test_orcus_v2_golden.OrcusV2GoldenTests.test_signed_int4_packing_matches_inherited_m6) ... ok
+test_softmax_matches_inherited_m7_m8_function (test_orcus_v2_golden.OrcusV2GoldenTests.test_softmax_matches_inherited_m7_m8_function) ... ok
+test_golden_scatter_preserves_neighbor_nibbles (test_orcus_v2_int4_assembler.Rev155AssemblerTests.test_golden_scatter_preserves_neighbor_nibbles) ... FAIL
+test_standalone_rtl_nibble_read_modify_write (test_orcus_v2_int4_assembler.Rev155AssemblerTests.test_standalone_rtl_nibble_read_modify_write) ... ok
+test_m53_8_to_8_to_4_descriptor_program (test_orcus_v2_layer_chain_compiler.OrcusV2LayerChainCompilerTests.test_m53_8_to_8_to_4_descriptor_program) ... ok
+test_m6_10_to_5_to_3_descriptor_program (test_orcus_v2_layer_chain_compiler.OrcusV2LayerChainCompilerTests.test_m6_10_to_5_to_3_descriptor_program) ... ok
+test_rejects_bank0_overflow (test_orcus_v2_layer_chain_compiler.OrcusV2LayerChainCompilerTests.test_rejects_bank0_overflow) ... ok
+test_rejects_invalid_int4_input (test_orcus_v2_layer_chain_compiler.OrcusV2LayerChainCompilerTests.test_rejects_invalid_int4_input) ... ok
+test_bank1_static_layout_is_contiguous_and_within_one_kib (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_bank1_static_layout_is_contiguous_and_within_one_kib) ... ERROR
+test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) ... 
+  test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=10) ... ERROR
+  test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=64) ... ERROR
+  test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=256) ... ERROR
+test_rejects_noncausal_and_non16_feature_models (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_rejects_noncausal_and_non16_feature_models) ... ok
+test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) ... 
+  test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=10) ... FAIL
+  test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=64) ... FAIL
+  test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=256) ... FAIL
+test_noncausal_block_rejected_by_m8_local_kv_profile (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_noncausal_block_rejected_by_m8_local_kv_profile) ... ok
+test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) ... 
+  test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=10) ... ERROR
+  test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=64) ... ERROR
+  test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=256) ... ERROR
+test_registered_opcodes_and_unknown_rejection (test_orcus_v2_opcode_registry.OpcodeRegistryTests.test_registered_opcodes_and_unknown_rejection) ... ok
+test_rev15_postprocess_matches_python_golden_through_256 (test_orcus_v2_postprocess_engine.OrcusV2PostprocessEngineTests.test_rev15_postprocess_matches_python_golden_through_256) ... 
+  test_rev15_postprocess_matches_python_golden_through_256 (test_orcus_v2_postprocess_engine.OrcusV2PostprocessEngineTests.test_rev15_postprocess_matches_python_golden_through_256) (opcode=11, length=10) ... FAIL
+  test_rev15_postprocess_matches_python_golden_through_256 (test_orcus_v2_postprocess_engine.OrcusV2PostprocessEngineTests.test_rev15_postprocess_matches_python_golden_through_256) (opcode=11, length=64) ... FAIL
+  test_rev15_postprocess_matches_python_golden_through_256 (test_orcus_v2_postprocess_engine.OrcusV2PostprocessEngineTests.test_rev15_postprocess_matches_python_golden_through_256) (opcode=11, length=256) ... FAIL
+test_four_bank_sram_with_64bit_vrow_port_is_yosys_synthesizable (test_orcus_v2_postprocess_synthesis.OrcusV2PostprocessSynthesisTests.test_four_bank_sram_with_64bit_vrow_port_is_yosys_synthesizable) ... ok
+test_postprocess_execution_engine_is_yosys_synthesizable (test_orcus_v2_postprocess_synthesis.OrcusV2PostprocessSynthesisTests.test_postprocess_execution_engine_is_yosys_synthesizable) ... ok
+test_qk_score_execution_engine_is_yosys_synthesizable (test_orcus_v2_postprocess_synthesis.OrcusV2PostprocessSynthesisTests.test_qk_score_execution_engine_is_yosys_synthesizable) ... ok
+test_qk_score_256_keys_matches_python_golden_within_512_cycles (test_orcus_v2_qk_score_engine.OrcusV2QKScoreEngineTests.test_qk_score_256_keys_matches_python_golden_within_512_cycles) ... ok
+test_descriptor_golden_acceptance_and_fail_closed_rules (test_orcus_v2_qk_softmax_stream.OrcusV2QKSoftmaxStreamTests.test_descriptor_golden_acceptance_and_fail_closed_rules) ... ok
+test_qk_producer_backpressure_and_exact_ordered_stream (test_orcus_v2_qk_softmax_stream.OrcusV2QKSoftmaxStreamTests.test_qk_producer_backpressure_and_exact_ordered_stream) ... ok
+test_softmax_consumer_captures_stream_and_writes_integer_golden (test_orcus_v2_qk_softmax_stream.OrcusV2QKSoftmaxStreamTests.test_softmax_consumer_captures_stream_and_writes_integer_golden) ... ok
+test_context_feature_interval_cannot_overrun_sixteen_lanes (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_context_feature_interval_cannot_overrun_sixteen_lanes) ... ok
+test_context_second_head_span_includes_feature_offset (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_context_second_head_span_includes_feature_offset) ... ok
+test_input_token_load_cannot_escape_bank1 (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_input_token_load_cannot_escape_bank1) ... ok
+test_input_token_load_targets_bank1_and_uses_iova_source (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_input_token_load_targets_bank1_and_uses_iova_source) ... ok
+test_rev155_assembly_descriptor_offsets_and_overlap (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_rev155_assembly_descriptor_offsets_and_overlap) ... FAIL
+test_raw_and_compute_result_packets_match_rev13_golden (test_orcus_v2_ring_bridge.OrcusV2RingBridgeTests.test_raw_and_compute_result_packets_match_rev13_golden) ... ok
+test_ring_words_commit_to_bank1_before_receive_completion (test_orcus_v2_ring_sram_stager.RingSramStagerTests.test_ring_words_commit_to_bank1_before_receive_completion) ... ok
+test_autonomous_sequencer_opcodes_watchdog_collision_and_reset (test_orcus_v2_sequencer.OrcusV2SequencerTests.test_autonomous_sequencer_opcodes_watchdog_collision_and_reset) ... ok
+test_python_golden_sequencer_descriptor_vectors (test_orcus_v2_sequencer.OrcusV2SequencerTests.test_python_golden_sequencer_descriptor_vectors) ... ok
+test_implicit_causal_mode_matches_all_valid_reference (test_orcus_v2_softmax_reuse.SoftmaxReuseTests.test_implicit_causal_mode_matches_all_valid_reference) ... ok
+test_implicit_mode_rejects_partial_alias_and_nonzero_mask (test_orcus_v2_softmax_reuse.SoftmaxReuseTests.test_implicit_mode_rejects_partial_alias_and_nonzero_mask) ... ok
+test_inplace_causal_descriptor_accepts_exact_alias (test_orcus_v2_softmax_reuse.SoftmaxReuseTests.test_inplace_causal_descriptor_accepts_exact_alias) ... ok
+test_abort_during_second_append_beat (test_orcus_v2_sram_rtl.OrcusV2SramRTLTests.test_abort_during_second_append_beat) ... ok
+test_abort_masks_append_and_invalidates_token (test_orcus_v2_sram_rtl.OrcusV2SramRTLTests.test_abort_masks_append_and_invalidates_token) ... ok
+test_four_bank_read_write_hold_and_independent_overlap (test_orcus_v2_sram_rtl.OrcusV2SramRTLTests.test_four_bank_read_write_hold_and_independent_overlap) ... ok
+test_same_address_collision_exports_diagnostics (test_orcus_v2_sram_rtl.OrcusV2SramRTLTests.test_same_address_collision_exports_diagnostics) ... ok
+test_top_assembly_ring_transaction_and_host_boundary (test_orcus_v2_top.OrcusV2TopTests.test_top_assembly_ring_transaction_and_host_boundary) ... ok
+test_top_local_kv_append_prefix_and_ring_readback (test_orcus_v2_top.OrcusV2TopTests.test_top_local_kv_append_prefix_and_ring_readback) ... ok
+test_top_qk_score_256_keys_through_real_bank2_within_512_cycles (test_orcus_v2_top.OrcusV2TopTests.test_top_qk_score_256_keys_through_real_bank2_within_512_cycles) ... ok
+test_top_qk_score_uses_committed_bank2_rows_and_writes_scores (test_orcus_v2_top.OrcusV2TopTests.test_top_qk_score_uses_committed_bank2_rows_and_writes_scores) ... ok
+test_top_m53_8_to_8_to_4_descriptor_chain (test_orcus_v2_top_layer_chain.OrcusV2TopLayerChainTests.test_top_m53_8_to_8_to_4_descriptor_chain) ... ok
+test_top_m6_10_to_5_to_3_descriptor_chain (test_orcus_v2_top_layer_chain.OrcusV2TopLayerChainTests.test_top_m6_10_to_5_to_3_descriptor_chain) ... ok
+test_top_context_mix_256_keys_uses_internal_committed_v_cache (test_orcus_v2_top_postprocess.OrcusV2TopPostprocessTests.test_top_context_mix_256_keys_uses_internal_committed_v_cache) ... FAIL
+test_top_requantize_int4_256_matches_python_golden (test_orcus_v2_top_requant_residual.OrcusV2TopRequantResidualTests.test_top_requantize_int4_256_matches_python_golden) ... ok
+test_top_residual_add_int4_256_matches_python_golden (test_orcus_v2_top_requant_residual.OrcusV2TopRequantResidualTests.test_top_residual_add_int4_256_matches_python_golden) ... ok
+test_top_softmax_rmsnorm_all_supported_lengths (test_orcus_v2_top_vector.OrcusV2TopVectorTests.test_top_softmax_rmsnorm_all_supported_lengths) ... ok
+test_expected_rtl_vectors_are_exact_m7_m8_golden_outputs (test_orcus_v2_vector_units.VectorUnitTests.test_expected_rtl_vectors_are_exact_m7_m8_golden_outputs) ... ok
+test_integer_softmax_and_rmsnorm (test_orcus_v2_vector_units.VectorUnitTests.test_integer_softmax_and_rmsnorm) ... ok
+test_implicit_causal_softmax_in_place_seq256 (test_orcus_v2_vector_wrapper.OrcusV2VectorWrapperTests.test_implicit_causal_softmax_in_place_seq256) ... FAIL
+test_softmax_rmsnorm_lengths_and_512_cycle_watchdog (test_orcus_v2_vector_wrapper.OrcusV2VectorWrapperTests.test_softmax_rmsnorm_lengths_and_512_cycle_watchdog) ... ok
+
+======================================================================
+ERROR: test_orcus_v2_dma_engine (unittest.loader._FailedTest.test_orcus_v2_dma_engine)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_orcus_v2_dma_engine
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.11/unittest/loader.py", line 419, in _find_test_path
+    module = self._get_module_from_name(name)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.11/unittest/loader.py", line 362, in _get_module_from_name
+    __import__(name)
+  File "/workspaces/EGS/tests/test_orcus_v2_dma_engine.py", line 14
+    INPUT_DESC = encode_descriptor_v2(0x0C, 0, 2, ((1, 0x3000), (0, 2048), (0, 0), (0, 0)), descriptor_tag=0xC002)\nWRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 4088), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
+                                                                                                                   ^
+SyntaxError: unexpected character after line continuation character
+
+
+======================================================================
+ERROR: test_bank1_static_layout_is_contiguous_and_within_one_kib (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_bank1_static_layout_is_contiguous_and_within_one_kib)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_compiler.py", line 78, in test_bank1_static_layout_is_contiguous_and_within_one_kib
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(10))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=10)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_compiler.py", line 51, in test_closed_loop_program_shapes_and_causal_prefixes
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=64)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_compiler.py", line 51, in test_closed_loop_program_shapes_and_causal_prefixes
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_closed_loop_program_shapes_and_causal_prefixes (test_orcus_v2_m8_compiler.M8DescriptorCompilerTests.test_closed_loop_program_shapes_and_causal_prefixes) (sequence=256)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_compiler.py", line 51, in test_closed_loop_program_shapes_and_causal_prefixes
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=10)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_top_matrix.py", line 272, in test_m8_top_level_seq10_64_256_zero_spill
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=64)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_top_matrix.py", line 272, in test_m8_top_level_seq10_64_256_zero_spill
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+ERROR: test_m8_top_level_seq10_64_256_zero_spill (test_orcus_v2_m8_top_matrix.M8TopClosedLoopMatrixTests.test_m8_top_level_seq10_64_256_zero_spill) (sequence=256)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_top_matrix.py", line 272, in test_m8_top_level_seq10_64_256_zero_spill
+    compiled = compile_m8_block_descriptors_v2(_block(), _tokens(sequence))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspaces/EGS/orcus/orcus_v2_golden.py", line 1527, in compile_m8_block_descriptors_v2
+    gamma_attn = _vector(block.gamma_attn, width, "gamma_attn")
+                 ^^^^^^^
+NameError: name '_vector' is not defined
+
+======================================================================
+FAIL: test_golden_scatter_preserves_neighbor_nibbles (test_orcus_v2_int4_assembler.Rev155AssemblerTests.test_golden_scatter_preserves_neighbor_nibbles)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_int4_assembler.py", line 30, in test_golden_scatter_preserves_neighbor_nibbles
+    self.assertEqual(result, (0x54311111, 0x22229987))
+AssertionError: Tuples differ: (1412501777, 572692598) != (1412501777, 572692871)
+
+First differing element 1:
+572692598
+572692871
+
+- (1412501777, 572692598)
+?                    --
+
++ (1412501777, 572692871)
+?                     ++
+
+
+======================================================================
+FAIL: test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=10)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_local_kv.py", line 81, in test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths
+    self.assertEqual(working["input_ingress_is_top_level_integrated"], False)
+AssertionError: True != False
+
+======================================================================
+FAIL: test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=64)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_local_kv.py", line 81, in test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths
+    self.assertEqual(working["input_ingress_is_top_level_integrated"], False)
+AssertionError: True != False
+
+======================================================================
+FAIL: test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths (test_orcus_v2_m8_local_kv.M8LocalKVGoldenTests.test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths) (sequence=256)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_m8_local_kv.py", line 81, in test_local_kv_matches_inherited_m8_golden_at_all_sequence_lengths
+    self.assertEqual(working["input_ingress_is_top_level_integrated"], False)
+AssertionError: True != False
+
+======================================================================
+FAIL: test_rev15_postprocess_matches_python_golden_through_256 (test_orcus_v2_postprocess_engine.OrcusV2PostprocessEngineTests.test_rev15_postprocess_matches_python_golden_through_256) (opcode=11, length=10)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_postprocess_engine.py", line 236, in test_rev15_postprocess_matches_python_golden_through_256
+    self.assertEqual(run_result.returncode, 0,
+AssertionError: 1 != 0 : FATAL: /tmp/tmps0x0ukft/tb.sv:104: post-process watchdog exceeded 512 cycles
+       Time: 5466 Scope: tb
+
+
+======================================================================
+FAIL: test_rev15_postprocess_matches_python_golden_through_256 (test_orcus_v2_postprocess_engine.OrcusV2PostprocessEngineTests.test_rev15_postprocess_matches_python_golden_through_256) (opcode=11, length=64)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_postprocess_engine.py", line 236, in test_rev15_postprocess_matches_python_golden_through_256
+    self.assertEqual(run_result.returncode, 0,
+AssertionError: 1 != 0 : FATAL: /tmp/tmp82bxeynz/tb.sv:218: post-process watchdog exceeded 512 cycles
+       Time: 6606 Scope: tb
+
+
+======================================================================
+FAIL: test_rev15_postprocess_matches_python_golden_through_256 (test_orcus_v2_postprocess_engine.OrcusV2PostprocessEngineTests.test_rev15_postprocess_matches_python_golden_through_256) (opcode=11, length=256)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_postprocess_engine.py", line 236, in test_rev15_postprocess_matches_python_golden_through_256
+    self.assertEqual(run_result.returncode, 0,
+AssertionError: 1 != 0 : FATAL: /tmp/tmpkcy3757h/tb.sv:626: post-process watchdog exceeded 512 cycles
+       Time: 10686 Scope: tb
+
+
+======================================================================
+FAIL: test_rev155_assembly_descriptor_offsets_and_overlap (test_orcus_v2_rev154_contract.Rev154DescriptorTests.test_rev155_assembly_descriptor_offsets_and_overlap)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_rev154_contract.py", line 47, in test_rev155_assembly_descriptor_offsets_and_overlap
+    self.assertEqual(
+AssertionError: Tuples differ: (1412501777, 572692598) != (1412501777, 572692871)
+
+First differing element 1:
+572692598
+572692871
+
+- (1412501777, 572692598)
+?                    --
+
++ (1412501777, 572692871)
+?                     ++
+
+
+======================================================================
+FAIL: test_top_context_mix_256_keys_uses_internal_committed_v_cache (test_orcus_v2_top_postprocess.OrcusV2TopPostprocessTests.test_top_context_mix_256_keys_uses_internal_committed_v_cache)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_top_postprocess.py", line 274, in test_top_context_mix_256_keys_uses_internal_committed_v_cache
+    self.assertEqual(run_result.returncode, 0,
+AssertionError: 1 != 0 : FATAL: /tmp/tmpc1fcvrx8/tb.sv:109: context-mix engine exceeded watchdog
+       Time: 59446 Scope: tb.submit_context_wait
+
+
+======================================================================
+FAIL: test_implicit_causal_softmax_in_place_seq256 (test_orcus_v2_vector_wrapper.OrcusV2VectorWrapperTests.test_implicit_causal_softmax_in_place_seq256)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspaces/EGS/tests/test_orcus_v2_vector_wrapper.py", line 239, in test_implicit_causal_softmax_in_place_seq256
+    self.assertEqual(run_result.returncode, 0, run_result.stdout + run_result.stderr)
+AssertionError: 255 != 0 : /tmp/tmpo4s1z8i9/sim.out: Unable to open input file.
+
+
+----------------------------------------------------------------------
+Ran 89 tests in 144.029s
+
+FAILED (failures=10, errors=8)
+POSTPROCESS_CYCLES opcode=09 length=10 cycles=23
+PASS ORCUS Rev 1.5 post-process primitive opcode=09 length=10
+
+POSTPROCESS_CYCLES opcode=09 length=64 cycles=89
+PASS ORCUS Rev 1.5 post-process primitive opcode=09 length=64
+
+POSTPROCESS_CYCLES opcode=09 length=256 cycles=329
+PASS ORCUS Rev 1.5 post-process primitive opcode=09 length=256
+
+POSTPROCESS_CYCLES opcode=0a length=10 cycles=10
+PASS ORCUS Rev 1.5 post-process primitive opcode=0a length=10
+
+POSTPROCESS_CYCLES opcode=0a length=64 cycles=40
+PASS ORCUS Rev 1.5 post-process primitive opcode=0a length=64
+
+POSTPROCESS_CYCLES opcode=0a length=256 cycles=160
+PASS ORCUS Rev 1.5 post-process primitive opcode=0a length=256
+
+QK_SCORE_CYCLES keys=256 cycles=268
+PASS Rev 1.5.2 QK_SCORE 256-key golden and 512-cycle bound
+QK_SCORE_CYCLES keys=256 cycles=268
+PASS Rev 1.5.2 QK_SCORE 256-key golden and 512-cycle bound
+QK_TOP_CYCLES keys=256 cycles=275
+PASS top QK_SCORE 256 committed Bank-2 rows, score writes and ring readback
+PASS top QK_SCORE committed Bank-2 K rows and score writeback
+TOP_POSTPROCESS_ACCEPT_TO_DONE opcode=09 cycles=329
+PASS top-level Rev 1.5 opcode=09 N=256
+
+TOP_POSTPROCESS_ACCEPT_TO_DONE opcode=0a cycles=160
+PASS top-level Rev 1.5 opcode=0a N=256
+
+TOP_VECTOR_CYCLES opcode=04 length=10 cycles=134
+TOP_VECTOR_CYCLES opcode=05 length=10 cycles=12
+PASS top-level SOFTMAX/RMSNORM length=10 full-Bank1 and DMA golden readback
+
+TOP_VECTOR_CYCLES opcode=04 length=64 cycles=209
+TOP_VECTOR_CYCLES opcode=05 length=64 cycles=36
+PASS top-level SOFTMAX/RMSNORM length=64 full-Bank1 and DMA golden readback
+
+TOP_VECTOR_CYCLES opcode=04 length=256 cycles=459
+TOP_VECTOR_CYCLES opcode=05 length=256 cycles=132
+PASS top-level SOFTMAX/RMSNORM length=256 full-Bank1 and DMA golden readback
+
+CYCLES opcode=04 length=10 cycles=136
+CYCLES opcode=05 length=10 cycles=12
+CYCLES opcode=04 length=64 cycles=209
+CYCLES opcode=05 length=64 cycles=36
+CYCLES opcode=04 length=256 cycles=459
+CYCLES opcode=05 length=256 cycles=132
+PASS Rev 1.4 vector SRAM wrapper M7/M8 golden and <=512-cycle watchdog
+RESULT: FAIL — All ORCUS v2 golden and RTL tests (includes direct and top-level QK 256-key tests) (exit 1)
+
+===== RECEIPT EXTRACTION =====
+QK_SCORE_CYCLES keys=256 cycles=268
+PASS Rev 1.5.2 QK_SCORE 256-key golden and 512-cycle bound
+QK_SCORE_CYCLES keys=256 cycles=268
+PASS Rev 1.5.2 QK_SCORE 256-key golden and 512-cycle bound
+QK_TOP_CYCLES keys=256 cycles=275
+
+========== EGS ORCUS LOCAL CI SUMMARY ==========
+PASS: 10
+FAIL: 9
+SKIPPED OPTIONAL BOARD TOOLS: 3
+ELAPSED_SECONDS: 178
+LOG: /tmp/egs-orcus-local-ci/run-20261207T041524Z.log
+FAILED STEPS:
+ - Python compileall (exit 1)
+ - M8 local Bank-2/Bank-3 KV golden matrix (seq 10/64/256) (exit 1)
+ - Rev 1.5.4 input ingress and multi-head context descriptor contract (exit 1)
+ - Rev 1.5.5 standalone Bank-1 INT4 feature assembly Icarus regression (exit 1)
+ - Rev 1.5.6 causal all-valid in-place SOFTMAX seq-256 Icarus regression (exit 1)
+ - M8 Rev 1.5.7 descriptor compiler and 1-KiB liveness proof (exit 1)
+ - M8 closed-loop top-level seq-10/64/256 zero-spill Icarus matrix (exit 1)
+ - M8 integrated top-level bounded Yosys SAT invariants (exit 1)
+ - All ORCUS v2 golden and RTL tests (includes direct and top-level QK 256-key tests) (exit 1)
+OVERALL: FAIL

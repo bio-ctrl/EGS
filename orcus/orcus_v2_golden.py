@@ -1375,6 +1375,16 @@ def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[in
     return result
 
 
+def _vector(values: Sequence[int], width: int, name: str) -> tuple[int, ...]:
+    items = tuple(int(v) for v in values)
+    if len(items) != width:
+        raise ValueError(f"{name} must have length {width}, got {len(items)}")
+    for v in items:
+        if v < -8 or v > 7:
+            raise ValueError(f"{name} value {v} out of signed INT4 range [-8, 7]")
+    return items
+
+
 def compile_m8_block_descriptors_v2(
     block,
     tokens: Sequence[Sequence[int]],
@@ -1592,6 +1602,8 @@ def compile_m8_block_descriptors_v2(
     def compute_group(weight_base: int, k_rows: int, valid_lanes: int,
                       output_base: int, destination_offset: int,
                       *, token: int, purpose: str, relu: bool = False) -> None:
+        if valid_lanes <= 0:
+            return
         lane_mask = (1 << valid_lanes) - 1
         emit("compute", 0x02, lane_mask, k_rows,
              ((DESCRIPTOR_V2_SPACE_LOCAL, weight_base),
@@ -1616,9 +1628,9 @@ def compile_m8_block_descriptors_v2(
     def project_qkv(matrix_name: str, matrix_base: int, output_base: int,
                     *, token: int) -> None:
         ring_copy(ZERO_BASE, output_base, 2, token=token, purpose="clear_" + matrix_name.lower())
-        for group in range(4):
+        for group in range((width + 3) // 4):
             compute_group(
-                matrix_base + group * 32, 2, 4, output_base, group * 4,
+                matrix_base + group * 32, 2, min(4, width - group * 4), output_base, group * 4,
                 token=token, purpose=matrix_name + "_projection",
             )
 
@@ -1700,7 +1712,7 @@ def compile_m8_block_descriptors_v2(
         for group in range(ffn2_groups):
             weight_load(ffn2_iovas[group], 0, ffn2_k_rows * 4,
                         token=token_index, purpose="ffn2_group_weights")
-            compute_group(0, ffn2_k_rows, 4, FFN2_OUT_BASE, group * 4,
+            compute_group(0, ffn2_k_rows, min(4, width - group * 4), FFN2_OUT_BASE, group * 4,
                           token=token_index, purpose="ffn2_group")
 
         emit("residual_add", 0x0A, 0, width,

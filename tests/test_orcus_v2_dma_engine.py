@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "orcus" / "rtl" / "v2" / "orcus_v2_dma_engine.sv"
 SRAM = ROOT / "orcus" / "rtl" / "v2" / "orcus_v2_sram_kv.sv"
 WEIGHT_DESC = encode_descriptor_v2(0x01, 1, 3, ((1, 0x0FFC), (0, 0), (0, 0), (0, 0)), descriptor_tag=0x1101)
-INPUT_DESC = encode_descriptor_v2(0x0C, 0, 2, ((1, 0x3000), (0, 2048), (0, 0), (0, 0)), descriptor_tag=0xC002)\nWRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 4088), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
+INPUT_DESC = encode_descriptor_v2(0x0C, 0, 2, ((1, 0x3000), (0, 2048), (0, 0), (0, 0)), descriptor_tag=0xC002)
+WRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 4088), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
 assert decode_descriptor_v2(WEIGHT_DESC)["length"] == 3
 assert decode_descriptor_v2(WRITEBACK_DESC)["length"] == 2
 OVERFLOW_DESC = (WRITEBACK_DESC & ~(((1 << 62) - 1) << 64)) | (4096 << 64)
@@ -60,21 +61,32 @@ TB = r"""module tb;
   endtask
   task read_bank0(input [8:0] row, input [31:0] expected);
     begin
-      @(negedge clk); ext_rd_req=0; ext_rd_req[2]=1;
+      @(negedge clk); ext_rd_req=0; ext_rd_addr=0; ext_rd_req[2]=1;
       ext_rd_addr=0; ext_rd_addr[18 +: 9]=row; #1;
       if (rd_grant[2] !== 1'b1) $fatal(1,"bank0 read grant missing");
       @(posedge clk); #1;
       if (rd_data[64 +: 32] !== expected)
         $fatal(1,"bank0 row %0d got=%h expected=%h",row,rd_data[64 +: 32],expected);
-      @(negedge clk); ext_rd_req=0;
+      @(negedge clk); ext_rd_req=0; ext_rd_addr=0;
     end
   endtask
-  task read_bank1(input [8:0] row, input [31:0] expected);\n    begin\n      @(negedge clk); ext_rd_req=0; ext_rd_req[5]=1;\n      ext_rd_addr=0; ext_rd_addr[45 +: 9]=row; #1;\n      if (rd_grant[5] !== 1'b1) $fatal(1,\"bank1 read grant missing\");\n      @(posedge clk); #1;\n      if (rd_data[160 +: 32] !== expected)\n        $fatal(1,\"bank1 row %0d got=%h expected=%h\",row,rd_data[160 +: 32],expected);\n      @(negedge clk); ext_rd_req=0;\n    end\n  endtask\n  task init_bank1(input [8:0] row, input [31:0] value);
+  task read_bank1(input [8:0] row, input [31:0] expected);
+    begin
+      @(negedge clk); ext_rd_req=0; ext_rd_addr=0; ext_rd_req[5]=1;
+      ext_rd_addr=0; ext_rd_addr[45 +: 9]=row; #1;
+      if (rd_grant[5] !== 1'b1) $fatal(1,"bank1 read grant missing");
+      @(posedge clk); #1;
+      if (rd_data[160 +: 32] !== expected)
+        $fatal(1,"bank1 row %0d got=%h expected=%h",row,rd_data[160 +: 32],expected);
+      @(negedge clk); ext_rd_req=0; ext_rd_addr=0;
+    end
+  endtask
+  task init_bank1(input [8:0] row, input [31:0] value);
     begin
       @(negedge clk); ext_wr_req=0; ext_wr_addr=0; ext_wr_data=0;
       ext_wr_req[3]=1; ext_wr_addr[27 +: 9]=row; ext_wr_data[96 +: 32]=value; #1;
       if (wr_grant[3] !== 1'b1) $fatal(1,"bank1 init write grant missing");
-      @(posedge clk); #1; ext_wr_req=0;
+      @(posedge clk); #1; ext_wr_req=0; ext_wr_addr=0; ext_wr_data=0;
     end
   endtask
 

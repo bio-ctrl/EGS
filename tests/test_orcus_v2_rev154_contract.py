@@ -49,7 +49,7 @@ class Rev154DescriptorTests(unittest.TestCase):
                 (0x76543210, 0xFEDCBA98), (0x11111111, 0x22222222),
                 source_offset=3, destination_offset=5, feature_count=7,
             ),
-            (0x54311111, 0x22229987),
+            (0x54311111, 0x22229876),
         )
         with self.assertRaises(ValueError):
             validate_descriptor_v2(

@@ -120,22 +120,22 @@ module orcus_v2_qk_score_engine (
             // Constant divisors preserve the exact Q8 rounding rule while
             // avoiding a run-time variable divider in the score datapath.
             case (feature_count)
-                5'd1:  rounded_magnitude=(magnitude + 32'd128) / 32'd256;
-                5'd2:  rounded_magnitude=(magnitude + 32'd181) / 32'd362;
-                5'd3:  rounded_magnitude=(magnitude + 32'd221) / 32'd443;
-                5'd4:  rounded_magnitude=(magnitude + 32'd256) / 32'd512;
-                5'd5:  rounded_magnitude=(magnitude + 32'd286) / 32'd572;
-                5'd6:  rounded_magnitude=(magnitude + 32'd313) / 32'd627;
-                5'd7:  rounded_magnitude=(magnitude + 32'd338) / 32'd677;
-                5'd8:  rounded_magnitude=(magnitude + 32'd362) / 32'd724;
-                5'd9:  rounded_magnitude=(magnitude + 32'd384) / 32'd768;
-                5'd10: rounded_magnitude=(magnitude + 32'd404) / 32'd809;
-                5'd11: rounded_magnitude=(magnitude + 32'd424) / 32'd849;
-                5'd12: rounded_magnitude=(magnitude + 32'd443) / 32'd886;
-                5'd13: rounded_magnitude=(magnitude + 32'd461) / 32'd923;
-                5'd14: rounded_magnitude=(magnitude + 32'd478) / 32'd957;
-                5'd15: rounded_magnitude=(magnitude + 32'd495) / 32'd991;
-                default: rounded_magnitude=(magnitude + 32'd512) / 32'd1024;
+                5'd1:  rounded_magnitude=(((magnitude + 32'd128) * 64'd16777216) >> 32);
+                5'd2:  rounded_magnitude=(((magnitude + 32'd181) * 64'd11864551) >> 32);
+                5'd3:  rounded_magnitude=(((magnitude + 32'd221) * 64'd9695186) >> 32);
+                5'd4:  rounded_magnitude=(((magnitude + 32'd256) * 64'd8388608) >> 32);
+                5'd5:  rounded_magnitude=(((magnitude + 32'd286) * 64'd7508685) >> 32);
+                5'd6:  rounded_magnitude=(((magnitude + 32'd313) * 64'd6850028) >> 32);
+                5'd7:  rounded_magnitude=(((magnitude + 32'd338) * 64'd6344118) >> 32);
+                5'd8:  rounded_magnitude=(((magnitude + 32'd362) * 64'd5932276) >> 32);
+                5'd9:  rounded_magnitude=(((magnitude + 32'd384) * 64'd5592406) >> 32);
+                5'd10: rounded_magnitude=(((magnitude + 32'd404) * 64'd5308984) >> 32);
+                5'd11: rounded_magnitude=(((magnitude + 32'd424) * 64'd5058855) >> 32);
+                5'd12: rounded_magnitude=(((magnitude + 32'd443) * 64'd4847593) >> 32);
+                5'd13: rounded_magnitude=(((magnitude + 32'd461) * 64'd4653270) >> 32);
+                5'd14: rounded_magnitude=(((magnitude + 32'd478) * 64'd4487950) >> 32);
+                5'd15: rounded_magnitude=(((magnitude + 32'd495) * 64'd4333974) >> 32);
+                default: rounded_magnitude=(((magnitude + 32'd512) * 64'd4194304) >> 32);
             endcase
             scaled = numerator[31] ? -$signed(rounded_magnitude) :
                                       $signed(rounded_magnitude);

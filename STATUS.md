@@ -5501,3 +5501,57 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > **4. Future work — planned, not executed:** Cloud FPGA benchmarking of `orcus_v2_cloud_shell_wrapper.sv` on a specifically identified AWS F2 / Versal / Alveo platform; M11.7 ASIC/MPW feasibility; patent-counsel review of `docs/ORCUS_V2_PATENT_DISCLOSURE_DRAFT.md`; Delaware C-Corp formation, IP/legal work, and the **$5M Seed** readiness objective. These are queued workstreams, not completed benchmarks, legal conclusions, company formation, or raised/committed funding.
 
 > **5. Project controls and evidence boundary:** PR #64 remains OPEN/Draft/unmerged at independently verified head `90856b7302bc5e07a02fc359be0bd081ee9c3a6c`; keep it Draft and do not merge. PR #50 remains untouched. NEM remains isolated. Ceres remains off-limits and was not inspected or modified. No force-push, rebase, history rewrite, GitHub Actions dispatch/retry, cloud spend, physical-board programming, live inference, cloud-FPGA benchmark, ASIC/PPA, customer, funding, or company-formation result is claimed. Keep founder-reported Codespaces receipts distinct from independently verified GitHub commit/branch/PR metadata, and keep synthesis, place-and-route, bitstream packing, and physical-board bring-up as separate evidence classes.
+
+
+> **EGS-0169 — M11.5 LOCAL CI / FEATURE PUSH; M11.6 ROUTE PAUSED; EXACT RESUME HANDOFF (2026-12-13 UTC):** Sequentially follows EGS-0168. The authoritative main/STATUS.md was fetched and read before repository action (starting blob SHA 659ff15bca409b20e26518f201f08dc57224afb9). EGS-0168 and all earlier history are preserved unchanged. This is the next unique sequential execution ID.
+
+> **1. M11.5 local CI gate and feature push — founder-reported CI; GitHub repository metadata independently checked:**
+> - Founder-reported command: bash scripts/run_local_ci.sh; **19 PASS / 0 FAIL; OVERALL: PASS**; elapsed **256 s**; log /tmp/egs-orcus-local-ci/run-20261213T004657Z.log. The raw Codespaces log was not available for independent inspection; this remains a founder-reported local receipt.
+> - Founder-reported RTL fixes:
+>   - orcus/rtl/v2/orcus_v2_descriptor_queue.sv: moved context_feature_offset and context_feature_end declarations above bytes_context_output.
+>   - orcus/rtl/v2/orcus_v2_top.sv: moved wr_grant, krow_lock_pending, krow_range_valid, vrow_* and kv_engine_* wire declarations above first use for Verilog-2005 elaboration compatibility.
+> - Founder-reported test-parser fixes in tests/test_orcus_v2_postprocess_synthesis.py: import re placed after from __future__ import annotations; parser accepts Yosys 0.71+ positive <N> cells statistics.
+> - GitHub independently confirms commit **90856b7302bc5e07a02fc359be0bd081ee9c3a6c** (90856b7), message “M11.6: 4-bank vector RAM refactor and 19/19 local CI pass”, with eight changed files: descriptor queue, SRAM/KV, top, ULX3S85F top, vector units, vector wrapper, scripts/build_m11_6_ulx3s.sh, and tests/test_orcus_v2_postprocess_synthesis.py. Repository branch search confirms research/orcus-m11-e8k-implementation exists. PR #64 search confirms it remains **OPEN / Draft / unmerged**. The EGS-0168 record contains the previously verified exact PR head SHA; this commit lookup alone is not treated as a fresh branch-head lookup.
+
+> **2. M11.6 ULX3S-85F place-and-route pause — founder-reported; no completed route or bitstream:**
+> - Founder-reported environment: Codespaces Debian 12 Bookworm, 7.8 GiB container RAM, 0 B swap, OSS CAD Suite 20261208 at /opt/oss-cad-suite/bin.
+> - Founder reports exact ECP5 primitive port_directions metadata populated in build/m11_6_ulx3s/orcus.json for LUT4, TRELLIS_FF, CCU2C, PFUMX, L6MUX21, TRELLIS_DPR16X4, MULT18X18D and DP16KD.
+> - Founder reports invocation of nextpnr-ecp5 --85k --package CABGA381 --speed 6 --freq 25 --placer sa --router router1. PID 54883 loaded the netlist with zero errors and placed 86,500 / 139,792 logic cells, at approximately 98.3% CPU and 1.99 GB RSS.
+> - **The founder intentionally interrupted the process with Ctrl+C / SIGINT to pause for the night. Routing did not complete.** This is neither a nextpnr success nor failure receipt. No achieved Fmax, critical-path result, routed utilization, or 25 MHz timing closure is claimed.
+> - orcus.config, orcus.bit, nextpnr-report.json, BUILD_MANIFEST.txt and SHA256SUMS are **NOT GENERATED / PENDING RESUME**. No ecppack run is claimed. No physical ULX3S-85F board is on hand; physical_board_programmed=false.
+
+> **3. Exact next-session / tomorrow-morning resume block — preserved verbatim:**
+> Run after checking the Codespaces working tree and confirming the expected source head. The founder-supplied command block is reproduced below exactly:
+
+    cd /workspaces/EGS
+    export PATH="/opt/oss-cad-suite/bin:\$PATH"
+
+    echo "=== SOURCE HEAD ==="
+    git rev-parse HEAD
+
+    echo "=== BUILD OUTPUTS ==="
+    find build/m11_6_ulx3s -maxdepth 2 -type f \\
+       -name "*.json" -o -name "*.bit" -o -name "*report*" -o -name "*.log"  \\
+      -printf '%TY-%Tm-%Td %TH:%TM %s %p\\n' | sort
+
+    nextpnr-ecp5 --85k --package CABGA381 --speed 6 --freq 25 \\
+      --placer sa --router router1 \\
+      --json build/m11_6_ulx3s/orcus.json \\
+      --lpf boards/ulx3s/ulx3s_v20.lpf \\
+      --textcfg build/m11_6_ulx3s/orcus.config \\
+      --report build/m11_6_ulx3s/nextpnr-report.json \\
+      2>&1 | tee build/m11_6_ulx3s/nextpnr.log && \\
+    ecppack --compress --input build/m11_6_ulx3s/orcus.config --bit build/m11_6_ulx3s/orcus.bit 2>&1 | tee build/m11_6_ulx3s/ecppack.log
+
+> **Command review warning:** the preserved PATH line escapes the dollar sign, so the shell treats $PATH literally. Before execution, change it to: export PATH="/opt/oss-cad-suite/bin:$PATH". The supplied find expression also needs grouping to ensure every requested extension is printed. Safe equivalent:
+
+    find build/m11_6_ulx3s -maxdepth 2 -type f \\
+      \\( -name "*.json" -o -name "*.bit" -o -name "*report*" -o -name "*.log" \\) \\
+      -printf '%TY-%Tm-%Td %TH:%TM %s %p\\n' | sort
+
+> **4. Resume acceptance gates and controls:**
+> - First confirm git rev-parse HEAD is exactly 90856b7302bc5e07a02fc359be0bd081ee9c3a6c and inspect existing outputs/logs. Confirm no nextpnr process is already running before starting another. Do not silently alter RTL, constraints, or linked JSON during resume.
+> - Capture the complete nextpnr log and exact exit status. On successful route, inspect nextpnr-report.json and logs for actual LUT4/DP16KD utilization, achieved Fmax, critical path, and whether 25 MHz is met. Successful process exit alone is not timing closure.
+> - Run/accept ecppack --compress only after route success and report review. Then verify orcus.bit, generate BUILD_MANIFEST.txt and SHA256SUMS, and verify source, constraints, tool versions, linked JSON, route report, bitstream and hashes correspond to the same build inputs.
+> - If source changes are required, rerun bash scripts/run_local_ci.sh on that exact tree before route/packaging; commit and push normally without history rewrite, then re-fetch branch/PR metadata. Do not trigger GitHub Actions.
+> - PR #64 remains OPEN/Draft/unmerged; do not mark ready or merge. PR #50 remains untouched. NEM remains isolated. Ceres remains off-limits. No force-push, rebase, history rewrite, cloud spend, physical-board programming, live inference, cloud-FPGA benchmark, ASIC/PPA, customer, funding, or company-formation result is claimed. Keep founder-reported Codespaces observations separate from GitHub-verified repository metadata and keep local CI, synthesis, place-and-route, bitstream packaging and physical-board bring-up as distinct evidence classes.

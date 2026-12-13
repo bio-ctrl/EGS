@@ -3,6 +3,7 @@
 # No open-source or public redistribution license is granted. All rights reserved.
 """Yosys generic synthesis checks for Rev 1.5 post-process and Bank-3 SRAM RTL."""
 from __future__ import annotations
+import re
 
 import shutil
 import subprocess
@@ -27,7 +28,7 @@ class OrcusV2PostprocessSynthesisTests(unittest.TestCase):
             cwd=ROOT, text=True, capture_output=True, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("Number of cells", result.stdout)
+        self.assertTrue("Number of cells" in result.stdout or re.search(r"\b[1-9]\d*\s+cells\b", result.stdout), result.stdout)
 
     def test_postprocess_execution_engine_is_yosys_synthesizable(self):
         self._synthesize(RTL / "orcus_v2_postprocess_engine.sv",

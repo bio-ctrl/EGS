@@ -60,9 +60,20 @@ module orcus_v2_vector_wrapper (
     reg [1:0] capture_kind;
     reg capture_pending;
 
-    reg [8191:0] scores_q;
+    reg [31:0] score_b0 [0:63], score_b1 [0:63], score_b2 [0:63], score_b3 [0:63];
+    reg [7:0]  score_wr_ptr;
+    reg signed [31:0] max_score_q;
+    wire [5:0] sm_ext_addr;
+    reg [127:0] sm_ext_data;
+    always @(posedge clk) begin
+        sm_ext_data <= {score_b3[sm_ext_addr], score_b2[sm_ext_addr], score_b1[sm_ext_addr], score_b0[sm_ext_addr]};
+    end
+    reg [31:0]   word_we_sr;
+    reg [31:0]   gamma_we_sr;
+    reg [1023:0] out_sr;
     reg [255:0] mask_q;
     reg [1023:0] x_q, gamma_q;
+    integer wi;
     wire [1023:0] softmax_result;
     wire [1023:0] rmsnorm_result;
     wire sm_busy, sm_done, sm_error;
@@ -73,9 +84,10 @@ module orcus_v2_vector_wrapper (
     wire [8:0] sm_key_count = length_q[8:0];
     wire [9:0] rms_length = length_q[9:0];
 
-    orcus_v2_integer_softmax #(.MAX_KEYS(256)) softmax_core (
+    orcus_v2_integer_softmax #(.MAX_KEYS(256), .USE_RAM_PORT(1)) softmax_core (
         .clk(clk), .rst(rst), .start(sm_start), .key_count(sm_key_count),
-        .scores_packed(scores_q), .allowed_mask(mask_q),
+        .scores_packed(8192'd0), .allowed_mask(mask_q),
+        .ext_score_addr(sm_ext_addr), .ext_score_data(sm_ext_data), .ext_max_val(max_score_q),
         .probabilities_packed(softmax_result), .busy(sm_busy),
         .done(sm_done), .error(sm_error)
     );
@@ -183,11 +195,11 @@ module orcus_v2_vector_wrapper (
         if (state == ST_SM_WRITE) begin
             wr_req[3] = 1'b1;
             wr_addr[27 +: 9] = output_base_row_q + write_index;
-            wr_data[96 +: 32] = softmax_result[write_index*32 +: 32];
+            wr_data[96 +: 32] = out_sr[31:0];
         end else if (state == ST_R_WRITE) begin
             wr_req[3] = 1'b1;
             wr_addr[27 +: 9] = y_base_row_q + write_index;
-            wr_data[96 +: 32] = rmsnorm_result[write_index*32 +: 32];
+            wr_data[96 +: 32] = out_sr[31:0];
         end
     end
 
@@ -210,7 +222,10 @@ module orcus_v2_vector_wrapper (
             capture_index <= 0;
             capture_kind <= CAP_SCORE;
             capture_pending <= 0;
-            scores_q <= 0;
+            score_wr_ptr <= 8'd0; max_score_q <= -32'sd2147483647 - 32'sd1;
+            word_we_sr <= 32'd1;
+            gamma_we_sr <= 32'd1;
+            out_sr <= 0;
             mask_q <= 0;
             x_q <= 0;
             gamma_q <= 0;
@@ -225,10 +240,32 @@ module orcus_v2_vector_wrapper (
             // granted on the same edge that the previous word is captured.
             if (capture_pending) begin
                 case (capture_kind)
-                    CAP_SCORE: scores_q[capture_index*32 +: 32] <= rd_client_data[160 +: 32];
-                    CAP_MASK:  mask_q[capture_index*32 +: 32] <= rd_client_data[160 +: 32];
-                    CAP_X:     x_q[capture_index*32 +: 32] <= rd_client_data[160 +: 32];
-                    CAP_GAMMA: gamma_q[capture_index*32 +: 32] <= rd_client_data[160 +: 32];
+                    CAP_SCORE: begin
+                        case (score_wr_ptr[1:0])
+                            2'd0: score_b0[score_wr_ptr[7:2]] <= rd_client_data[160 +: 32];
+                            2'd1: score_b1[score_wr_ptr[7:2]] <= rd_client_data[160 +: 32];
+                            2'd2: score_b2[score_wr_ptr[7:2]] <= rd_client_data[160 +: 32];
+                            2'd3: score_b3[score_wr_ptr[7:2]] <= rd_client_data[160 +: 32];
+                        endcase
+                        if ((softmax_all_valid_q || mask_q[score_wr_ptr]) && ($signed(rd_client_data[160 +: 32]) > max_score_q))
+                            max_score_q <= $signed(rd_client_data[160 +: 32]);
+                        score_wr_ptr <= score_wr_ptr + 8'd1;
+                    end
+                    CAP_MASK: begin
+                        for (wi = 0; wi < 32; wi = wi + 1)
+                            if (word_we_sr[wi]) mask_q[wi*32 +: 32] <= rd_client_data[160 +: 32];
+                        word_we_sr <= {word_we_sr[30:0], 1'b0};
+                    end
+                    CAP_X: begin
+                        for (wi = 0; wi < 32; wi = wi + 1)
+                            if (word_we_sr[wi]) x_q[wi*32 +: 32] <= rd_client_data[160 +: 32];
+                        word_we_sr <= {word_we_sr[30:0], 1'b0};
+                    end
+                    CAP_GAMMA: begin
+                        for (wi = 0; wi < 32; wi = wi + 1)
+                            if (gamma_we_sr[wi]) gamma_q[wi*32 +: 32] <= rd_client_data[160 +: 32];
+                        gamma_we_sr <= {gamma_we_sr[30:0], 1'b0};
+                    end
                     default: ;
                 endcase
                 capture_pending <= 0;
@@ -255,7 +292,7 @@ module orcus_v2_vector_wrapper (
                             output_base_row_q <= (slot2_addr - 64'd2048) >> 2;
                             write_index <= 0;
                             write_words_q <= (descriptor[35:20] + 7) >> 3;
-                            scores_q <= 0;
+                            score_wr_ptr <= 8'd0; max_score_q <= -32'sd2147483647 - 32'sd1;
                             mask_q <= {256{1'b1}};
                             softmax_all_valid_q <= 1'b1;
                             stream_count_q <= 0;
@@ -270,11 +307,13 @@ module orcus_v2_vector_wrapper (
                             read_words_q <= (descriptor[35:20] + 31) >> 5;
                             write_index <= 0;
                             write_words_q <= (descriptor[35:20] + 7) >> 3;
-                            scores_q <= 0;
+                            score_wr_ptr <= 8'd0; max_score_q <= -32'sd2147483647 - 32'sd1;
+                            word_we_sr <= 32'd1;
+            gamma_we_sr <= 32'd1;
                             mask_q <= descriptor[44] ? {256{1'b1}} : 256'd0;
                             softmax_all_valid_q <= descriptor[44];
                             capture_pending <= 0;
-                            state <= ST_SM_SCORE;
+                            state <= descriptor[44] ? ST_SM_SCORE : ST_SM_MASK;
                         end else if (rms_descriptor_valid) begin
                             length_q <= descriptor[35:20];
                             x_base_row_q <= (slot0_addr - 64'd2048) >> 2;
@@ -286,6 +325,8 @@ module orcus_v2_vector_wrapper (
                             write_words_q <= (descriptor[35:20] + 7) >> 3;
                             x_q <= 0;
                             gamma_q <= 0;
+                            word_we_sr <= 32'd1;
+            gamma_we_sr <= 32'd1;
                             capture_pending <= 0;
                             state <= ST_R_X;
                         end else begin
@@ -296,7 +337,15 @@ module orcus_v2_vector_wrapper (
 
                 ST_SM_STREAM: begin
                     if (score_stream_valid && score_stream_ready) begin
-                        scores_q[stream_count_q*32 +: 32] <= score_stream_data;
+                        case (score_wr_ptr[1:0])
+                            2'd0: score_b0[score_wr_ptr[7:2]] <= score_stream_data;
+                            2'd1: score_b1[score_wr_ptr[7:2]] <= score_stream_data;
+                            2'd2: score_b2[score_wr_ptr[7:2]] <= score_stream_data;
+                            2'd3: score_b3[score_wr_ptr[7:2]] <= score_stream_data;
+                        endcase
+                        if ($signed(score_stream_data) > max_score_q)
+                            max_score_q <= $signed(score_stream_data);
+                        score_wr_ptr <= score_wr_ptr + 8'd1;
                         if (score_stream_last) begin
                             if (stream_count_q + 1'b1 != length_q) begin
                                 error <= 1'b1;
@@ -313,20 +362,21 @@ module orcus_v2_vector_wrapper (
                     end
                 end
 
-                ST_SM_SCORE: begin
+                ST_SM_MASK: begin
                     if (rd_grant[5]) begin
-                        if (read_index == length_q - 1'b1) begin
+                        if (read_index == read_words_q - 1'b1) begin
                             read_index <= 0;
-                            state <= softmax_all_valid_q ? ST_SM_START : ST_SM_MASK;
+                            state <= ST_SM_SCORE;
                         end else begin
                             read_index <= read_index + 1'b1;
                         end
                     end
                 end
 
-                ST_SM_MASK: begin
+                ST_SM_SCORE: begin
                     if (rd_grant[5]) begin
-                        if (read_index == read_words_q - 1'b1) begin
+                        if (read_index == length_q - 1'b1) begin
+                            read_index <= 0;
                             state <= ST_SM_START;
                         end else begin
                             read_index <= read_index + 1'b1;
@@ -343,6 +393,7 @@ module orcus_v2_vector_wrapper (
                             state <= ST_IDLE;
                         end else begin
                             write_index <= 0;
+                            out_sr <= softmax_result;
                             state <= ST_SM_WRITE;
                         end
                     end
@@ -356,6 +407,7 @@ module orcus_v2_vector_wrapper (
                             state <= ST_IDLE;
                         end else begin
                             write_index <= write_index + 1'b1;
+                            out_sr <= (out_sr >> 32);
                         end
                     end
                 end
@@ -364,6 +416,7 @@ module orcus_v2_vector_wrapper (
                     if (rd_grant[5]) begin
                         if (read_index == read_words_q - 1'b1) begin
                             read_index <= 0;
+                            gamma_we_sr <= 32'd1;
                             state <= ST_R_GAMMA;
                         end else begin
                             read_index <= read_index + 1'b1;
@@ -390,6 +443,7 @@ module orcus_v2_vector_wrapper (
                             state <= ST_IDLE;
                         end else begin
                             write_index <= 0;
+                            out_sr <= rmsnorm_result;
                             state <= ST_R_WRITE;
                         end
                     end
@@ -403,6 +457,7 @@ module orcus_v2_vector_wrapper (
                             state <= ST_IDLE;
                         end else begin
                             write_index <= write_index + 1'b1;
+                            out_sr <= (out_sr >> 32);
                         end
                     end
                 end

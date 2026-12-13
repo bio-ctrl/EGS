@@ -631,26 +631,28 @@ module orcus_v2_kv_append_prefix (
 
     integer vrow_scan;
     integer krow_scan;
+    wire [8:0] krow_end = {1'b0, krow_base_index} + krow_count;
+    wire [8:0] vrow_end = {1'b0, vrow_base_index} + vrow_count;
     always @* begin
         krow_range_valid = 1'b1;
-        if (({1'b0,krow_base_index} + krow_count) > 9'd256 || krow_count == 0) begin
+        if (krow_end > 9'd256 || krow_count == 0) begin
             krow_range_valid = 1'b0;
         end else begin
             for (krow_scan = 0; krow_scan < 256; krow_scan = krow_scan + 1) begin
-                if (krow_scan < krow_count) begin
-                    if (!token_valid[krow_base_index + krow_scan])
+                if ((krow_scan >= {1'b0, krow_base_index}) && (krow_scan < krow_end)) begin
+                    if (!token_valid[krow_scan])
                         krow_range_valid = 1'b0;
                 end
             end
         end
 
         vrow_range_valid = 1'b1;
-        if (({1'b0,vrow_base_index} + vrow_count) > 9'd256 || vrow_count == 0) begin
+        if (vrow_end > 9'd256 || vrow_count == 0) begin
             vrow_range_valid = 1'b0;
         end else begin
             for (vrow_scan = 0; vrow_scan < 256; vrow_scan = vrow_scan + 1) begin
-                if (vrow_scan < vrow_count) begin
-                    if (!token_valid[vrow_base_index + vrow_scan])
+                if ((vrow_scan >= {1'b0, vrow_base_index}) && (vrow_scan < vrow_end)) begin
+                    if (!token_valid[vrow_scan])
                         vrow_range_valid = 1'b0;
                 end
             end

@@ -73,8 +73,10 @@ module orcus_v2_ulx3s85f_top (
     wire [4:0] dma_aw_burst_words;
     wire [31:0] dma_w_data;
 
-    reg [31:0] host_mem [0:16383];
+    (* ram_style = "block" *) reg [31:0] host_mem [0:16383];
     reg rd_active;
+    reg rd_data_valid_q;
+    reg [31:0] dma_r_data_q;
     reg [61:0] rd_addr_q;
     reg [5:0] rd_remaining;
     reg rd_error_q;
@@ -83,6 +85,8 @@ module orcus_v2_ulx3s85f_top (
     reg [5:0] wr_remaining;
     reg wr_error_q;
     reg b_valid_q;
+    reg [31:0] uart_r_data_q;
+    reg mem_read_wait_q;
 
     function [14:0] map_host_address;
         input [61:0] address;
@@ -101,10 +105,24 @@ module orcus_v2_ulx3s85f_top (
     wire [14:0] dma_rd_index = map_host_address(rd_addr_q);
     wire [14:0] dma_wr_index = map_host_address(wr_addr_q);
     wire [14:0] uart_mem_index = map_host_address(address_q);
-    wire [31:0] dma_r_data = (dma_rd_index == 15'h7fff) ? 32'd0 : host_mem[dma_rd_index];
+
+    wire port_a_we = dma_w_valid && dma_w_ready && (dma_wr_index != 15'h7fff);
+    wire port_b_we = mem_write_pending && (uart_mem_index != 15'h7fff);
+    wire host_we = port_a_we || port_b_we;
+    wire [13:0] host_addr = port_b_we ? uart_mem_index[13:0] : (mem_read_pending ? uart_mem_index[13:0] : (port_a_we ? dma_wr_index[13:0] : dma_rd_index[13:0]));
+    wire [31:0] host_wdata = port_b_we ? word_q : dma_w_data;
+    reg [31:0] host_rdata_q;
+    always @(posedge clk_25mhz) begin
+        if (host_we) host_mem[host_addr] <= host_wdata;
+        host_rdata_q <= host_mem[host_addr];
+    end
+    wire [31:0] dma_r_data_q = host_rdata_q;
+    wire [31:0] uart_r_data_q = host_rdata_q;
+
+    wire [31:0] dma_r_data = rd_error_q ? 32'd0 : dma_r_data_q;
     wire dma_ar_ready = !rd_active;
-    wire dma_r_valid = rd_active;
-    wire dma_r_last = rd_active && (rd_remaining == 1);
+    wire dma_r_valid = rd_active && rd_data_valid_q;
+    wire dma_r_last = dma_r_valid && (rd_remaining == 1);
     wire dma_r_error = rd_error_q;
     wire dma_aw_ready = !wr_active && !b_valid_q;
     wire dma_w_ready = wr_active;
@@ -114,6 +132,7 @@ module orcus_v2_ulx3s85f_top (
     always @(posedge clk_25mhz) begin
         if (rst) begin
             rd_active <= 1'b0;
+            rd_data_valid_q <= 1'b0;
             rd_addr_q <= 0;
             rd_remaining <= 0;
             rd_error_q <= 0;
@@ -125,15 +144,19 @@ module orcus_v2_ulx3s85f_top (
         end else begin
             if (dma_ar_valid && dma_ar_ready) begin
                 rd_active <= 1'b1;
+                rd_data_valid_q <= 1'b0;
                 rd_addr_q <= dma_ar_addr;
                 rd_remaining <= (dma_ar_burst_words == 0) ? 6'd1 : {1'b0,dma_ar_burst_words};
                 rd_error_q <= (map_host_address(dma_ar_addr) == 15'h7fff);
-            end
-            if (dma_r_valid && dma_r_ready) begin
+            end else if (rd_active && !rd_data_valid_q) begin
+                rd_data_valid_q <= 1'b1;
+            end else if (dma_r_valid && dma_r_ready) begin
                 if (rd_remaining <= 1) begin
                     rd_active <= 1'b0;
+                    rd_data_valid_q <= 1'b0;
                     rd_remaining <= 0;
                 end else begin
+                    rd_data_valid_q <= 1'b0;
                     rd_remaining <= rd_remaining - 1'b1;
                     rd_addr_q <= rd_addr_q + 4;
                 end
@@ -145,9 +168,7 @@ module orcus_v2_ulx3s85f_top (
                 wr_error_q <= (map_host_address(dma_aw_addr) == 15'h7fff);
             end
             if (dma_w_valid && dma_w_ready) begin
-                if (dma_wr_index != 15'h7fff)
-                    host_mem[dma_wr_index] <= dma_w_data;
-                else
+                if (dma_wr_index == 15'h7fff)
                     wr_error_q <= 1'b1;
                 if (wr_remaining <= 1) begin
                     wr_active <= 1'b0;
@@ -235,6 +256,7 @@ module orcus_v2_ulx3s85f_top (
             tx_data <= 0;
             mem_write_pending <= 0;
             mem_read_pending <= 0;
+            mem_read_wait_q <= 0;
             init_pending <= 0;
             completion_poll_pending <= 0;
             completion_ready_q <= 0;
@@ -255,15 +277,18 @@ module orcus_v2_ulx3s85f_top (
             if (mem_write_pending) begin
                 mem_write_pending <= 1'b0;
                 if (uart_mem_index != 15'h7fff) begin
-                    host_mem[uart_mem_index] <= word_q;
                     response_shift <= {72'd0,8'h82};
                 end else response_shift <= {72'd0,8'he2};
                 response_count <= 1;
             end
             if (mem_read_pending) begin
                 mem_read_pending <= 1'b0;
+                mem_read_wait_q <= 1'b1;
+            end
+            if (mem_read_wait_q) begin
+                mem_read_wait_q <= 1'b0;
                 if (uart_mem_index != 15'h7fff)
-                    response_shift <= {40'd0,host_mem[uart_mem_index],8'h83};
+                    response_shift <= {40'd0,uart_r_data_q,8'h83};
                 else response_shift <= {40'd0,32'd0,8'he3};
                 response_count <= 5;
             end
@@ -291,7 +316,7 @@ module orcus_v2_ulx3s85f_top (
             end
 
             if (rx_valid && (response_count == 0) && !host_valid_q &&
-                !init_pending && !mem_write_pending && !mem_read_pending) begin
+                !init_pending && !mem_write_pending && !mem_read_pending && !mem_read_wait_q) begin
                 case (rx_state)
                     0: if (rx_data == 8'ha5) rx_state <= 1;
                     1: begin

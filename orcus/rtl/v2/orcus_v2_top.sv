@@ -95,6 +95,16 @@ module orcus_v2_top (
         (72'd0 | ({{63{1'b0}},init_global_word_addr[8:0]} << ((init_bank*2 + 1)*9))) : 72'd0;
     assign init_wr_data = (init_valid && init_window) ?
         (256'd0 | ({{224{1'b0}},init_data} << ((init_bank*2 + 1)*32))) : 256'd0;
+    wire [7:0] wr_grant;
+    wire kv_engine_append_ready, kv_engine_prefix_ready;
+    wire kv_engine_append_done, kv_engine_prefix_done;
+    wire vrow_lock_pending;
+    wire krow_lock_pending;
+    wire krow_range_valid;
+    wire vrow_range_valid;
+    wire vrow_lock_grant, vrow_lock_release, vrow_req, vrow_ready, vrow_valid;
+    wire [7:0] vrow_index;
+    wire [63:0] vrow_data;
     assign init_ready = init_window && init_valid && wr_grant[init_bank*2 + 1];
     assign host_ready = sequencer_host_ready && !init_enable;
 
@@ -193,7 +203,6 @@ module orcus_v2_top (
     wire [11:0] dma_rd_req, compute_rd_req, ring_rd_req, vector_rd_req, kv_rd_req, postprocess_rd_req;
     wire [107:0] dma_rd_addr, compute_rd_addr, ring_rd_addr, vector_rd_addr, kv_rd_addr, postprocess_rd_addr;
     wire [383:0] rd_client_data;
-    wire [7:0] wr_grant;
     wire [11:0] rd_grant;
     wire [3:0] collision_fault;
     wire [11:0] fault_client_id;
@@ -426,28 +435,19 @@ module orcus_v2_top (
     assign kv_prefix_done = kv_engine_prefix_done;
     assign kv_append_error = kv_error_i;
     assign kv_prefix_error = kv_error_i;
-    wire kv_engine_append_ready, kv_engine_prefix_ready;
-    wire kv_engine_append_done, kv_engine_prefix_done;
 
     // The active descriptor defines the token range queried against the
     // KV controller's committed-token metadata before a K-row or V-row lock.
     wire [61:0] active_slot1_address = engine_descriptor[189:128];
-    wire vrow_lock_pending;
     // Shared Bank-2 committed-prefix reservation for standalone and fused QK_SCORE.
-    wire krow_lock_pending;
     wire [7:0] krow_base_index = ((engine_descriptor[7:0] == 8'h02 && engine_descriptor[44]) || (engine_descriptor[7:0] == 8'h0E)) ?
                                  ((active_slot1_address - 62'd4096) >> 3) : 8'd0;
     wire [8:0] krow_count = ((engine_descriptor[7:0] == 8'h02 && engine_descriptor[44]) || (engine_descriptor[7:0] == 8'h0E)) ?
                             engine_descriptor[28:20] : 9'd0;
-    wire krow_range_valid;
     wire [7:0] vrow_base_index = (engine_descriptor[7:0] == 8'h0B) ?
                                  ((active_slot1_address - 62'd6144) >> 3) : 8'd0;
     wire [8:0] vrow_count = (engine_descriptor[7:0] == 8'h0B) ?
                             engine_descriptor[28:20] : 9'd0;
-    wire vrow_range_valid;
-    wire vrow_lock_grant, vrow_lock_release, vrow_req, vrow_ready, vrow_valid;
-    wire [7:0] vrow_index;
-    wire [63:0] vrow_data;
 
     wire [15:0] postprocess_completed_units;
 

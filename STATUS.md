@@ -5319,7 +5319,7 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 >
 > In the reported seven-test regression comprising `test_orcus_v2_vector_units.py`, `test_orcus_v2_vector_wrapper.py`, and `test_orcus_v2_qk_softmax_stream.py`, **6/7 tests passed**. Passing cases reportedly included Softmax lengths 10/64/256, causal seq=256 in-place Softmax, and QK-Softmax stream producer/consumer tests. The remaining failure is identified as a stale `word_we_sr <= 32'd1;` assignment in `ST_R_X` on transition to `ST_R_GAMMA`, one cycle before `capture_pending` captures word 1 of `x_q`. This is a known outstanding functional regression; the wrapper refactor is not accepted/complete until the stale assignment is corrected and the full seven-test suite passes. Do not claim all wrapper tests pass or that the dynamic-index resource reduction has been re-synthesized after the refactor.
 
-> **JSON merge-script diagnosis (founder-reported):** The founder reports that a prior JSON merge script incorrectly filtered out parameterized module names such as `$paramod\\...`, thereby dropping parameterized modules including `descriptor_queue`, `vector_wrapper`, `softmax`, `rmsnorm`, `uart_rx`, and `uart_tx`. The reported correction direction is to retain parameterized modules when their module names contain `orcus_`; this merge logic still requires validation for duplicate module selection, parameter specialization, hierarchy completeness, and resource accounting before using the resulting JSON for FPGA implementation.
+> **JSON merge-script diagnosis (founder-reported):** The founder reports that a prior JSON merge script incorrectly filtered out parameterized module names such as `$paramod\...`, thereby dropping parameterized modules including `descriptor_queue`, `vector_wrapper`, `softmax`, `rmsnorm`, `uart_rx`, and `uart_tx`. The reported correction direction is to retain parameterized modules when their module names contain `orcus_`; this merge logic still requires validation for duplicate module selection, parameter specialization, hierarchy completeness, and resource accounting before using the resulting JSON for FPGA implementation.
 
 > **Exact next-session Codespaces startup command:** The founder requests this patch and focused regression as the first action on resumption. The PATH expression is written as unescaped `$PATH` so the existing PATH is expanded correctly (a literal backslash before the dollar sign would prevent shell expansion):
 > ```bash
@@ -5530,24 +5530,24 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
     git rev-parse HEAD
 
     echo "=== BUILD OUTPUTS ==="
-    find build/m11_6_ulx3s -maxdepth 2 -type f \\
-       -name "*.json" -o -name "*.bit" -o -name "*report*" -o -name "*.log"  \\
-      -printf '%TY-%Tm-%Td %TH:%TM %s %p\\n' | sort
+    find build/m11_6_ulx3s -maxdepth 2 -type f \
+       -name "*.json" -o -name "*.bit" -o -name "*report*" -o -name "*.log"  \
+      -printf '%TY-%Tm-%Td %TH:%TM %s %p\n' | sort
 
-    nextpnr-ecp5 --85k --package CABGA381 --speed 6 --freq 25 \\
-      --placer sa --router router1 \\
-      --json build/m11_6_ulx3s/orcus.json \\
-      --lpf boards/ulx3s/ulx3s_v20.lpf \\
-      --textcfg build/m11_6_ulx3s/orcus.config \\
-      --report build/m11_6_ulx3s/nextpnr-report.json \\
-      2>&1 | tee build/m11_6_ulx3s/nextpnr.log && \\
+    nextpnr-ecp5 --85k --package CABGA381 --speed 6 --freq 25 \
+      --placer sa --router router1 \
+      --json build/m11_6_ulx3s/orcus.json \
+      --lpf boards/ulx3s/ulx3s_v20.lpf \
+      --textcfg build/m11_6_ulx3s/orcus.config \
+      --report build/m11_6_ulx3s/nextpnr-report.json \
+      2>&1 | tee build/m11_6_ulx3s/nextpnr.log && \
     ecppack --compress --input build/m11_6_ulx3s/orcus.config --bit build/m11_6_ulx3s/orcus.bit 2>&1 | tee build/m11_6_ulx3s/ecppack.log
 
 > **Command review warning:** the preserved PATH line escapes the dollar sign, so the shell treats $PATH literally. Before execution, change it to: export PATH="/opt/oss-cad-suite/bin:$PATH". The supplied find expression also needs grouping to ensure every requested extension is printed. Safe equivalent:
 
-    find build/m11_6_ulx3s -maxdepth 2 -type f \\
-      \\( -name "*.json" -o -name "*.bit" -o -name "*report*" -o -name "*.log" \\) \\
-      -printf '%TY-%Tm-%Td %TH:%TM %s %p\\n' | sort
+    find build/m11_6_ulx3s -maxdepth 2 -type f \
+      \( -name "*.json" -o -name "*.bit" -o -name "*report*" -o -name "*.log" \) \
+      -printf '%TY-%Tm-%Td %TH:%TM %s %p\n' | sort
 
 > **4. Resume acceptance gates and controls:**
 > - First confirm git rev-parse HEAD is exactly 90856b7302bc5e07a02fc359be0bd081ee9c3a6c and inspect existing outputs/logs. Confirm no nextpnr process is already running before starting another. Do not silently alter RTL, constraints, or linked JSON during resume.

@@ -5409,3 +5409,20 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 
 > **4. Project controls and evidence boundary:** PR #64 remains OPEN/Draft/unmerged; no merge or PR state transition is authorized or performed. PR #50 remains untouched. NEM remains isolated. Ceres remains off-limits and was not inspected or modified. No force-push, rebase, history rewrite, GitHub Actions dispatch/retry, cloud spend, physical ULX3S programming, live inference, cloud-FPGA benchmark, ASIC/PPA, customer, funding, or company-formation result is claimed. Keep local simulation/formal/synthesis-script checks, linked top-level synthesis, place-and-route, bitstream packing, and physical-board bring-up as separate evidence classes.
 
+
+
+> **EGS-0165 follow-up — UPDATED LOCAL CI RECEIPT AND PYTHON FAILURE TRIAGE (2026-12-13 UTC):** This addendum extends the existing EGS-0165 record; it does not replace EGS-0164, rewrite the original EGS-0165 entry, or create a duplicate execution ID. The latest `main/STATUS.md` was fetched immediately before this update (blob SHA `15994ea3efb1745d78a5ec6483dd63e7a3350093`); the latest repository commit observed before writing was `2a8eebf4093c4d80dad6fcd810bdf7a205e7c417`. The Codespaces source changes remain founder-reported local, unpushed edits on `research/orcus-m11-e8k-implementation`; no source diff was available for independent inspection.
+
+> **1. Local CI receipt (founder-reported):**
+> - Command: `bash scripts/run_local_ci.sh`
+> - Result: **15 PASS / 4 FAIL**; elapsed time **40 s**.
+> - Log: `/tmp/egs-orcus-local-ci/run-20261213T002414Z.log`.
+> - Failed steps: **Python compileall**; **Rev 1.5.3 M5.3/M6**; **M8 closed-loop matrix**; and **All ORCUS v2 golden and RTL tests**.
+> - This is a failing local CI receipt, not a validation pass. The prior EGS-0165 placeholder CI state is superseded by this concrete founder-reported receipt. No 19/19 claim is made, and no new cycle counts are supplied.
+
+> **2. Failure triage and next action:**
+> - The immediate blocker is the Python `compileall` failure. Inspect the exact syntax error and relevant traceback in the log, then inspect the implicated source file and imports before making a narrow correction. The three downstream failing groups may be consequences of the compile/import failure; their tracebacks must be reviewed rather than assumed to share one cause.
+> - After correcting the verified Python syntax/import issue, rerun `bash scripts/run_local_ci.sh` on the exact resulting source tree. Acceptance gate remains **19/19 PASS** with the complete summary, elapsed time, and exact log path recorded. If failures remain, preserve and triage each distinct traceback; do not proceed to place-and-route on a failing CI state.
+> - Only after 19/19 PASS on the exact source tree should M11.6 proceed to the previously documented `nextpnr-ecp5` 25 MHz route, report inspection, `ecppack`, and manifest/hash verification.
+
+> **3. Project controls and evidence boundary:** PR #64 remains OPEN/Draft/unmerged; its Codespaces edits are reported as local and unpushed. This STATUS update does not push or commit those feature-branch edits. PR #50 remains untouched. NEM remains isolated. Ceres remains off-limits and was not inspected or modified. No GitHub Actions dispatch/retry, cloud spend, merge, rebase, force-push, physical board programming, place-and-route, bitstream, timing-closure, or hardware-performance result is claimed.

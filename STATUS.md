@@ -5426,3 +5426,26 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Only after 19/19 PASS on the exact source tree should M11.6 proceed to the previously documented `nextpnr-ecp5` 25 MHz route, report inspection, `ecppack`, and manifest/hash verification.
 
 > **3. Project controls and evidence boundary:** PR #64 remains OPEN/Draft/unmerged; its Codespaces edits are reported as local and unpushed. This STATUS update does not push or commit those feature-branch edits. PR #50 remains untouched. NEM remains isolated. Ceres remains off-limits and was not inspected or modified. No GitHub Actions dispatch/retry, cloud spend, merge, rebase, force-push, physical board programming, place-and-route, bitstream, timing-closure, or hardware-performance result is claimed.
+
+> **EGS-0166 — M11.5 FULL LOCAL CI RESTORED; M11.6 PLACE-AND-ROUTE / BITSTREAM QUEUED (2026-12-13 UTC):** Sequentially follows the existing EGS-0165 entry and its follow-up addenda. The authoritative `main/STATUS.md` was fetched before this update (starting blob SHA `31edff4a947b3c5ec9f75cd06d0a99a5263e0dc7`). This is a new, unique execution ID; prior EGS-0164 and all EGS-0165 history are preserved. GitHub PR search independently confirms PR #64 remains **OPEN / Draft / unmerged** at the time of this documentation update. The milestone details below are founder-reported Codespaces results; the raw local log and working-tree diff were not independently inspected in this GitHub session.
+
+> **1. M11.5 full local CI gate — founder-reported PASS:**
+> - Command: `bash scripts/run_local_ci.sh`.
+> - Result: **19 PASS / 0 FAIL; OVERALL: PASS**; elapsed time **256 s**.
+> - Log: `/tmp/egs-orcus-local-ci/run-20261213T004657Z.log`. The founder reports this local receipt; the raw log was not independently inspected in this GitHub session.
+> - Founder-reported RTL elaboration-order fixes:
+>   - `orcus/rtl/v2/orcus_v2_descriptor_queue.sv`: moved `context_feature_offset` and `context_feature_end` declarations above `bytes_context_output`.
+>   - `orcus/rtl/v2/orcus_v2_top.sv`: moved `wr_grant`, `krow_lock_pending`, `krow_range_valid`, `vrow_*`, and `kv_engine_*` wire declarations above their first use for Verilog-2005 elaboration compatibility.
+> - Founder-reported Python/Yosys test compatibility fixes:
+>   - `tests/test_orcus_v2_postprocess_synthesis.py`: placed `import re` after `from __future__ import annotations`, and accepted Yosys `0.71+218` positive `<N> cells` stat output.
+> - **Evidence boundary:** this reported 19/19 local CI result covers the M5.3/M6/M8 closed-loop regression groups, bounded Yosys SAT proofs, and synthesis front-end checks on the local working tree, as represented by the local CI harness. It is not an independent reproduction in this GitHub session. The changed working tree is reported as not yet pushed to PR #64. This is not place-and-route, bitstream, or physical-board validation.
+
+> **2. M11.6 next queued implementation gate — not yet executed or verified here:**
+> - On the exact source tree that passed the reported local CI, run `nextpnr-ecp5` against `build/m11_6_ulx3s/orcus.json` with `boards/ulx3s/ulx3s_v20.lpf` and target arguments `--85k --package CABGA381 --speed 6 --freq 25`.
+> - Inspect complete nextpnr output and reports for routed resource utilization, achieved timing/Fmax, critical paths, and whether the 25 MHz constraint is met. Do not equate a successful process exit with timing closure.
+> - Only after successful report inspection, run `ecppack` to produce `orcus.bit`; inspect the bitstream and generate/verify `BUILD_MANIFEST.txt` and `SHA256SUMS`, recording tool versions, source/build inputs, report paths, and exact hashes.
+> - Once the P&R, bitstream, manifest, and hashes are verified against the same 19/19-tested source tree, commit and push the intended feature-branch changes to `research/orcus-m11-e8k-implementation`, then re-fetch the remote branch head and PR #64 metadata to verify the pushed head. The GitHub connector cannot inspect or push the founder's unprovided Codespaces working tree in this documentation action.
+> - No nextpnr run, routed timing/resource result, ecppack output, `orcus.bit`, manifest, checksum, feature-branch push, or physical-board result is claimed by this entry.
+
+> **3. Project controls and evidence boundary:** PR #64 is independently confirmed OPEN/Draft/unmerged; this STATUS-only commit does not alter its state or push feature-branch code. PR #50 remains untouched. NEM remains isolated. Ceres remains off-limits and was not inspected or modified. No merge, rebase, force-push, history rewrite, GitHub Actions dispatch/retry, cloud spend, or physical ULX3S programming/live inference was performed. Keep founder-reported local CI, independently reproduced CI, top-level synthesis, place-and-route, bitstream packing, and physical-board bring-up as separate evidence classes.
+

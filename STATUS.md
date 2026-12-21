@@ -5783,3 +5783,22 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No RTL was changed, no Vivado synthesis/implementation was run, no AFI was created, no AWS instance was launched, and no paid cloud usage, runtime, throughput, latency or power measurement occurred. Explicit budget authorization remains required before paid AWS execution.
 >
 > **5. Preservation:** PR #64 remains OPEN / Draft / unmerged; PR #50 untouched; NEM isolated; Ceres untouched. No force-push, rebase, merge, Actions retry or paid cloud spend occurred.
+
+
+> **EGS-0178 — PCIM BRIDGE SOURCE INTAKE BLOCKED; F2-1 RTL VERIFICATION NOT STARTED (2026-12-21 local):** Append-only continuation on `docs/egs-0177-f2-hdk-contract`. The latest `main:STATUS.md` was fetched first; main remains at EGS-0176 / commit `9b49adec06c1f3245f7295d395735bc9e91203a0`. PR #66 carries EGS-0177 and remains OPEN / Draft / unmerged. This entry does not duplicate EGS-0177.
+
+> **1. Requested PCIM bridge source intake:**
+> - The user described a generated `orcus/rtl/v2/orcus_v2_pcim_dma_bridge.sv` and referenced a Python base64/zlib unpack command, but the supplied payload field contained only the placeholder `[Paste your python3 -c '...' command here]`; no encoded payload or source attachment was provided.
+> - Inspected the Git tree at ORCUS source commit `bb6e6cbec1c854bd78efe14c893bf45027145286`. No `orcus_v2_pcim_dma_bridge.sv` or dedicated PCIM bridge testbench was present at that revision.
+> - Inspected the existing `orcus_v2_top.sv` and `orcus_v2_cloud_shell_wrapper.sv` on `research/orcus-m11-e8k-implementation`. The existing wrapper remains generic and the AWS adapter remains a stub; no verified integration path from a PCIM bridge to the ORCUS top or AWS shell was established.
+> - The bridge's address width, burst formation, 4-KiB boundary behavior, AW/W/B and AR/R handshakes, response handling, backpressure stability, reset/error behavior and timeout handling are therefore **NOT REVIEWED / NOT VERIFIED**. No Icarus testbench was written or run for the missing bridge.
+>
+> **2. Gate disposition:**
+> - F2-1 is **BLOCKED — source intake required**. Do not claim a bridge exists in the inspected source branch, do not connect an unreviewed payload to the shell, and do not proceed to F2-2 Vivado synthesis.
+> - Required next input: provide the actual `orcus_v2_pcim_dma_bridge.sv` file, complete base64/zlib payload and exact decoder command, or a commit SHA/branch containing the source. Once received, inspect module ports and implementation, trace its integration into `orcus_v2_top.sv` / `orcus_v2_cloud_shell_wrapper.sv`, then write/run a dedicated Icarus protocol testbench with boundary, handshake, stall, response and reset/error cases.
+> - Complete the real Small-Shell bindings separately: exact `cl_ports.vh`, `clk_main_a0` / `rst_main_n`, OCL AXI-Lite control, PCIM master, mandatory shell/DDR ports, FLR and interrupt handshake. Do not treat generic AXI-Lite or generic IRQ ports as AWS bindings.
+>
+> **3. Evidence and preservation:**
+> - No RTL was changed; no decoder payload was unpacked; no bridge testbench was created or executed; no Vivado synthesis/implementation, AFI, AWS instance, paid cloud usage or live benchmark occurred.
+> - PR #64 remains OPEN / Draft / unmerged at `bb6e6cbec1c854bd78efe14c893bf45027145286`. PR #66 remains OPEN / Draft / unmerged with the EGS-0177 F2-0 interface contract. PR #50 untouched; NEM isolated; Ceres not accessed or inspected.
+> - This EGS-0178 checkpoint is a documented intake blocker, not a claim of completed F2-1 implementation or verification.

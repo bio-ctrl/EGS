@@ -5677,3 +5677,33 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - NEM remains isolated. Ceres and Visfae remain completely untouched and must not be inspected or modified. No other repository work is authorized by this handoff.
 > - Local CI, individual-module synthesis totals, unflattened linked utilization, detached flatten/link execution, and the pending `build_final.log` outcome are distinct evidence items. The detached run's result is not verified until the next session inspects its raw log and artifacts.
 > - No successful flattened placement/route, 25 MHz timing closure, `orcus.bit`, physical-board programming/live inference, cloud-FPGA implementation/benchmark, cloud spend, ASIC/PPA result, funding, or company-formation result is claimed.
+
+
+> **EGS-0175 — SUNDAY DEC 20 END-OF-NIGHT M11.6 RESOURCE AUDIT AND RESUME PLAN (2026-12-20 local; CI log dated 2026-12-21 UTC):** Append-only clarification and final handoff following EGS-0173 and EGS-0174. The existing EGS-0173 and EGS-0174 entries are retained unchanged; this entry records the latest flattened-resource details and supersedes neither historical evidence nor prior append-only records.
+>
+> **1. Source revision and regression receipt:**
+> - Branch: `research/orcus-m11-e8k-implementation`; pushed commit: `bb6e6cbec1c854bd78efe14c893bf45027145286`; message: **“M11.6: register KV collision abort to break timing loop”**.
+> - Founder-reported `bash scripts/run_local_ci.sh`: **19 PASS / 0 FAIL** in **279 seconds**; log `/tmp/egs-orcus-local-ci/run-20261221T024909Z.log`.
+> - Reported cycle receipts: `QK_SCORE_CYCLES keys=256 cycles=268`; `QK_TOP_CYCLES keys=256 cycles=275`.
+> - The registered `collision_abort_q` in `orcus/rtl/v2/orcus_v2_kv_engine.sv` is reported to eliminate the `nextpnr-ecp5` combinational-loop error. These local execution details are founder-reported; raw logs were not independently inspected in this GitHub-only update.
+>
+> **2. Flattened Yosys resource audit and nextpnr capacity result — founder-reported:**
+> - Target: ULX3S-85F, device `LFE5U-85F-6BG381C`; reported `TRELLIS_COMB` capacity: **83,640**.
+> - Flattened Yosys `stat` for `orcus_v2_ulx3s_top` reported: **71,167 `LUT4`**, **19,295 `CCU2C`**, **12,583 `TRELLIS_FF`**, **72 `DP16KD`**, **77 `MULT18X18D`**, **808 `TRELLIS_DPR16X4`**, **471 `PFUMX`**, and **67 `L6MUX21`**.
+> - Separately, the reported nextpnr packing/resource diagnostic was **125,518 / 83,640 `TRELLIS_COMB` (150%)**. Placement stopped at the utilization limit with: `ERROR: Unable to find legal placement for all cells, design is probably at utilisation limit.`
+> - These are different tool-stage reports and their cell categories/counts must not be conflated. In particular, `LUT4` plus `CCU2C` alone is not an arithmetic reconciliation of nextpnr's `TRELLIS_COMB` total. Preserve the raw flattened Yosys stat and nextpnr report, inspect the exact mapping/counting rules, and reconcile the reported 125,518 against the mapped cell inventory before treating the figures as one metric.
+> - The result establishes that the reported full, unpruned board build does **not** fit the ULX3S-85F as currently mapped. Larger cloud-FPGA families such as AWS F2, AMD Alveo, or Versal are candidate directions only; fit is not established until an exact device/part, capacity, shell/toolchain, interfaces, and implementation flow are checked.
+> - For JSON emission after loading `+/ecp5/cells_sim.v`, the reported flow requires `select -module orcus_v2_ulx3s_top; write_json -selected` so unreferenced simulation-library modules (including `DPR16X4C`) are excluded from the emitted design JSON.
+> - No successful legal placement, completed route, 25 MHz timing closure, `ecppack`, `orcus.bit`, physical-board programming, or cloud-FPGA deployment is claimed by this entry.
+>
+> **3. Exact next-session resume rule:**
+> - On the next user message **“let's start today”** or **“hello”**, first fetch and read the latest `main:STATUS.md`.
+> - Inspect the existing Codespaces run and artifacts before launching anything new: `/workspaces/EGS/build_final.log`, `build/m11_6_ulx3s/nextpnr-report.json`, and `orcus.bit` if present. Determine the actual process exit code and whether the run reached legal placement, completed routing, timing analysis, and bitstream packing. Do not start duplicate jobs.
+> - If pursuing the **ULX3S-85F area-fit profile**, assess sharing a Softmax/RMSNorm core and/or trimming the board shell's host-memory aperture and duplicate host/buffer logic. Preserve required functionality, regenerate the mapped design JSON with `write_json -selected`, and demonstrate `TRELLIS_COMB < 83,640` from the actual nextpnr-mapped design before attempting placement. Re-run targeted regressions and full local CI on the exact changed source revision. Only after successful route and report review should `ecppack` run and `orcus.bit` be verified.
+> - Alternatively, for the **cloud-FPGA path**, inspect and bind `orcus_v2_cloud_shell_wrapper.sv` to a selected, exact cloud-FPGA shell/part. Validate device capacity, shell interfaces, clocks/resets, DMA/host-memory aperture, toolchain support, timing constraints, and deployment cost before claiming fit or authorizing cloud execution. Do not assume all AWS F2, Alveo, or Versal configurations accept the design without modification.
+> - Continue through bitstream provenance/hash verification and separately gated physical ULX3S-85F or cloud-FPGA bring-up only when the corresponding artifacts and receipts exist.
+>
+> **4. Project boundaries:**
+> - PR #64 must remain **OPEN / Draft / unmerged** at head `bb6e6cbec1c854bd78efe14c893bf45027145286`; PR #50 remains untouched.
+> - NEM remains isolated. Ceres and Visfae remain completely untouched and must not be inspected or modified. No other repositories are in scope.
+> - No force-push, rebase, history rewrite, merge, Actions retry, cloud spend, successful bitstream, hardware bring-up, or cloud performance benchmark is claimed.

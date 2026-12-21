@@ -70,7 +70,8 @@ module orcus_v2_kv_engine (
 
     wire append_active = (state != ST_IDLE) && (state != ST_PREFIX_WAIT) &&
                          (state != ST_PREFIX_K) && (state != ST_PREFIX_V);
-    wire abort_append = (|collision_fault) && append_active;
+    reg collision_abort_q;
+    wire abort_append = collision_abort_q && append_active;
 
     assign append_ready = (state == ST_IDLE) && ctrl_append_ready;
     assign krow_range_valid = ctrl_krow_range_valid;
@@ -130,6 +131,7 @@ module orcus_v2_kv_engine (
 
     always @(posedge clk) begin
         if (rst) begin
+            collision_abort_q <= 1'b0;
             state <= ST_IDLE;
             source_k_row_q <= 0;
             source_v_row_q <= 0;
@@ -146,11 +148,12 @@ module orcus_v2_kv_engine (
             error <= 0;
             completed_units <= 0;
         end else begin
+            collision_abort_q <= (|collision_fault) && append_active;
             append_done <= 0;
             prefix_done <= 0;
             error <= 0;
 
-            if ((|collision_fault) && append_active) begin
+            if (abort_append) begin
                 state <= ST_IDLE;
                 error <= 1;
             end else case (state)

@@ -6,58 +6,77 @@
 
 > **MISSION:** EGS is the parent-company initiative focused on advanced computing and semiconductors, with a long-term ambition to compete in the broad industry occupied by NVIDIA and AMD. ORCUS is its computational-architecture discovery and research platform. This is an ambition, not a claim of present capability, commercial traction, or silicon advantage. Engineering evidence must lead every technical, commercial, or performance claim.
 
-## Current engineering disposition (updated 2026-12-09 UTC)
-- **M11.5 / optimized RTL regression:** the earlier 19/19 local CI receipt at EGS-0155/0156 predates the divider-free RTL changes. Four focused Icarus tests are founder-reported PASS after optimization (SOFTMAX 26/113/443 cycles; RMSNORM 22/95/365 cycles; causal in-place seq=256 PASS). The full 19-check `scripts/run_local_ci.sh` suite must still be rerun on feature head `9759a374d3248e27b6ca187bc62e3e58c92f37f3`.
-- **M11.6 synthesis / memory mapping:** Yosys 18.28 `MEMORY_LIBMAP` is founder-reported to pass with zero BRAM port-inference errors; mapped memories include `$__DP16KD_` / `$__TRELLIS_DPR16X4_`. This is synthesis memory-mapping evidence only.
-- **M11.6 optimized RTL:** divider-free vector-unit and QK scaling changes are committed and pushed to `research/orcus-m11-e8k-implementation` at `9759a374d3248e27b6ca187bc62e3e58c92f37f3`; GitHub confirms the commit's two-file diff and parent `94142400c2590d62ad758b2e0f61c50cfbd26161`. Focused Icarus and exhaustive reciprocal-equivalence receipts are founder-reported, not independently rerun in this session.
-- **M11.6 full FPGA build:** **RUNNING / PENDING OUTPUT INSPECTION** at handoff. Final DP16KD count, nextpnr-ecp5 place-and-route and 25 MHz timing result, ecppack bitstream, `BUILD_MANIFEST.txt`, and `SHA256SUMS` have not been inspected or verified.
-- **Hardware evidence:** no physical ULX3S-85F programming/live inference, cloud-FPGA benchmark, or ASIC feasibility result is established by this checkpoint.
+## Current engineering disposition (updated 2026-12-20 local; EGS-0176)
+- **M1–M11.5 baseline:** preserve the existing M1–M9 implementation and architecture history. The latest M11 feature source is pushed on `research/orcus-m11-e8k-implementation` at `bb6e6cbec1c854bd78efe14c893bf45027145286`; PR #64 remains OPEN / Draft / unmerged.
+- **M11.5 regression:** founder-reported `bash scripts/run_local_ci.sh` completed **19 PASS / 0 FAIL** in **279 seconds** on the `bb6e6cb` baseline; supplied log: `/tmp/egs-orcus-local-ci/run-20261221T024909Z.log` (UTC log timestamp corresponding to the founder's Dec 20 local wrap-up). The raw local log was not retrieved in this GitHub-only update, so preserve this as founder-reported. Reported cycle outputs: `QK_SCORE_CYCLES keys=256 cycles=268`; `QK_TOP_CYCLES keys=256 cycles=275`.
+- **M11.6 loop analysis:** the registered KV collision-abort change is reported to remove the nextpnr combinational-feedback-loop blocker. The reported nextpnr run passed loop analysis, but **did not complete legal placement or routing**.
+- **ULX3S-85F capacity blocker:** reported nextpnr utilization is **125,518 / 83,640 TRELLIS_COMB (150%)** for `LFE5U-85F-6BG381C`; placement stopped at the utilization limit. Reported counts also include 13,320 TRELLIS_FF, 74 DP16KD and 78 MULT18X18D. No routed timing/Fmax, 25 MHz closure, ecppack output, `orcus.bit`, or physical-board bring-up is established. The flattened Yosys inventory (71,167 LUT4, 19,295 CCU2C, 12,583 TRELLIS_FF, 72 DP16KD, 77 MULT18X18D) is a different tool-stage report and must not be conflated with nextpnr's TRELLIS_COMB total.
+- **Vector-area claim:** the founder-supplied **~89% vector-area reduction** is preserved as a reported result, but the comparison report, before/after resource counts, baseline definition and reproducible commands were not located during this review. Treat it as **PENDING EVIDENCE ATTACHMENT**, not an independently verified or investor-ready metric.
+- **Hardware boundary:** no AWS F2 synthesis/implementation, AFI, authorized F2 runtime, `LIVE_RUNTIME` receipt, physical ULX3S live inference, ASIC PPA or silicon result is established. The strategic focus is now the AWS F2 port; the ULX3S full-design area-trim detour is paused.
 
-## Funding Objective — Blitz-Scale Capital Roadmap (TARGET / PLANNED — NOT RAISED)
+## Updated Capital, HQ & Execution Strategy (2026-12-20 — TARGETS / PLANNED; NOT RAISED)
 
-### Tranche 1 — Current target: $5,000,000 Seed
-Trigger: after M11 correctness work and reproducible benchmarks on both cloud FPGA and physical ULX3S-85F hardware. Record exact device/revision, toolchain, build, workload, timing/resource reports and raw artifacts. The ULX3S-85F target is LFE5U-85F-6BG381C; existing M9 bitstream generation does not prove physical programming or benchmarking.
+### Founder mindset & mottos
+- “Big dreams push past what other people view as possible, often because 'unrealistic' just means a goal hasn't been done yet by the people around you. You have to dream unrealistic because life is not realistic”
+- “Get what I want and when I want it”
 
-### Tranche 2 — Step-up target: $15,000,000–$25,000,000 Series A
-Aspirational timing: 3–5 months after a Seed close, not a forecast or commitment. Aspirational valuation thesis: 3×–5× step-up, not guaranteed and not a present valuation.
-Proposed unlocks: (1) port ORCUS v2 to an accessible, properly licensed foundry PDK (TSMC is a target to investigate, not a secured relationship or guaranteed access); (2) generate reproducible post-layout PPA with process/library/tool versions, constraints, corners, scripts, reports and independent review; (3) secure 2–3 genuine commercial customer LOIs for a proposed MPW test-chip program; (4) establish tapeout budget, foundry/MPW access, package/test plan, schedule, IP ownership and financing diligence.
+### Tranche 1 — Rolling SAFE / Seed: $5M–$12M target (Q1 2027)
+- Founder execution target: pursue a **$5M–$12M rolling SAFE / Seed** in Q1 2027. The founder's stated financing preference is **no angel checks**. This is a determined target, not a claim that capital is already committed, raised or closed.
+- Target **85%–90%+ founder ownership immediately before Seed dilution**. The actual post-financing percentage depends on valuation, security terms, option pool, hiring awards and financing structure; it is not guaranteed.
+- Build toward **2–3 signed contingent offer letters** for veteran DFW/Austin ASIC / physical-design architects, with contemplated **1%–3% equity terms triggered only on Seed close**. No offers are signed and no hires are claimed. Final grants, vesting, compensation and option-pool treatment require counsel and board approval.
 
-### Company structure, HQ and team leverage — proposed, subject to execution
-- HQ target: Allen / Dallas–Fort Worth, Texas corridor.
-- Proposed entity: Delaware C-Corporation. Formation, banking, contracts, equity issuance and IP assignment require qualified legal/accounting support and authorized adult/guardian co-signature where legally required. No formation or banking is claimed complete.
-- Founder strategy: solo-founder structure is the current preference; no automatic co-founder split. Retaining ~85–90%+ founder ownership is an aspiration, not guaranteed after financing; dilution depends on valuation, option pool, terms and future rounds. Contingent offer-letter concept: 1–3% employee equity for 2–3 veteran ASIC/physical-design architects joining upon Seed close, subject to compensation, vesting, option-pool sizing and legal review. No offers or hires are claimed.
-- IP: prepare an invention disclosure and consult qualified patent counsel about a provisional filing before institutional VC outreach. Micro-entity eligibility must be independently verified. No filing, patentability, ownership or freedom-to-operate conclusion is claimed. Candidate E-8KiB subject matter to assess: banked local SRAM/KV, autonomous ready/valid activation ring and bounded micro-sequencer.
-- Macro thesis: address AI-factory memory-bandwidth and energy-efficiency bottlenecks, especially data movement and memory locality, rather than assuming legacy GPU scaling is the only path. This is a thesis to validate, not a demonstrated advantage.
+### Tranche 2 — Series A: $15M–$25M target (late 2027; 3×–5× step-up thesis)
+- Target financing: **$15M–$25M** in late 2027. The **3×–5× step-up** is a financing thesis, not a current valuation, forecast or guaranteed outcome.
+- Proposed unlocks: (1) AWS F2 port with exact-shell synthesis and implementation receipts; (2) licensed foundry PDK port (TSMC or equivalent, subject to actual access); (3) signoff-quality post-layout PPA across required corners; (4) credible MPW shuttle tapeout plan and budget; and (5) **2–3 commercial customer LOIs**. No foundry access, signoff PPA, MPW slot or customer LOI is presently claimed.
 
-### M11 execution plan — Candidate E-8KiB
-**M11.0 — Contract freeze and golden model**
-1. Review PR #61 and merge its M10.6 specification into main only after base reconciliation, exact-head CI verification and review gates pass.
-2. Freeze versioned binary packet/flit and descriptor formats, signed INT4 packing, accumulator widths, numeric semantics and the four-bank 8,192-byte logical address map. Resolve widths and collision semantics explicitly; do not invent them.
-3. Build deterministic orcus/orcus_v2_golden.py and golden tests before RTL consumes the contract.
+### Year 2–3 — 2028–2029 scale objectives
+- Planned milestones: MPW test-chip tapeout; first-silicon bring-up with directly measured `tokens/sec` and `tokens/watt`; compiler/runtime SDK; production-oriented ORCUS v3 silicon; and a **$50M–$100M+ Series B target**. These are objectives, not completed milestones or committed financing.
 
-**M11.1 — Four-bank local SRAM/KV:** four logical 2,048-byte banks (8,192 bytes total), deterministic starvation-free arbitration, explicit read/write collision semantics, bounded queues, address checks and KV append/prefix-read behavior. Verify zero-spill at sequence 256 in the model; distinguish logical capacity from inferred FPGA BRAM and physical behavior.
+### Flagship Allen / DFW headquarters — SH-121 / US-75 corridor
+- **Phase 1 — Q1 2027:** target a **2,500–4,000 sq ft** launch war room and hardware bring-up bench in Allen, Texas.
+- **Phase 2 — post-Seed, Q2–Q4 2027:** target a **10,000–15,000 sq ft** Class-A office and clean-power silicon bring-up lab; engage the Allen Economic Development Corporation regarding potential incentives.
+- **Phase 3 — post-Series A, 2028+:** target a **30,000–50,000+ sq ft** flagship EGS headquarters and customer-validation campus in Allen.
+- All phases are site-selection and capital-dependent plans. No lease, property, incentive, construction or facility commitment is claimed.
 
-**M11.2 — Autonomous activation ring:** ready/valid inter-tile ring, bounded elastic buffers, stable flit under stall, exactly-once ordering, reset/epoch behavior and deadlock/backpressure regressions.
+### Corporate formation and IP — parallel workstream planned to start Monday, Dec 21, 2026
+- Send `docs/ORCUS_V2_PATENT_DISCLOSURE_DRAFT.md` to qualified patent counsel for invention-disclosure review and provisional-filing strategy before external VC disclosure. Counsel must assess inventorship, ownership, prior art, filing timing, claim scope and freedom to operate; **verify micro-entity eligibility rather than assuming it**. No filing or legal conclusion is claimed.
+- Form the proposed **Delaware C-Corporation**, execute founder / contributor IP assignments, and establish corporate banking after qualified legal and accounting review. Use parent / guardian or other authorized adult co-signatures wherever counsel confirms they are legally required for founder contracts, equity or SAFEs. No incorporation, assignment, banking or securities transaction is claimed complete.
+- No counsel has been contacted and no external document has been sent as part of this status update.
 
-**M11.3 — Integer vector units:** on-chip integer Softmax and RMSNorm matching the frozen Python golden bit-for-bit. Freeze intermediate widths, approximation, rounding, saturation and exceptional-value semantics before RTL coding.
+### Immediate technical priority — AWS F2 Cloud-FPGA port
+- **Decision:** stop spending the immediate engineering cycle on trimming the full 125,518-cell design to the ULX3S-85F's 83,640-cell ceiling. Keep the earlier ECP5/ULX3S M1–M9 history and M11.6 diagnostics intact; do not launch another placement attempt on the unchanged oversized netlist. The physical board may remain a separate later validation target, not the current M11.6 critical path.
+- **Target:** AWS EC2 F2 using the F2 HDK / Small Shell integration. The existing repository plan identifies the AMD Virtex UltraScale+ HBM VU47P family, but the exact device, shell release, HDK commit, supported Vivado release and available Custom Logic resource budget must be pinned and checked before declaring fit. “Headroom” remains an engineering hypothesis until synthesis and implementation reports demonstrate it.
+- **Current RTL state:** `orcus/rtl/v2/orcus_v2_cloud_shell_wrapper.sv` provides a generic AXI4-Lite control + AXI DMA wrapper. It explicitly is **not AFI-ready**. The `orcus_v2_aws_f2_hdk_adapter_stub` is only a stub and hard-wires `binding_complete=0`; real `cl_ports.vh`, shell clocks/resets, DDR, interrupt and DMA / Streaming Data Engine bindings are not implemented. Do not describe this as a completed AWS port.
+- **F2 execution gates:** (F2-0) pin and inspect the exact HDK / Small Shell / Vivado environment and choose a supported DMA or SDE host path; (F2-1) implement the real shell adapter and validate all interfaces; (F2-2) run Vivado synthesis and archive LUT/FF/DSP/BRAM/URAM/HBM reports; (F2-3) complete implementation with explicit clocks, timing constraints and critical-path reports; (F2-4) build/register/load an AFI on an explicitly authorized F2 instance; (F2-5) execute deterministic golden-matched workloads; (F2-6) collect repeated live-runtime raw logs and SHA-256 manifests.
+- **Benchmark contract:** `benchmarks/orcus_v2_fpga_benchmark.py` defines M5.3, M6 and M8 × sequence lengths 10/64/256. It accepts `SIMULATION`, `SYNTHESIS`, `IMPLEMENTATION` and `LIVE_RUNTIME` evidence classes, and calculates throughput only from positive measured runtime/token receipts. Matched comparisons require identical workload IDs and input hashes. Simulation cycles and synthesis clocks must never be reported as application tokens/sec.
+- The AWS F2 plan remains **PLANNED / NOT EXECUTED**. No AWS instance, paid cloud resource, Vivado implementation, AFI, runtime, power measurement or cloud benchmark has been performed. Obtain explicit budget authorization before paid execution.
 
-**M11.4 — Autonomous sequencer and DMA descriptors:** bounded descriptor queues, deterministic dependencies, completion/error/timeout/reset handling; host boundary limited to initialization, status/debug and final outputs.
+### Seed diligence package — immediate parallel deliverable
+- Refresh `docs/ORCUS_SEED_TECHNICAL_SUMMARY.md` from its stale EGS-0144 / M11.5-pending snapshot to the EGS-0175 / `bb6e6cb` evidence checkpoint, with explicit founder-reported versus independently inspected labels.
+- Package the M1–M9 history, M11.5 19/19 local regression receipt, M11.6 loop-analysis result and ULX3S capacity blocker, AWS F2 adapter gap, raw benchmark protocol, IP diligence, customer-validation requirements, milestone-linked use of proceeds, hiring needs and risk register.
+- Keep the **89% vector-area reduction** out of investor-facing claims until its exact before/after synthesis data, baseline and commands are attached and independently reproducible.
 
-**M11.5 — Formal and closed-loop verification:** Yosys SAT proofs for bounded invariants/equivalence where tractable; Icarus closed-loop M5.3, M6 and M8 workloads at sequence lengths 10/64/256. Require bit-exact golden agreement, no lost/duplicated/reordered ring flits, no deadlocks in specified regressions, no silent bank overflow and no host KV/intermediate activation transfers during successful inference. Document proof assumptions and bounds; simulation is not universal proof.
+### Evidence boundary and project controls
+- All capital amounts, valuations, offers, customer LOIs, HQ phases, hiring, patent filing and corporate setup above are targets or plans. No funds raised or committed, investor check, customer LOI, employee offer, lease, incorporation, bank account or patent filing is claimed.
+- Preserve the existing M1–M11.5 engineering record and the prior EGS-0168–EGS-0175 execution entries. PR #64 remains OPEN / Draft / unmerged at `bb6e6cbec1c854bd78efe14c893bf45027145286`; PR #50 remains untouched. NEM remains isolated. Ceres remains untouched. No force-push, rebase, merge, Actions retry or paid cloud spend is authorized by this documentation update.
 
-**M11.6 — FPGA implementation and hardware bring-up:** Yosys, nextpnr-ecp5 and ecppack for ULX3S-85F (LFE5U-85F-6BG381C); report actual DP16KD mapping, LUT/FF use, timing constraints, critical paths and bitstream hashes. Four DP16KD-equivalent banks are a logical target, not a guarantee of exact primitive mapping. Physical USB/UART programming and live demo are separate gates. Cloud deployment to AWS F2 or an identified Versal/Alveo platform is a separate port; record exact device, toolchain, clocks, power method and raw outputs before tokens/sec or tokens/watt claims.
+## Engineering execution roadmap — Candidate E-8KiB
 
-**M11.7 — ASIC/MPW feasibility:** only after logical and FPGA validation, select process/PDK, SRAM macros, floorplan, constraints, corners and signoff methodology. TSMC PDK access, post-layout PPA and MPW tapeout remain future dependencies.
+**M11.0 — Contract and golden model:** preserve the frozen packet/flit, descriptor, signed-INT4, accumulator and four-bank 8,192-byte logical address contracts. Keep Python golden behavior and RTL contract aligned; document any versioned change rather than silently rewriting semantics.
 
-### Current status and evidence boundary
-- $5M Seed and $15M–$25M Series A are targets only; no capital raised, committed or closed.
-- M11 implementation, formal, cloud-FPGA and physical ULX3S-85F gates have not passed. M10.6 is a written architecture specification.
-- M10.5 zero-KV-spill at sequence 10/64/256 is a Python architectural-model result, not RTL/FPGA/physical measurement.
-- No TSMC relationship/PDK access, post-layout PPA, customer LOI, provisional filing, company formation, bank account, hiring offer or physical board bring-up is claimed.
-- PR #61 remains Draft/open/unmerged pending base reconciliation and exact-head merge checks. PR #50 untouched; NEM isolated; Ceres untouched; no force-push or merge.
-> **FOUNDER MOTTOS:**
-> - "Big dreams push past what other people view as possible, often because 'unrealistic' just means a goal hasn't been done yet by the people around you. You have to dream unrealistic because life is not realistic"
-> - "Get what I want and when I want it"
+**M11.1 — Four-bank local SRAM/KV:** maintain the four logical 2,048-byte banks, explicit read/write collision handling, bounded queues, address checking, KV append and prefix-read behavior. Distinguish logical capacity from inferred FPGA memory resources and physical SRAM.
+
+**M11.2 — Autonomous activation ring:** preserve ready/valid ordering, payload stability under stall, reset/epoch behavior and bounded backpressure regressions. Simulation and bounded formal results must state their assumptions.
+
+**M11.3 — Integer vector units:** verify Softmax and RMSNorm against the frozen Python golden, including width, rounding, saturation and exceptional-value semantics. Preserve exact-head tests for any optimization.
+
+**M11.4 — Descriptor sequencer and DMA:** validate descriptor bounds, dependency dispatch, completion/error/timeout/reset behavior and the permitted host boundary.
+
+**M11.5 — Formal and closed-loop correctness:** maintain bit-exact M5.3, M6 and M8 workload checks at supported sequence lengths; record bounded SAT assumptions, no-lost/no-duplicate ring invariants, fault handling, and host-intermediate/KV traffic counters. The current 19/19 local CI receipt is the founder-reported checkpoint listed above, not a cloud or physical-hardware receipt.
+
+**M11.6 — AWS F2 implementation (primary path):** complete F2-0 through F2-6 above. Keep the ULX3S-85F area-trim detour paused unless a later explicit product decision reopens it.
+
+**M11.7 — ASIC / MPW feasibility:** after the AWS implementation and workload-evidence gates, select an accessible licensed PDK, SRAM macros, floorplan, clock/constraint set, signoff corners and MPW program. TSMC access, post-layout PPA, tapeout and silicon performance remain future dependencies.
 
 ## Plain-English Architecture & Founder Guide (Keep Updated Every Milestone)
 
@@ -5707,3 +5726,32 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #64 must remain **OPEN / Draft / unmerged** at head `bb6e6cbec1c854bd78efe14c893bf45027145286`; PR #50 remains untouched.
 > - NEM remains isolated. Ceres and Visfae remain completely untouched and must not be inspected or modified. No other repositories are in scope.
 > - No force-push, rebase, history rewrite, merge, Actions retry, cloud spend, successful bitstream, hardware bring-up, or cloud performance benchmark is claimed.
+
+
+> **EGS-0176 — AWS F2 CLOUD-FPGA PIVOT; CAPITAL / HQ STRATEGY AND SEED DILIGENCE REFRESH (2026-12-20 local):** Append-only execution record following EGS-0175. The authoritative `main:STATUS.md` was read before action (starting blob SHA `b8a17f3a2872b22da78e944115505af8ca77b5f2`; main HEAD observed as `1f8179cc5426ee86e97f08566007eeb1e92ed014`). Work is isolated on `docs/egs-0176-cloud-f2-seed-strategy`; no default-branch write or merge was performed.
+>
+> **1. Baseline preserved and current engineering evidence:**
+> - Source baseline: `research/orcus-m11-e8k-implementation` at `bb6e6cbec1c854bd78efe14c893bf45027145286`; PR #64 remains OPEN / Draft / unmerged.
+> - Founder-reported `bash scripts/run_local_ci.sh`: **19 PASS / 0 FAIL**, 279 seconds, log `/tmp/egs-orcus-local-ci/run-20261221T024909Z.log`; raw log not independently retrieved in this session. Reported QK score/top cycle receipts: 268 / 275 at keys=256.
+> - Founder-reported nextpnr run passed combinational-loop analysis after the registered collision-abort change. Placement then failed at **125,518 / 83,640 TRELLIS_COMB (150%)** on ULX3S-85F. No legal placement, route, timing closure, ecppack, bitstream or live board result is claimed.
+> - The supplied ~89% vector-area reduction was not found in the inspected STATUS/docs search. It is recorded as founder-reported and pending raw before/after synthesis artifacts and metric definition.
+>
+> **2. AWS F2 port audit:**
+> - `orcus/rtl/v2/orcus_v2_cloud_shell_wrapper.sv`, blob `9528d4d1a51a7c04cc48aec1da60693ce4db29c7`, is a generic AXI4-Lite control + AXI DMA wrapper, not an AWS AFI-ready top. Its AWS adapter is a stub with `binding_complete=0`; real HDK shell ports and DDR/DMA/SDE wiring are not present.
+> - `benchmarks/orcus_v2_fpga_benchmark.py`, blob `4ab694e0bd5891903160c7c9567064bcba17dbe5`, already enforces evidence classes and computes throughput only from actual `LIVE_RUNTIME` elapsed-time and token-count receipts; matched comparisons require identical workload IDs and input hashes.
+> - `docs/ORCUS_AWS_F2_CLOUD_FPGA_PLAN.md` remains PLANNED / NOT EXECUTED. No AWS spend, instance, Vivado synthesis/implementation, AFI, F2 runtime or live benchmark was executed.
+> - Decision: pause the ULX3S full-design area-trim detour and prioritize exact HDK/shell pinning, a real adapter, resource/timing reports, AFI, deterministic golden-matched live runtime and hashed benchmark receipts. Device fit/headroom remains to be demonstrated, not assumed.
+>
+> **3. Capital, HQ, legal/IP and diligence strategy recorded:**
+> - Founder targets recorded as planned / not raised: $5M–$12M rolling SAFE/Seed in Q1 2027 (no angel checks per founder preference); 85%–90%+ pre-Seed founder ownership target; 2–3 contingent veteran ASIC/physical-design offer letters with proposed 1%–3% equity terms triggered only on Seed close; $15M–$25M Series A target late 2027 on a 3×–5× thesis; and $50M–$100M+ Series B scale target in 2028–2029.
+> - Allen / DFW SH-121–US-75 HQ phased targets recorded: 2,500–4,000 sq ft in Q1 2027; 10,000–15,000 sq ft post-Seed in Q2–Q4 2027; 30,000–50,000+ sq ft post-Series A in 2028+.
+> - Patent-counsel disclosure review, micro-entity verification, Delaware C-Corp formation, IP assignment and corporate banking are planned for the parallel workstream beginning Dec 21, 2026; none were performed in this documentation session. Parent/guardian or authorized-adult signatures are to be used wherever qualified counsel confirms they are legally required.
+> - `docs/ORCUS_SEED_TECHNICAL_SUMMARY.md` was absent from `main` and exists on the ORCUS feature branch at the EGS-0144 / M11.5-pending checkpoint; this documentation branch adds a refreshed diligence copy so mainline review can consider it.
+>
+> **4. Exact next actions:**
+> - Pin and review the exact AWS F2 HDK release, Small Shell interfaces, Vivado release, device/resource envelope, clock/reset, interrupt and DMA or SDE path; do not assume the family name proves capacity.
+> - Implement and test the real AWS CL adapter against that pinned release. Then run synthesis, implementation, AFI and live-runtime stages only with required tool access and explicit paid-cloud budget authorization.
+> - Review the Seed diligence summary for source SHAs, raw regression and synthesis reports, benchmark definitions, technical risk, customer milestones, milestone-linked use of proceeds, hiring and IP/legal status.
+> - Attach the before/after vector synthesis reports before promoting the ~89% reduction figure to investor-facing material.
+>
+> **5. Preservation and scope:** all prior execution entries remain intact; no PR #64 state change, merge, force-push, rebase, Actions rerun, external counsel contact, patent filing, incorporation, bank opening, investor outreach, cloud spend or hardware execution occurred. PR #50 remains untouched; NEM remains isolated; Ceres remains untouched.

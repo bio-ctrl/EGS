@@ -5591,3 +5591,27 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 >
 > **4. Project boundaries and controls:** PR #64 (`research/orcus-m11-e8k-implementation` at `90856b7302bc5e07a02fc359be0bd081ee9c3a6c`) remains untouched, Draft, open and unmerged; PR #50 remains untouched, Draft and unmerged. No force-push, history rewrite, merge, branch write, or source change was performed for this checkpoint. NEM remains isolated. Ceres and Visfae remain completely untouched and were not inspected. No fabricated metrics, cloud-FPGA benchmark, ASIC/MPW result, physical-board result, funding, or company-formation result is claimed.
 
+
+
+> **EGS-0172 — M11.6 NEXTpnr COMBINATIONAL FEEDBACK LOOP DIAGNOSIS (2026-12-20 UTC):** Sequentially follows EGS-0171. The latest `main/STATUS.md` was fetched before this investigation (starting blob SHA `e24d7e0c55b39ba77439c6c7b3bb6558bf93f259`). This is an append-only diagnostic record; all prior history is preserved.
+>
+> **1. Founder-reported place-and-route result:**
+> - The founder reports a background `nextpnr-ecp5 --placer heap --router router1` run on `research/orcus-m11-e8k-implementation`, source commit `90856b7302bc5e07a02fc359be0bd081ee9c3a6c`.
+> - The run completed its observed execution without OOM termination, but nextpnr timing analysis failed with the exact diagnostic: `ERROR: Timing analysis failed due to combinational loops.`
+> - Founder-supplied loop trace, loop 15: `local_sram.g_bank3_vrow.bank_collision` drives `collision_fault[3]`; `kv_engine.abort_append` reads `collision_fault[3]` and drives `kv_engine.controller.effective_abort`; `kv_engine.controller.wr_req` is combinationally gated by `effective_abort`, drives `kv_wr_req[4]`; and `local_sram.g_bank3_vrow.bank_collision` reads `kv_wr_req[4]`, closing the path: `wr_req -> collision_fault -> effective_abort -> wr_req`.
+> - No successful route, routed timing/Fmax, resource report, `ecppack`, bitstream, manifest, or checksum is claimed. The zero-OOM observation is founder-reported; the supplied loop trace is preserved as the diagnostic evidence.
+>
+> **2. RTL inspection on the feature branch — GitHub source contents independently fetched:**
+> - `orcus/rtl/v2/orcus_v2_kv_engine.sv`, blob `5b1ac7ac9812275785e0cfca39415a7cdeb4c729`: `abort_append` is currently combinationally assigned from `(|collision_fault) && append_active` and feeds both the append controller's `abort_append` / `invalidate_token` inputs and the outer state machine. The controller's `effective_abort` suppresses its append `wr_req` combinationally.
+> - `orcus/rtl/v2/orcus_v2_sram_kv.sv`, blob `abcc277b859138cc0db37e832d0c0af64ee7fd53`: Bank 3's `g_bank3_vrow` computes `bank_collision` from the selected write and read candidates and same-address comparison; it drives `collision_fault[3]` and suppresses both grants on collision. The sequential memory write is already grant-qualified, so a collision produces no same-edge write.
+> - This establishes the feedback mechanism. The safe candidate correction is to register the collision-abort event at the KV-engine clock boundary, while retaining the SRAM arbiter's same-cycle grant suppression as the memory-write safety barrier. The registered event must invalidate the in-flight token and clear the append controller/state without reintroducing a combinational dependency from `collision_fault` to `wr_req`.
+>
+> **3. Validation and change status:**
+> - No RTL source has been changed or pushed by this diagnostic action. No claim is made that either abort regression passes after a proposed change.
+> - Required regressions remain `test_abort_during_second_append_beat` and `test_abort_masks_append_and_invalidates_token`; both must pass, followed by `bash scripts/run_local_ci.sh` with **19 PASS / 0 FAIL** on the exact candidate commit.
+> - This GitHub-only session cannot execute the Codespaces-local Icarus/Yosys suite or the local nextpnr toolchain. Therefore an unexecuted RTL change will not be pushed as a validated fix. Apply and test the narrow registered-abort change in Codespaces, capture the exact regressions and full 19/19 receipt, then commit/push the verified candidate normally.
+>
+> **4. Project controls and next gate:**
+> - PR #64 was independently re-fetched during this investigation and remains **OPEN / Draft / unmerged**, base `main`, head `90856b7302bc5e07a02fc359be0bd081ee9c3a6c`. No PR state transition was made.
+> - PR #50 remains untouched; NEM remains isolated; Ceres and Visfae remain untouched and were not inspected. No force-push, rebase, merge, Actions dispatch/retry, or other-repository operation was performed.
+> - After exact-head regressions and 19/19 local CI pass, push the fix to `research/orcus-m11-e8k-implementation`, independently verify the new branch head and PR #64 state, then rerun nextpnr and inspect the full timing report. Run `ecppack` only after route success and report review.

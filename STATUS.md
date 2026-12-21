@@ -5755,3 +5755,31 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Attach the before/after vector synthesis reports before promoting the ~89% reduction figure to investor-facing material.
 >
 > **5. Preservation and scope:** all prior execution entries remain intact; no PR #64 state change, merge, force-push, rebase, Actions rerun, external counsel contact, patent filing, incorporation, bank opening, investor outreach, cloud spend or hardware execution occurred. PR #50 remains untouched; NEM remains isolated; Ceres remains untouched.
+
+
+> **EGS-0177 — AWS F2 F2-0 HDK PIN AND PCIM DMA INTERFACE DECISION (2026-12-21 local):** Append-only continuation after EGS-0176. Main STATUS was fetched first for this session. Main baseline: `9b49adec06c1f3245f7295d395735bc9e91203a0`; STATUS blob: `683b14a605727ce951ef994e8363d06f065ccf9e`. Work is isolated on `docs/egs-0177-f2-hdk-contract`; no main-branch write or merge occurred.
+>
+> **1. AWS HDK source and shell findings — public source inspection:**
+> - Inspected AWS `aws/aws-fpga` branch `f2` at immutable commit `c0671419010779e0ebcc136987ba2c8fd167b063` (branch head observed during this session).
+> - Pinned initial platform target to F2 Small Shell version `0x10212415`; the pinned HDK docs list Vivado 2025.2, 2025.1, 2024.2 and 2024.1. Vivado 2025.2 is the selected initial tool target, pending verification of the actual installed build, HDK setup and shell checkpoint.
+> - AWS documentation identifies the accelerator family as AMD Virtex UltraScale+ HBM VU47P. Exact Vivado `DEVICE_TYPE` part/package string is **PENDING** extraction from the pinned HDK environment; do not infer it from the family label.
+> - Inspected the exact pinned `cl_ports.vh`: shell-facing clock/reset are `clk_main_a0` / active-low synchronous `rst_main_n`; OCL AXI-Lite is the host control path; PCIM is a 512-bit CL-mastered outbound host-memory path; PCIS/DMA-PCIS is the inbound host-to-CL path; interrupt and FLR signals are explicit. HBM monitor APB pins are not themselves an HBM datapath.
+>
+> **2. Host transfer decision and critical width mismatch:**
+> - Selected a **customer-implemented DMA datapath over PCIM** as the initial ORCUS host-memory path. The Small Shell does not provide a built-in DMA engine. SDE was not selected because its reference integration is tied to the Virtual Ethernet application and has a distinct stream/control contract.
+> - Important shell-version distinction: AWS `cl_dram_hbm_dma` example metadata identifies the XDMA Shell version `0x10052623`, not the selected Small Shell `0x10212415`; do not copy it as the Small-Shell top. Use `CL_TEMPLATE` for shell structure, `cl_axil_reg_access` for OCL control, and `cl_sde` only if the SDE decision is reopened.
+> - Existing ORCUS generic wrapper exposes a 32-bit AXI DMA datapath; F2 PCIM is 512-bit and documented for full-width 512-bit transfers. Direct wiring or signal renaming is invalid. A verified 16:1 data packing/unpacking boundary or deliberate 512-bit-native ORCUS DMA revision is required, including 64-byte beat packing, alignment/byte enables, partial-word handling, 4-KiB burst splitting, physical host-address ownership, IDs, response/error propagation, backpressure and timeout-safe completion.
+> - First integration keeps HBM datapath use out of scope until host DMA works. HBM is a separate IP/clock/address/resource workstream.
+>
+> **3. Repository work performed:**
+> - Created `docs/ORCUS_AWS_F2_F2_0_PINNED_INTERFACE_CONTRACT.md` on `docs/egs-0177-f2-hdk-contract`, commit `b07547245c15d4d2a629e24c0b45960791d6909d`.
+> - The document records immutable HDK source pin, Small Shell version, Vivado target, OCL/PCIM/PCIS/FLR/interrupt mapping, DMA architecture decision, width mismatch, correct reference examples, evidence boundary and remaining F2-0 closure checklist.
+> - Inspected ORCUS source branch `research/orcus-m11-e8k-implementation` at `bb6e6cbec1c854bd78efe14c893bf45027145286`: generic wrapper blob `9528d4d1a51a7c04cc48aec1da60693ce4db29c7`; shell-neutral CL boundary blob `02beb517277449b0582b92044d07fd7a76e2be19`. The existing HDK adapter stub remains incomplete.
+> - PR #64 was confirmed OPEN / Draft / unmerged at the same M11 head. It was not modified.
+>
+> **4. Gate state and exact next actions:**
+> - F2-0 is **PARTIALLY CLOSED / NOT COMPLETE**. HDK source commit, Small Shell version, initial Vivado target and PCIM DMA direction are pinned/selected. Exact Vivado device part/package, Developer AMI ID/OS/kernel/x86-64 environment, installed Vivado build/license state and shell checkpoint hash remain pending.
+> - Next: obtain these remaining environment facts from the actual authorized development environment; then freeze the 32-to-512-bit bridge contract and build independent protocol tests. Only after that begin F2-1 shell-top RTL binding.
+> - No RTL was changed, no Vivado synthesis/implementation was run, no AFI was created, no AWS instance was launched, and no paid cloud usage, runtime, throughput, latency or power measurement occurred. Explicit budget authorization remains required before paid AWS execution.
+>
+> **5. Preservation:** PR #64 remains OPEN / Draft / unmerged; PR #50 untouched; NEM isolated; Ceres untouched. No force-push, rebase, merge, Actions retry or paid cloud spend occurred.

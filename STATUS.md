@@ -5615,3 +5615,36 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #64 was independently re-fetched during this investigation and remains **OPEN / Draft / unmerged**, base `main`, head `90856b7302bc5e07a02fc359be0bd081ee9c3a6c`. No PR state transition was made.
 > - PR #50 remains untouched; NEM remains isolated; Ceres and Visfae remain untouched and were not inspected. No force-push, rebase, merge, Actions dispatch/retry, or other-repository operation was performed.
 > - After exact-head regressions and 19/19 local CI pass, push the fix to `research/orcus-m11-e8k-implementation`, independently verify the new branch head and PR #64 state, then rerun nextpnr and inspect the full timing report. Run `ecppack` only after route success and report review.
+
+
+> **EGS-0173 — M11.6 REGISTERED COLLISION-ABORT FIX; LOOP-FREE SYNTHESIS / ULX3S-85F RESOURCE-CAPACITY BLOCKER (2026-12-21 UTC):** Append-only continuation after EGS-0172. The latest `main:STATUS.md` was fetched first for this update; starting blob SHA `b9c84fcc6ae91b352b548126f6c9d2a09c4fdfbb`. All previous entries are preserved unchanged.
+>
+> **1. Feature-branch revision and local regression receipt — founder-reported execution; PR metadata independently checked:**
+> - Branch: `research/orcus-m11-e8k-implementation`; pushed commit `bb6e6cbec1c854bd78efe14c893bf45027145286`, message: **“M11.6: register KV collision abort to break timing loop”**.
+> - Founder-reported full local command: `bash scripts/run_local_ci.sh`; **19 PASS / 0 FAIL**, elapsed **279 seconds**; log `/tmp/egs-orcus-local-ci/run-20261221T024909Z.log`. The raw Codespaces log was not independently retrieved in this GitHub session; preserve this as a founder-reported local receipt.
+> - Reported cycle receipts include `QK_SCORE_CYCLES keys=256 cycles=268` and `QK_TOP_CYCLES keys=256 cycles=275`.
+> - GitHub independently confirms PR #64 head SHA `bb6e6cbec1c854bd78efe14c893bf45027145286`, base `main`, state **OPEN**, **Draft**, and `merged=false`. Keep PR #64 Draft/open/unmerged.
+>
+> **2. M11.6 synthesis and nextpnr loop-analysis result — founder-reported local tool execution:**
+> - Founder reports `build/m11_6_ulx3s/orcus.json` was re-synthesized with ECP5 primitive `port_directions` populated, then passed to `nextpnr-ecp5 --85k --package CABGA381 --speed 6 --freq 25 --placer heap --router router1`.
+> - **The EGS-0172 combinational feedback-loop blocker is resolved in this build:** nextpnr passed combinational-loop analysis and processed/packed the full design with zero loop errors. This is a loop-analysis result, not a successful legal placement or completed route.
+> - Analytical placement then failed because the design exceeds the target device's combinational-cell capacity, with exact diagnostic: `ERROR: Unable to find legal placement for all cells, design is probably at utilisation limit.`
+> - Exact reported utilization for target `LFE5U-85F-6BG381C`:
+>   - `TRELLIS_COMB`: **125,518 / 83,640 (150%)** — exceeds available capacity.
+>   - `TRELLIS_FF`: **13,320 / 83,640 (15%)**.
+>   - `DP16KD`: **74 / 208 (35%)**.
+>   - `MULT18X18D`: **78 / 156 (50%)**.
+>   - `TRELLIS_RAMW`: **808 / 10,455 (7%)**.
+> - `orcus.bit` remains **NOT GENERATED**. The full, unpruned ORCUS v2 plus board host-aperture build requires 125,518 `TRELLIS_COMB` cells, while the ULX3S-85F target provides 83,640. No legal placement, routed timing/Fmax, 25 MHz closure, ecppack output, bitstream, or physical-board result is claimed. The local resource and nextpnr observations remain founder-reported until raw reports/logs are attached and inspected.
+>
+> **3. Architectural recommendation / next M11.6 decision — planned, not yet executed:**
+> - First produce a per-submodule combinational-resource attribution from `build/m11_6_ulx3s/sub/*.json`, consistently calculating `TRELLIS_COMB = LUT4 + 2 × CCU2C` for each synthesized submodule. Record source revision, synthesis command/tool version, per-module counts, and total reconciliation against the top-level 125,518-cell report. Identify dominant modules before changing architecture.
+> - Use that attribution to make an explicit target decision:
+>   1. **ULX3S-85F test-board path:** trim the board host-memory aperture and/or area-optimize the design, then re-synthesize and prove the resulting top-level `TRELLIS_COMB` count is within 83,640 before attempting placement again. Preserve required functional behavior and rerun the complete regression suite on the exact source revision.
+>   2. **Larger FPGA path:** evaluate a specifically identified cloud FPGA target (candidate families include AWS F2, AMD Versal, or Alveo) against its actual device logic capacity, memory/DSP resources, supported toolchain, shell/interface requirements, timing constraints, and deployment cost. A nominal family name is not a validated target; select an exact device/part and confirm capacity before porting. The reported 125.5k combinational-cell design may be a more appropriate starting point for a larger device, but no fit, implementation, cloud deployment, or performance result is yet established.
+> - Do not run another ULX3S-85F placement on the unchanged 125,518-cell netlist: the reported 150% combinational utilization already establishes the capacity blocker.
+>
+> **4. Evidence boundary and project controls:**
+> - The 19/19 CI result, synthesis primitive metadata, nextpnr loop-analysis pass, utilization figures, and placement failure are founder-reported Codespaces results in this entry; preserve the supplied exact log path and obtain raw synthesis/nextpnr reports for independent artifact review.
+> - PR #64 remains **OPEN / Draft / unmerged** at `bb6e6cbec1c854bd78efe14c893bf45027145286`; do not mark ready or merge. PR #50 remains untouched. NEM remains isolated. All other repositories remain untouched; Ceres and Visfae are not to be accessed or inspected.
+> - No force-push, rebase, history rewrite, merge, GitHub Actions dispatch/retry, cloud spend, successful ULX3S placement/route, bitstream generation, physical-board programming, cloud-FPGA implementation/benchmark, ASIC/PPA result, funding, or company-formation result is claimed.

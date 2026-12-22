@@ -5837,3 +5837,26 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No force-push, rebase, history rewrite, unauthorized merge, Actions retry, or paid AWS cloud execution is authorized by this entry.
 > - The bridge and testbench are founder-reported local authored files; remote presence, successful rewritten test, full regression, and push remain pending. No Vivado synthesis/implementation, AFI, F2 instance, live runtime, or hardware-performance result is claimed.
 
+> **EGS-0180 — F2-1 PCIM DMA BRIDGE COMMITTED; FOUNDER-REPORTED BRIDGE TEST AND 19/19 LOCAL CI PASS (2026-12-22):** Append-only continuation. The latest `main:STATUS.md` was fetched and read before repository action; starting STATUS blob SHA: `9225d4ac75c397087c3286ac12ba957c7f473fc8`.
+>
+> **1. F2-1 implementation commit and remote source inspection:**
+> - ORCUS source branch: `research/orcus-m11-e8k-implementation`; commit `6f4c598aa44779c2d5787a3f41950e0d4b79cdc5` (`F2-1: implement and verify 32-to-512-bit PCIM DMA bridge`). GitHub commit metadata and the branch's current file contents were inspected; the bridge RTL and dedicated test are present remotely.
+> - Added `orcus/rtl/v2/orcus_v2_pcim_dma_bridge.sv` (blob `13b5324b7d37931e1215dba68c0afefee0e94646`) and `tests/test_orcus_v2_pcim_dma_bridge.py` (blob `bbdc899cfde21be30ae228a50e01ff9d7bbcf84b`).
+> - The RTL correction keeps `dma_w_ready <= 1'b0` during `W_IDLE` and only asserts write-data readiness after entering `W_PACK`, preventing premature write-data acceptance. The testbench includes `#1` nonblocking-assignment settling delays before sampled read-data checks.
+> - The GitHub pull-request record confirms PR #64 is OPEN, Draft, and unmerged, with head SHA `6f4c598aa44779c2d5787a3f41950e0d4b79cdc5`. PR #50 remains untouched.
+>
+> **2. Verification receipts — founder-reported Codespaces execution:**
+> - Founder reports `python3 -m unittest tests/test_orcus_v2_pcim_dma_bridge.py -v` passed: `Ran 1 test in 0.052s — OK`, emitting `PASS_PCIM_BRIDGE_32_TO_512`.
+> - Founder reports the full `bash scripts/run_local_ci.sh` completed **19 PASS / 0 FAIL** after the bridge/testbench correction and before committing/pushing `6f4c598`.
+> - These execution results are classified as **FOUNDER-REPORTED CODESPACES RECEIPTS**; raw local logs were not independently retrieved from Codespaces during this GitHub documentation update. Remote source presence and PR metadata were independently inspected here.
+>
+> **3. Pinned AWS F2 Small Shell contract and integration gate:**
+> - F2 platform reference remains AWS `aws/aws-fpga` immutable HDK commit `c0671419010779e0ebcc136987ba2c8fd167b063`, Small Shell `0x10212415`; the pinned EGS contract is `docs/ORCUS_AWS_F2_F2_0_PINNED_INTERFACE_CONTRACT.md` (main blob `680e77e6ca8dcac70714f4b3b1a116555a578666`).
+> - The pinned `cl_ports.vh` exact top-level groups are clock/reset `clk_main_a0`, `rst_main_n`, `clk_hbm_ref`; FLR `sh_cl_flr_assert`, `cl_sh_flr_done`; PCIM master AW/W/B/AR/R groups `cl_sh_pcim_*` and `sh_cl_pcim_*`; DMA-PCIS slave AW/W/B/AR/R groups `sh_cl_dma_pcis_*` and `cl_sh_dma_pcis_*`; OCL AXI-Lite `ocl_cl_*` and `cl_ocl_*`; interrupt request/ack `cl_sh_apppf_irq_req[15:0]`, `sh_cl_apppf_irq_ack[15:0]); shell status/control/ID/virtual-LED/DIP/power ports; DDR DIMM physical and DDR statistics ports; `cfg_max_payload[1:0]`, `cfg_max_read_req[2:0]`; SDA AXI-Lite; JTAG/debug; global counters; HBM monitor APB; and PCIe endpoint/root-port pins.
+> - PCIM width contract: 64-bit AW/AR addresses; 16-bit IDs; 8-bit LEN; 3-bit SIZE; 2-bit BURST; 4-bit CACHE/QOS; 3-bit PROT; 55-bit AWUSER/ARUSER; 512-bit WDATA/RDATA; 64-bit WSTRB/WUSER/RUSER; 2-bit BRESP/RRESP; plus single-bit VALID/READY/LAST handshakes. PCIM is the CL-mastered outbound host-memory path. PCIS/DMA-PCIS uses 64-bit addresses, 16-bit IDs, 512-bit data, 64-bit strobes/user, and matching AXI4 handshake/response fields in the opposite direction.
+> - OCL AXI-Lite uses 32-bit addresses/data, 4-bit WSTRB, 55-bit AWUSER/ARUSER, 2-bit responses and standard single-bit handshakes. Bind ORCUS control/status to OCL; do not conflate PCIS with the selected PCIM DMA master path.
+> - The bridge commit is **F2-1 width-conversion RTL + standalone Icarus protocol test only**. It is not yet a complete `cl_orcus_v2.sv` Small-Shell binding. Next implementation step: create/review the real Custom Logic top using the exact pinned `cl_ports.vh` interface and connect `orcus_v2_top` plus the bridge to PCIM, OCL, clocks/resets, FLR, IRQ, mandatory shell outputs and `sh_ddr` template wiring. Then add a fast (<1s target) top-level Icarus elaboration/handshake test. Do not claim shell binding or F2-0 fully closed until that exact interface is instantiated and checked.
+>
+> **4. Evidence boundary and preservation:**
+> - No Vivado synthesis/implementation, timing closure, AFI build, AWS F2 instance, paid cloud spend, live runtime, throughput/latency/power measurement, or physical hardware result is claimed.
+> - PR #64 remains OPEN / Draft / unmerged; PR #50 untouched; NEM isolated; Ceres remains off-limits and was not accessed or inspected. No force-push, rebase, history rewrite, unauthorized merge, Actions retry or paid cloud spend occurred.

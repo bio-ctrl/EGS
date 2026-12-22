@@ -5811,3 +5811,29 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No RTL was changed; no decoder payload was unpacked; no bridge testbench was created or executed; no Vivado synthesis/implementation, AFI, AWS instance, paid cloud usage or live benchmark occurred.
 > - PR #64 remains OPEN / Draft / unmerged at `bb6e6cbec1c854bd78efe14c893bf45027145286`. PR #66 remains OPEN / Draft / unmerged with the EGS-0177 F2-0 interface contract. PR #50 untouched; NEM isolated; Ceres not accessed or inspected.
 > - This EGS-0178 checkpoint is a documented intake blocker, not a claim of completed F2-1 implementation or verification.
+
+> **EGS-0179 — M11.5 LOCAL CI RE-CONFIRMED (19/19), F2-1 PCIM BRIDGE AUTHORED, & NEXT-SESSION RESUME RULE (2026-12-22):** Append-only continuation. The latest `main:STATUS.md` was fetched and read before this write; starting STATUS blob SHA: `bdd3baa8ce37de58b2b8a3cf858e2e3777f767ab`.
+>
+> **1. M11.5 local CI baseline re-confirmed — founder-reported Codespaces receipt:**
+> - Source branch: `research/orcus-m11-e8k-implementation` at `bb6e6cbec1c854bd78efe14c893bf45027145286`; PR #64 remains OPEN / Draft / unmerged.
+> - Founder reports `bash scripts/run_local_ci.sh` completed **19 PASS / 0 FAIL** in **260 seconds**; supplied log: `/tmp/egs-orcus-local-ci/run-20261221T04713Z.log`. The raw Codespaces log was not independently retrieved during this GitHub update; retain this as founder-reported evidence.
+> - Founder reports removing leftover untracked `build_final.log` from the earlier ULX3S place-and-route OOM run.
+>
+> **2. F2-1 32-to-512-bit AWS F2 PCIM DMA bridge and testbench — authored locally; verification and push pending:**
+> - Founder reports dumping the exact 32-bit DMA master ports from `orcus/rtl/v2/orcus_v2_top.sv`: `dma_ar_*`, `dma_r_*`, `dma_aw_*`, `dma_w_*`, and `dma_b_*`.
+> - Founder reports authoring `orcus/rtl/v2/orcus_v2_pcim_dma_bridge.sv` with independent read and write AXI4 state machines. The reported write sequence is `W_IDLE -> W_PACK -> W_ISSUE -> W_WAIT_B -> W_RESP`; read sequence is `R_IDLE -> R_AR -> R_WAIT_R -> R_UNPACK`. The intended datapath packs up to 16 32-bit words into one 64-byte-aligned 512-bit PCIM write beat (`m_pcim_awsize = 3'b110`, `m_pcim_awlen = 8'd0`) with lane-aligned `m_pcim_wstrb`, and unpacks 512-bit read beats into 32-bit streams with `dma_r_last` / `dma_r_error` propagation.
+> - Founder reports authoring `tests/test_orcus_v2_pcim_dma_bridge.py` as an Icarus protocol testbench named `PASS_PCIM_BRIDGE_32_TO_512`. Intended coverage: (1) four-word write beginning at byte offset `0x10` (lane 4), 64-byte alignment, lane strobes, W-ready backpressure and B-response error; (2) three-word read beginning at lane 2 (offset `0x08`), 64-byte ARADDR alignment and mid-read `dma_r_ready` stall.
+> - **Evidence boundary:** an initial testbench compile reportedly succeeded but then hit a `$fatal(1, ...)` assertion after 0.046 seconds, prompting a rewrite. The rewritten testbench execution, `bash scripts/run_local_ci.sh` regression after bridge changes, and push of the bridge/testbench are **PENDING**. Do not describe the bridge as protocol-verified or present in the remote source branch until its pushed commit is inspected. No Vivado synthesis, AFI build, or paid AWS F2 execution has occurred.
+>
+> **3. Exact next-session resume rule — trigger: “hey”, “good morning”, “let's start today”, or any casual greeting:**
+> - First fetch and read the latest `STATUS.md` from `main`; then immediately remind the founder of the exact pending F2-1 blocker and next command:
+>   1. In Codespaces, run `python3 -m unittest tests/test_orcus_v2_pcim_dma_bridge.py -v` to verify the rewritten bridge testbench and expected marker `PASS_PCIM_BRIDGE_32_TO_512`. If a `$fatal(1, ...)` assertion fires, print the exact assertion line for immediate diagnosis.
+>   2. Run `bash scripts/run_local_ci.sh` and confirm 19/19 PASS. Then commit and push `orcus/rtl/v2/orcus_v2_pcim_dma_bridge.sv` and `tests/test_orcus_v2_pcim_dma_bridge.py` to `research/orcus-m11-e8k-implementation`.
+>   3. Print `git rev-parse HEAD` and `cat orcus/rtl/v2/orcus_v2_aws_f2_cl.sv` to inspect the AWS F2 Small Shell top and its current state before wiring.
+>
+> **4. Preservation and evidence boundary:**
+> - PR #64 remains OPEN / Draft / unmerged; do not merge it. PR #50 remains untouched.
+> - NEM remains isolated. Ceres remains off-limits and must not be accessed, inspected, or modified.
+> - No force-push, rebase, history rewrite, unauthorized merge, Actions retry, or paid AWS cloud execution is authorized by this entry.
+> - The bridge and testbench are founder-reported local authored files; remote presence, successful rewritten test, full regression, and push remain pending. No Vivado synthesis/implementation, AFI, F2 instance, live runtime, or hardware-performance result is claimed.
+

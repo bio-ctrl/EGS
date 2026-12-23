@@ -5945,3 +5945,24 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - The AWS F2 roadmap remains a future hardware-validation path. No AWS account creation, paid cloud spend, investor/customer outreach, patent filing, incorporation, or financing action is authorized by this entry.
 > - PR #64 remains OPEN / Draft / unmerged at its recorded head; PR #50 remains untouched. NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected. No force-push, rebase, history rewrite, Actions retry or unauthorized merge occurred.
 > - **Status: ZERO-COST LOCAL-FIRST PLAN RECORDED; AWS F2 HARDWARE VALIDATION DEFERRED; NEXT GATE IS LOCAL SHELL-TOP ELABORATION AND REGRESSION.**
+
+
+> **EGS-0183 — EGS STRATEGIC DEFINITION: AI INFERENCE INFRASTRUCTURE PLATFORM (2026-12-22 11:41 PM CST):** Append-only company/platform positioning update. This entry records the same local update timestamp in both the EGS mainline status and the ORCUS engineering-branch status. It does not change RTL, validation receipts, or project boundaries.
+>
+> **1. Company and platform definition:**
+> - **EGS** is an AI inference infrastructure company combining a developer-focused software/compiler stack with memory-efficient signed-INT4 acceleration architecture, creating a staged path from software tooling to FPGA acceleration and, if validated, future custom silicon.
+> - **One-line pitch:** “EGS builds AI inference infrastructure that combines a developer-focused software and compiler stack with memory-efficient signed-INT4 acceleration architecture, enabling a path from software deployment to FPGA acceleration and future custom silicon.”
+> - **Software layer:** Developer-oriented model/compiler tooling, inference utilities, runtime direction, CLI and reproducible benchmarking are intended to provide adoption and workflow value before custom hardware is available. These are a product direction; do not imply every component is already complete or generally available.
+> - **Hardware layer:** ORCUS remains EGS's proprietary computational-architecture research platform, including its four-bank local SRAM/KV organization, 320-bit descriptor sequencer, signed-INT4 datapath and 512-bit PCIM DMA bridge. Potential future soft-IP licensing, FPGA acceleration and custom silicon remain subject to implementation, validation, IP review and commercial feasibility.
+> - **Target markets:** Cloud inference, enterprise AI, edge computing and robotics. Agent workloads are a potential future expansion, not a claim that EGS currently provides a complete agent-orchestration platform.
+> - **Strategic principles:** Software creates distribution; ORCUS must create measurable differentiation through reproducible comparisons; custom silicon is a later scaling opportunity after technical validation and market demand.
+>
+> **2. Preserved engineering baseline and evidence boundaries:**
+> - **ORCUS branch:** `research/orcus-m11-e8k-implementation`, recorded PR #64 head `6f4c598aa44779c2d5787a3f41950e0d4b79cdc5`; PR #64 remains OPEN / Draft / unmerged.
+> - **Founder-reported local receipts:** `bash scripts/run_local_ci.sh` — 19 PASS / 0 FAIL; standalone PCIM 32-to-512-bit bridge Icarus test marker `PASS_PCIM_BRIDGE_32_TO_512` — 1 test, 0.052s, OK. These remain founder-reported receipts, not independently rerun in this documentation update.
+> - **F2 shell integration source path confirmed in repository tree:** `orcus/rtl/v2/orcus_v2_aws_f2_cl.sv`. The pinned Small Shell interface is `0x10212415` at `c0671419010779e0ebcc136987ba2c8fd167b063`. The shell integration and top-level elaboration/handshake validation remain outstanding; this entry does not claim they pass.
+> - **Zero-cost constraint:** No AWS account is currently available and no paid cloud budget is authorized. AWS F2 instance use, Vivado implementation, AFI creation/loading and live hardware benchmarking remain NOT EXECUTED / DEFERRED.
+> - **Claims boundary:** No patent filing or “patent-pending” claim; no public SaaS/API launch; no complete agent platform; no live FPGA runtime or measured F2 performance; no signed design-partner LOI; no Delaware C-Corp formation; and no closed financing are asserted by this entry.
+> - **Preservation:** PR #50 remains untouched; NEM remains isolated; Ceres remains off-limits and was not accessed or inspected. No force-push, rebase, history rewrite, Actions retry, paid cloud spend or merge is part of this update.
+>
+> **Status: STRATEGIC POSITIONING RECORDED; ENGINEERING BASELINE AND UNVERIFIED HARDWARE GATES UNCHANGED.**

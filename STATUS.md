@@ -5910,3 +5910,38 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #64 remains OPEN / Draft / unmerged at its recorded head; PR #50 remains untouched. No PR merge, Actions retry, force-push, rebase, history rewrite, paid cloud spend, external outreach, patent filing, incorporation or financing action is authorized by this checkpoint.
 > - NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected.
 > - Status: **STRATEGY RECORDED; FPGA COMMERCIALIZATION PATH DEFINED; AWS F2 SHELL BINDING AND ALL LIVE-HARDWARE / COMMERCIAL VALIDATION GATES REMAIN OPEN.**
+
+
+> **EGS-0182 — ZERO-COST LOCAL-FIRST VALIDATION PLAN; AWS ACCESS NOT AVAILABLE (2026-12-22 local):** Append-only execution and resource decision. The latest `main:STATUS.md` was fetched and read before repository action. Main commit: `5f522a370546f296464ebdbed9e4e3b7e13980a1`; starting STATUS blob: `182a541e0e60cc5c4eada3c7f2d506992b8a8b63`. PR #68 was independently confirmed MERGED into `main` at merge commit `5f522a370546f296464ebdbed9e4e3b7e13980a1` (GitHub timestamp 2026-12-23T04:38:35Z / 2026-12-22 10:38:35 PM CST).
+
+> **1. Founder resource decision / current access:**
+> - Founder states no AWS account currently exists. No AWS account, F2 instance, AFI, or cloud FPGA environment is available to this execution.
+> - No cloud budget has been authorized. **Paid AWS F2 work is explicitly deferred; do not create billable resources or launch instances.** Creating an AWS account is not required for the current engineering phase.
+> - Founder requests a free path to continue ORCUS development. The immediate strategy is therefore **zero-cost, local-first engineering and evidence generation**, with AWS F2 retained as a later optional hardware-validation target rather than an active dependency.
+>
+> **2. Zero-cost workstream (subject to local environment/tool availability):**
+> - RTL functional simulation and protocol regressions with Icarus Verilog.
+> - Python golden-model checks and deterministic workload/test-vector generation.
+> - Open-source synthesis and logic inspection with Yosys, including SAT checks where the existing proof harness and assumptions apply.
+> - Verilator and/or Icarus-based simulation for larger regression workloads where supported.
+> - nextpnr experiments only for supported FPGA families/targets and only when a suitable local device/toolchain is available. These experiments do not establish AWS F2 fit.
+> - Existing `bash scripts/run_local_ci.sh` remains the local regression entry point; preserve exact logs, commit SHA, tool versions and test markers for each run. No CI Actions retry is authorized or required for this plan.
+> - Continue source-level implementation/review of the F2 Small Shell top as a portable RTL integration task, but label it **unbuilt / unverified** until the exact pinned vendor interface and local elaboration test pass. Do not represent local simulation as Vivado synthesis, AFI deployment, or physical FPGA execution.
+>
+> **3. Explicit limits of the free path:**
+> - Local simulation, Yosys synthesis and SAT checks can establish only the properties their models, constraints and assumptions cover. They do not prove physical F2 resource fit, timing closure, power, throughput, tokens/sec, tokens/watt or cost/token.
+> - AWS F2 live runtime, AFI creation/loading, Vivado implementation against the target shell, and hardware performance measurement remain **NOT EXECUTED / DEFERRED** pending actual hardware access and a separately approved budget.
+> - Do not substitute free-tier CPU instances, simulation cycles, synthesis clocks or FPGA estimates for a real F2 hardware benchmark.
+>
+> **4. Next engineering priorities — no paid infrastructure:**
+> 1. Inspect the current ORCUS source branch and exact `cl_orcus_v2.sv` / Small Shell top status; compare against the pinned HDK interface contract without modifying unrelated projects.
+> 2. Implement or complete the portable shell-facing RTL bindings only where the required interface contract is known; preserve explicit stubs for unavailable vendor-only signals rather than inventing wiring.
+> 3. Add/run a top-level Icarus elaboration and handshake regression for reset, OCL control/status and PCIM bridge integration.
+> 4. Run the dedicated PCIM bridge test and full local CI on the exact source commit; attach raw logs and record actual outcomes (PASS / FAIL / SKIPPED / NOT RUN).
+> 5. Update the Seed diligence summary with verified local evidence and the explicit hardware-validation gap. Keep performance and patent claims within the existing evidence/legal boundaries.
+>
+> **5. Commercialization status and preservation:**
+> - EGS-0181 commercialization transition is merged via PR #68. This entry adds the founder's no-AWS-account constraint and a no-spend execution pivot; it does not change RTL or claim a new engineering test.
+> - The AWS F2 roadmap remains a future hardware-validation path. No AWS account creation, paid cloud spend, investor/customer outreach, patent filing, incorporation, or financing action is authorized by this entry.
+> - PR #64 remains OPEN / Draft / unmerged at its recorded head; PR #50 remains untouched. NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected. No force-push, rebase, history rewrite, Actions retry or unauthorized merge occurred.
+> - **Status: ZERO-COST LOCAL-FIRST PLAN RECORDED; AWS F2 HARDWARE VALIDATION DEFERRED; NEXT GATE IS LOCAL SHELL-TOP ELABORATION AND REGRESSION.**

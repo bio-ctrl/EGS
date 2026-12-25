@@ -4884,3 +4884,35 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No account sign-in, account creation, investor communication, external transmission, or other third-party contact is claimed by this repository update.
 
 > **Status: DECEMBER 25 STATUS CLEANUP COMPLETE; EARLIER ENGINEERING HISTORY PRESERVED; EGS-0191 CHECKPOINT SYNCHRONIZED ON MAIN AND ORCUS RESEARCH BRANCH.**
+
+
+> **EGS-0192 — ORCUS PATENT DISCLOSURE, AWS F2 SMALL-SHELL BINDING, AND META TECHNICAL BRIEF (2026-12-25 2:29 PM CST):** Documentation and RTL implementation checkpoint on `research/orcus-m11-e8k-implementation`. This record summarizes the deliverables prepared from the latest `main:STATUS.md` EGS-0191 checkpoint. It does not merge PR #64 or claim patent filing, company formation, AWS AFI deployment, physical hardware operation, or customer validation.
+
+> **1. Patent disclosure revised for counsel review:**
+> - Rewrote `docs/ORCUS_V2_PATENT_DISCLOSURE_DRAFT.md` into three separable proposed claim families: four-bank local memory and independent K/V plane reservation; 320-bit descriptor queue/sequencer; and causal QK score streaming into the Softmax-associated consumer.
+> - Added 18 illustrative claims, a claim-to-RTL support map, prior-art questions, figure plan, inventor interview topics, and a counsel filing checklist.
+> - Corrected unsupported implications: K and V reservations are independent (no asserted joint atomic K/V transaction); the current Softmax consumer stores the streamed scores before normalization (not claimed as fully online Softmax); 8-KiB is a logical map, not proof of physical SRAM implementation.
+> - Patent disclosure commit: `be26238dec16db4dbc23f570d0e6bb41ba6a9d20`. This is a technical draft only. No filing number or patent-pending status is asserted.
+
+> **2. AWS F2 Small Shell source implementation:**
+> - Added `orcus/rtl/v2/cl_orcus_v2.sv` as an AWS Small Shell top targeting the pinned HDK source commit `c0671419010779e0ebcc136987ba2c8fd167b063` / shell version `0x10212415`.
+> - The top provides an OCL BAR0 descriptor/initialization/status aperture; PCIM outbound DMA; disabled-DDR instantiation through the pinned AWS `unused_ddr_template.inc`; interrupt request/acknowledgement; and idle tie-offs for unused interfaces. Default PCIe IDs are copied from the AWS CL_TEMPLATE example and must be replaced with authorized product IDs before AFI registration.
+> - Exposed host-error status through `orcus/rtl/v2/orcus_v2_aws_f2_cl.sv`.
+> - Updated `orcus/rtl/v2/orcus_v2_dma_engine.sv` to split 32-bit sub-bursts at 64-byte PCIM beat boundaries in addition to the existing 4-KiB page boundary.
+> - Updated `orcus/rtl/v2/orcus_v2_pcim_dma_bridge.sv` to fence cross-beat requests, validate PCIM response IDs/status, drain malformed multi-beat read responses through RLAST before presenting DMA data, and reject inconsistent DMA WLAST framing without issuing a partial PCIM write.
+> - Added `tests/rtl/orcus_v2_pcim_dma_bridge_tb.sv` and `scripts/run_f2_pcim_smoke.sh`. The testbench covers 32-to-512-bit lane packing/unpacking, backpressure, byte strobes, invalid beat crossing, response-ID and read framing errors, write WLAST mismatch, and DMA-engine beat splitting.
+> - Static named-port map audit: 43/43 boundary-adapter ports connected; 51/51 bridge ports connected; 59/59 ORCUS-core ports connected.
+> - **Simulation status: NOT RUN.** Neither `iverilog` nor `vvp` is installed in this execution environment. The smoke runner is provided for a local Icarus-enabled checkout. Full top-level elaboration against the pinned AWS HDK, Vivado synthesis/implementation, AFI generation/loading, and live F2 telemetry remain unverified / NOT EXECUTED.
+> - Small Shell top commit: `fed73f2d2e9489c4fcb07b2baa4382b8e125c910`; DMA burst-boundary commit: `51b517f71ce66badfb5c45339f5885dd0509ad02`; final bridge updates: `cc7192af08b047bf3b9798c2b4f51490a93f116f`; latest testbench update: `48a51a2f420d9aedd591cc2b40835ffe45dbdc54`; smoke runner commit: `ef421364c015c259b1d657f2139d6f1c238c6827`.
+
+> **3. Meta Reality Labs strategic buyer brief:**
+> - Added `docs/strategic/ORCUS_META_REALITY_LABS_TECHNICAL_BRIEF.md`, a one-page technical evaluation brief separating ORCUS source/model evidence from unmeasured device behavior.
+> - The requested <100-mW active and <2-mW standby values are stated as EGS-proposed evaluation gates, not published Meta specifications or measured ORCUS results. It also provides placeholders for a counsel-confirmed USPTO filing number and exact AWS F2 AFI / tokens-per-watt / power / thermal receipts, to be populated only after real filing and measurement.
+> - Meta brief commit: `d97f4d2dfc97c65e6785843aa86b18e1024da328`. Public context source: Meta's December 3, 2026 Muse Charm announcement, https://www.meta.com/blog/meet-muse-charm-the-first-device-made-for-your-muse/.
+
+> **4. Evidence and boundary summary:**
+> - No Icarus simulation pass, full Small Shell top elaboration, Vivado result, AFI, AWS F2 live inference, tokens/s, tokens/W, measured power, thermal result, physical SRAM proof, USPTO filing, C-Corp formation, or buyer acceptance is claimed.
+> - No PR merge, force-push, rebase, history rewrite, Actions retry, or paid cloud spend was performed in this checkpoint.
+> - PR #64 remains the branch containing this work; it has not been merged. PR #50, NEM, and Ceres were not accessed or changed in this task.
+>
+> **Status: THREE REQUESTED DELIVERABLES PREPARED; PATENT DRAFT AND BUYER BRIEF AVAILABLE; F2 RTL / TESTBENCH STAGED; SIMULATION AND HARDWARE VALIDATION REMAIN OPEN.**

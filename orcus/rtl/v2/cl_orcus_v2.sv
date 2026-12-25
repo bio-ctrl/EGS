@@ -41,7 +41,8 @@ module cl_orcus_v2 #(
     assign cl_sh_flr_done     = 1'b1; // F2 currently does not support FLR.
     assign cl_sh_status0      = {19'd0, irq_pending_q, irq_wait_ack_q,
                                  debug_state, fault_valid, host_error_sticky_q,
-                                 desc_valid_q, init_valid_q, 2'b00};
+                                 host_error, desc_valid_q, init_valid_q,
+                                 desc_ready, init_ready};
     assign cl_sh_status1      = completion_q[31:0];
     assign cl_sh_status2      = completion_q[63:32];
     assign cl_sh_id0          = EGS_CL_SH_ID0;
@@ -54,9 +55,11 @@ module cl_orcus_v2 #(
     // AXI-Lite OCL BAR0 control aperture.
     //
     // Register map (32-bit, word-aligned):
-    //   0x000 STATUS       [0] descriptor pending [1] init pending
-    //                      [2] sticky host error [3] fault valid
-    //                      [7:4] sequencer debug state
+    //   0x000 STATUS       [0] init ready [1] descriptor ready
+    //                      [2] init pending [3] descriptor pending
+    //                      [4] host error [5] sticky host error [6] fault valid
+    //                      [10:7] sequencer debug state [11] IRQ awaiting ACK
+    //                      [12] IRQ pending
     //   0x004 DESC_SUBMIT  write bit 0 after writing all ten words
     //   0x008 INIT_ADDR    local 11-bit word address
     //   0x00C INIT_DATA    write data; starts one initialization transfer
@@ -102,6 +105,10 @@ module cl_orcus_v2 #(
     wire init_ready;
     wire completion_valid;
     wire [63:0] completion_record;
+    wire completion_ready = 1'b1;
+    reg irq_pending_q;
+    reg irq_wait_ack_q;
+    reg fault_irq_seen_q;
     wire fault_valid;
     wire [3:0] fault_code;
     wire [7:0] fault_opcode;
@@ -272,9 +279,6 @@ module cl_orcus_v2 #(
 
     // Completion is captured locally; the ORCUS completion queue is drained
     // continuously so software-visible status cannot deadlock execution.
-    assign completion_ready = 1'b1;
-    reg completion_ready_unused;
-    wire completion_ready = 1'b1;
 
     // ------------------------------------------------------------------------
     // ORCUS boundary adapter and 32-bit DMA -> 512-bit PCIM bridge.
@@ -350,7 +354,6 @@ module cl_orcus_v2 #(
     wire [511:0] pcim_wdata;
     wire [63:0] pcim_wstrb;
     wire pcim_arvalid, pcim_rready;
-    wire [31:0] status_unused;
 
     orcus_v2_pcim_dma_bridge #(
         .C_PCIM_ID_WIDTH(16),
@@ -447,10 +450,6 @@ module cl_orcus_v2 #(
     // ------------------------------------------------------------------------
     // Interrupts: pulse one AppPF vector and wait for Shell acknowledgement.
     // ------------------------------------------------------------------------
-    reg irq_pending_q;
-    reg irq_wait_ack_q;
-    reg fault_irq_seen_q;
-
     always @(posedge clk_main_a0) begin
         if (!rst_main_n) begin
             irq_pending_q       <= 1'b0;

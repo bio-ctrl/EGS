@@ -237,6 +237,35 @@ module orcus_v2_pcim_dma_bridge_tb;
         dma_r_ready = 1'b0;
         if (dma_r_valid !== 1'b0) $fatal(1, "read response did not retire");
 
+        // A response with the wrong PCIM RID must be delivered as an error.
+        send_read_address(62'h00, 5'd1);
+        timeout_cycles = 0;
+        while ((pcim_arvalid !== 1'b1) && (timeout_cycles < 30)) begin
+            @(negedge clk);
+            timeout_cycles = timeout_cycles + 1;
+        end
+        if (pcim_arvalid !== 1'b1) $fatal(1, "RID-check ARVALID timeout");
+        pcim_arready = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        pcim_arready = 1'b0;
+        pcim_rdata = 512'hBEEF;
+        pcim_rid = 16'd1;
+        pcim_rresp = 2'b00;
+        pcim_rlast = 1'b1;
+        pcim_rvalid = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        pcim_rvalid = 1'b0;
+        if (dma_r_valid !== 1'b1 || dma_r_error !== 1'b1 ||
+            dma_r_data !== 32'h0000_BEEF || dma_r_last !== 1'b1)
+            $fatal(1, "unexpected PCIM RID was not surfaced as a DMA error");
+        dma_r_ready = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        dma_r_ready = 1'b0;
+        if (dma_r_valid !== 1'b0) $fatal(1, "RID error response did not retire");
+
         // A malformed multi-beat PCIM read must be drained through RLAST;
         // the captured 32-bit word is returned as an error, not deadlocked.
         send_read_address(62'h00, 5'd1);
@@ -344,6 +373,51 @@ module orcus_v2_pcim_dma_bridge_tb;
         @(negedge clk);
         dma_b_ready = 1'b0;
         if (dma_b_valid !== 1'b0) $fatal(1, "write response did not retire");
+
+        // A nonzero PCIM BID must turn an otherwise successful B response into an error.
+        send_write_address(62'h00, 5'd1);
+        send_write_word(32'hCAFE_D00D, 1'b1);
+        if (pcim_awvalid !== 1'b1 || pcim_wvalid !== 1'b1)
+            $fatal(1, "BID-check write channels were not issued");
+        pcim_awready = 1'b1;
+        pcim_wready = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        pcim_awready = 1'b0;
+        pcim_wready = 1'b0;
+        timeout_cycles = 0;
+        while ((pcim_bready !== 1'b1) && (timeout_cycles < 30)) begin
+            @(negedge clk);
+            timeout_cycles = timeout_cycles + 1;
+        end
+        if (pcim_bready !== 1'b1) $fatal(1, "BID-check BREADY timeout");
+        pcim_bid = 16'd1;
+        pcim_bresp = 2'b00;
+        pcim_bvalid = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        pcim_bvalid = 1'b0;
+        if (dma_b_valid !== 1'b1 || dma_b_error !== 1'b1)
+            $fatal(1, "unexpected PCIM BID was not surfaced as a DMA error");
+        dma_b_ready = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        dma_b_ready = 1'b0;
+        if (dma_b_valid !== 1'b0) $fatal(1, "BID error response did not retire");
+
+        // DMA WLAST must agree with the advertised 32-bit word count.
+        send_write_address(62'h00, 5'd2);
+        send_write_word(32'h0000_1111, 1'b0);
+        send_write_word(32'h0000_2222, 1'b0);
+        if (pcim_awvalid !== 1'b0 || pcim_wvalid !== 1'b0)
+            $fatal(1, "mismatched DMA WLAST emitted a PCIM write");
+        if (dma_b_valid !== 1'b1 || dma_b_error !== 1'b1)
+            $fatal(1, "mismatched DMA WLAST did not return an error");
+        dma_b_ready = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        dma_b_ready = 1'b0;
+        if (dma_b_valid !== 1'b0) $fatal(1, "WLAST error response did not retire");
 
         // Reject a crossing write before it can issue any PCIM AW/W transaction.
         send_write_address(62'h3C, 5'd2);

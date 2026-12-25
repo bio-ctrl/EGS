@@ -311,7 +311,7 @@ module orcus_v2_pcim_dma_bridge_tb;
         if (pcim_wdata[14*32 +: 32] !== 32'h1122_3344 ||
             pcim_wdata[15*32 +: 32] !== 32'h5566_7788)
             $fatal(1, "PCIM write data lane packing mismatch");
-        if (pcim_wstrb !== 64'hFFFF_0000_0000_0000 || pcim_wlast !== 1'b1)
+        if (pcim_wstrb !== 64'hFF00_0000_0000_0000 || pcim_wlast !== 1'b1)
             $fatal(1, "PCIM write strobes/LAST mismatch");
 
         pcim_awready = 1'b1;

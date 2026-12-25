@@ -6081,3 +6081,41 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 
 > **Status: OUTBOUND TECHNICAL-INTRODUCTION PLAN RECORDED; PR #76 MERGE IS THE MAINLINE DEPENDENCY; PROTON ACCOUNT AND COUNSEL-APPROVED COMMUNICATIONS NOT YET EXECUTED.**
 
+
+
+> **EGS-0189 — PR #76 MERGE RECEIPT AND OUTREACH RESUME CONTROL (2026-12-24 local):** Re-read the latest `main:STATUS.md` before this append. Starting main HEAD was `cd81e878e8b1cf2afb4db6b713266f3ee57b6358`; starting `STATUS.md` blob was `28272abed9ebc58b6e72d66a1ffb31e183201ced`. This entry is append-only and supersedes the pre-merge operational statements in EGS-0188; EGS-0188 remains intact as the historical record of what was known when it was written.
+
+> **1. PR #76 officially merged:**
+> - Pull request: [bio-ctrl/EGS #76](https://github.com/bio-ctrl/EGS/pull/76) — `EGS-0187: civilian seed targets and investor intro drafts`.
+> - GitHub confirms PR #76 is CLOSED / MERGED. Merge commit: `cd81e878e8b1cf2afb4db6b713266f3ee57b6358`.
+> - Merged head: `7895ce56fbeab316184c8b187fcf1656a4a5339e`; prior main parent: `80f5c4061af6761fa5b5aab0286432805cd7323a`.
+> - `EGS-0187`, `EGS-0188`, and `docs/fundraising/EGS-0187_CIVILIAN_SEED_TARGETS_OUTREACH.md` are now on `main`. The target document was re-fetched from main and its blob remains `7273aa319eb5c36e334b47e2036351fe2d655692`.
+> - The PR head's recorded GitHub checks were 8 failures and 2 skipped. The merge succeeded with GitHub reporting mergeable=true. No workflow was retried, and no claim is made that CI passed. These check results should be diagnosed separately before relying on them as engineering evidence.
+> - The pre-merge statements in EGS-0188 saying PR #76 was open/unmerged and EGS-0187 was not on main are superseded by this EGS-0189 receipt. Their original wording is preserved for historical traceability.
+
+> **2. Proton Mail / civilian-introduction workflow — planned, not executed:**
+> - The next founder workstream remains preparation for a dedicated founder-owned `@proton.me` mailbox, a 45-second EGS Studio HUD Loom walkthrough, a written securities-counsel approval check, and 20 individualized civilian semiconductor / robotics / AI-infrastructure partner introductions using the EGS-0187 target package.
+> - Intended start date remains **Saturday, December 26, 2026**. December 26, 2026 is Saturday; Friday is December 25, 2026.
+> - No Proton account has been created, no Loom has been recorded or sent as part of this execution, no counsel approval has been received or verified here, and no investor email or other investor contact has occurred.
+> - Preserve the exact EGS-0187 technical statement and all evidence labels. The eight-slide deck remains withheld unless and until securities counsel provides written approval for the applicable communications plan.
+
+> **3. Securities, account, and external-contact gates:**
+> - At the resume trigger, check for actual written counsel approval covering the specific email wording, Loom link, recipients, channel, and attachments. Do not infer approval from silence, draft language, or a meeting request.
+> - If written counsel approval is absent or incomplete, continue only with internal preparation: account-setup guidance, private Loom script/rehearsal, counsel-review checklist, and the 20 individualized email drafts. Do not send emails, publish the Loom, attach the deck, or contact any investor.
+> - Even after counsel approval, transmitting investor communications is a separate external action and requires a fresh, explicit authorization at that time. Do not automatically send or mass-mail the 20 contacts from a resume phrase.
+> - Account credentials, recovery codes, and authentication secrets must remain private; never request or record them in `STATUS.md`.
+> - Keep the outreach strictly within the documented civilian sectors. Do not add defense, weapons, targeting, or military applications.
+
+> **4. Repository and project boundaries:**
+> - This execution changed only `main:STATUS.md`. No edits were made to PR #64, PR #50, the ORCUS research branch, NEM, Ceres, or Fulmen.
+> - PR #64 and PR #50 remain protected from changes in this task. Do not write to either PR's branch, alter their history, retry Actions, or merge them.
+> - NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected. Fulmen remains paused.
+> - No investor communication, account creation, paid spend, Actions retry, RTL edit, source-code edit, force-push, rebase, or history rewrite occurred.
+
+> **5. Permanent resume rule — apply at the next trigger only:**
+> - When the founder's next message is **“hey”** or **“let's start today”** (case-insensitive; curly-apostrophe spelling is equivalent), immediately fetch and read the latest `STATUS.md` from `main` before any EGS repository action. Do not ask the founder to repeat the project context already recorded here.
+> - Then resume the December 26, 2026 Proton Mail / HUD Loom / counsel-check / 20-civilian-introduction workstream from the latest recorded state: help establish the founder-owned `@proton.me` mailbox without handling or recording secrets; prepare and rehearse the 45-second HUD Loom walkthrough; verify whether the required written counsel approval exists; and prepare the 20 individualized partner emails from EGS-0187.
+> - Execute all internal preparation that is available and authorized without waiting for another context briefing. If the written counsel approval is missing, stop at the external-communications gate and keep the emails as drafts. Sending, publishing, or contacting partners still requires written counsel approval and a separate explicit send authorization at that time.
+> - Do not touch PR #64, PR #50, NEM, or Ceres. Keep PR #64's source branch unchanged unless the founder separately authorizes a documentation-only change to it.
+
+> **Status: PR #76 MERGE VERIFIED AND RECORDED ON MAIN; EGS-0187 / EGS-0188 MAINLINE RECORDS CONFIRMED; PROTON / HUD / COUNSEL / OUTREACH WORKSTREAM QUEUED FOR THE NEXT RESUME TRIGGER, WITH EXTERNAL CONTACT GATED.**

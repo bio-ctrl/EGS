@@ -237,6 +237,49 @@ module orcus_v2_pcim_dma_bridge_tb;
         dma_r_ready = 1'b0;
         if (dma_r_valid !== 1'b0) $fatal(1, "read response did not retire");
 
+        // A malformed multi-beat PCIM read must be drained through RLAST;
+        // the captured 32-bit word is returned as an error, not deadlocked.
+        send_read_address(62'h00, 5'd1);
+        timeout_cycles = 0;
+        while ((pcim_arvalid !== 1'b1) && (timeout_cycles < 30)) begin
+            @(negedge clk);
+            timeout_cycles = timeout_cycles + 1;
+        end
+        if (pcim_arvalid !== 1'b1) $fatal(1, "malformed-read PCIM ARVALID timeout");
+        pcim_arready = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        pcim_arready = 1'b0;
+        pcim_rdata = 512'h1234;
+        pcim_rid = 16'd0;
+        pcim_rresp = 2'b00;
+        pcim_rlast = 1'b0;
+        pcim_rvalid = 1'b1;
+        timeout_cycles = 0;
+        while ((pcim_rready !== 1'b1) && (timeout_cycles < 30)) begin
+            @(negedge clk);
+            timeout_cycles = timeout_cycles + 1;
+        end
+        if (pcim_rready !== 1'b1) $fatal(1, "malformed-read RREADY timeout");
+        @(posedge clk);
+        @(negedge clk);
+        pcim_rvalid = 1'b0;
+        if (dma_r_valid !== 1'b1 || dma_r_error !== 1'b1 ||
+            dma_r_data !== 32'h0000_1234)
+            $fatal(1, "missing RLAST was not surfaced as a DMA error");
+
+        pcim_rdata = 512'h5678;
+        pcim_rlast = 1'b1;
+        pcim_rvalid = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        pcim_rvalid = 1'b0;
+        dma_r_ready = 1'b1;
+        @(posedge clk);
+        @(negedge clk);
+        dma_r_ready = 1'b0;
+        if (dma_r_valid !== 1'b0) $fatal(1, "malformed PCIM read did not retire after RLAST");
+
         // Reject a 2-word request beginning at lane 15 without a PCIM access.
         send_read_address(62'h3C, 5'd2);
         if (pcim_arvalid !== 1'b0) $fatal(1, "invalid read crossed 64-byte beat");

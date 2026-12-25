@@ -154,18 +154,19 @@ module orcus_v2_pcim_dma_bridge #(
                         r_err_latch   <= (m_pcim_rresp != 2'b00) ||
                                          (m_pcim_rid != {C_PCIM_ID_WIDTH{1'b0}}) ||
                                          !m_pcim_rlast;
-                        dma_r_data    <= m_pcim_rdata[r_lane_idx*32 +: 32];
-                        dma_r_last    <= (r_words_rem == 5'd1);
-                        dma_r_error   <= (m_pcim_rresp != 2'b00) ||
-                                         (m_pcim_rid != {C_PCIM_ID_WIDTH{1'b0}}) ||
-                                         !m_pcim_rlast;
-                        dma_r_valid   <= 1'b1;
                         if (m_pcim_rlast) begin
+                            dma_r_data    <= m_pcim_rdata[r_lane_idx*32 +: 32];
+                            dma_r_last    <= (r_words_rem == 5'd1);
+                            dma_r_error   <= (m_pcim_rresp != 2'b00) ||
+                                             (m_pcim_rid != {C_PCIM_ID_WIDTH{1'b0}});
+                            dma_r_valid   <= 1'b1;
                             m_pcim_rready <= 1'b0;
                             r_state       <= R_UNPACK;
                         end else begin
-                            // Keep draining a malformed over-length PCIM
-                            // response until its terminating RLAST beat.
+                            // Buffer the first beat and drain the malformed
+                            // over-length response before exposing any DMA
+                            // valid, preventing a duplicate consumer handshake.
+                            dma_r_valid   <= 1'b0;
                             m_pcim_rready <= 1'b1;
                             r_state       <= R_DRAIN;
                         end
@@ -174,6 +175,10 @@ module orcus_v2_pcim_dma_bridge #(
                 R_DRAIN: begin
                     if (m_pcim_rvalid && m_pcim_rready && m_pcim_rlast) begin
                         m_pcim_rready <= 1'b0;
+                        dma_r_data    <= r_beat_buf[r_lane_idx*32 +: 32];
+                        dma_r_last    <= (r_words_rem == 5'd1);
+                        dma_r_error   <= 1'b1;
+                        dma_r_valid   <= 1'b1;
                         r_state       <= R_UNPACK;
                     end
                 end

@@ -6029,3 +6029,28 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Meta, Apple, and Google outreach materials may be drafted for counsel review only. Do not attach or imply a USPTO receipt or live F2 telemetry until each exists and is cleared for disclosure. No external email was sent.
 
 > **Status: EGS-0193 APPENDED TO BOTH BRANCHES WITH IDENTICAL TEXT AND TIMESTAMP; PATH 3 OBJECTIVES PRESERVED; PR #64 MERGE-READINESS BLOCKED BY BRANCH DIVERGENCE AND UNVERIFIED HARDWARE GATES.**
+
+
+> **EGS-0194 — PINNED AWS F2 SMALL SHELL RTL HANDSHAKE TEST ADDED (2026-12-25 5:11:00 PM CST):** Added a focused F2 Small Shell integration verification artifact on `research/orcus-m11-e8k-implementation`. This checkpoint records RTL source and testbench preparation only; it does not claim an Icarus pass, Vivado result, AFI, or live F2 execution.
+
+> **1. Pinned interface and top-level integration:**
+> - Confirmed the pinned `aws/aws-fpga` commit `c0671419010779e0ebcc136987ba2c8fd167b063`, Small Shell version `0x10212415`, and the official `hdk/common/shell_stable/design/interfaces/cl_ports.vh` / `unused_ddr_template.inc` paths.
+> - Updated `orcus/rtl/v2/cl_orcus_v2.sv` to identify the exact HDK commit and consistently use the Shell-synchronous active-low `rst_main_n_sync` for OCL, core, bridge, and interrupt reset logic.
+> - Preserved the OCL AXI-Lite BAR0 register aperture and the real `orcus_v2_aws_f2_cl` → `orcus_v2_top` → `orcus_v2_dma_engine` integration.
+> - Preserved the 32-bit DMA to 512-bit PCIM bridge and explicit Shell PCIM AW/W/B and AR/R signal mapping. PCIM attributes not driven by the bridge remain tied to documented benign values.
+> - Preserved the CL_TEMPLATE FLR behavior: `cl_sh_flr_done` is continuously asserted because this Small Shell template does not implement FLR processing.
+> - Unused inbound DMA_PCIS and SDA responses remain inactive/zero; HBM monitor outputs remain zero; DDR uses the official `unused_ddr_template.inc` with `DDR_PRESENT=0`, no invented HBM/DDR datapath.
+
+> **2. Icarus testbench added:**
+> - Added `tests/test_cl_orcus_v2_shell.py`. It requires `AWS_FPGA_HDK_DIR` to point to the exact pinned HDK checkout and uses Icarus `iverilog` / `vvp`.
+> - The generated testbench checks synchronous reset behavior, OCL BAR0 STATUS read and CLEAR write handshakes, the CL_TEMPLATE FLR-done response, and a real core DMA request path through `orcus_v2_pcim_dma_bridge` to the Shell PCIM interface.
+> - The write-side check verifies 32-bit DMA lane packing into the 512-bit PCIM data bus and matching byte strobes. The simulation includes a bounded watchdog.
+> - The test intentionally elaborates the actual ORCUS v2 RTL hierarchy; the unused vendor `sh_ddr` implementation is ignored by Icarus because the official include ties its AXI interface off.
+
+> **3. Evidence and blockers:**
+> - Source artifacts: top update commit `a8996fb4dccb115c41a24666fede497dfd23df16`; testbench latest commit `a3c029b91697293c76cd92e80d903a1cfc668532`.
+> - **Icarus execution NOT RUN:** `iverilog` and `vvp` are not installed in the current execution environment. Therefore Python test syntax, Icarus elaboration, and handshake simulation have not been independently executed here. The requested sub-second wall-clock target is not yet measured.
+> - No Vivado synthesis/implementation, AFI generation/loading, AWS F2 runtime, physical measurement, or performance/power result is claimed.
+> - PR #64 remains OPEN / Draft / unmerged and GitHub currently reports `mergeable=false`. No merge, rebase, force-push, history rewrite, Actions retry, or paid cloud spend occurred. PR #50 remains untouched. NEM remains isolated. Ceres was not accessed or inspected.
+
+> **Status: F2 SMALL SHELL TOP RESET/PINNING UPDATE AND Icarus HANDSHAKE TEST SOURCE ADDED; SIMULATION AND ALL HARDWARE VALIDATION REMAIN PENDING.**

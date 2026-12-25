@@ -36,22 +36,6 @@ module cl_orcus_v2 #(
     localparam [31:0] REG_DESC_BASE    = 32'h0000_0100;
 
     // ------------------------------------------------------------------------
-    // Shell identity, status, clock/reset, and unused output interfaces.
-    // ------------------------------------------------------------------------
-    assign cl_sh_flr_done     = 1'b1; // F2 currently does not support FLR.
-    assign cl_sh_status0      = {19'd0, irq_pending_q, irq_wait_ack_q,
-                                 debug_state, fault_valid, host_error_sticky_q,
-                                 host_error, desc_valid_q, init_valid_q,
-                                 desc_ready, init_ready};
-    assign cl_sh_status1      = completion_q[31:0];
-    assign cl_sh_status2      = completion_q[63:32];
-    assign cl_sh_id0          = EGS_CL_SH_ID0;
-    assign cl_sh_id1          = EGS_CL_SH_ID1;
-    assign cl_sh_status_vled = {8'd0, debug_state, fault_code};
-    assign cl_sh_dma_wr_full = 1'b0;
-    assign cl_sh_dma_rd_full = 1'b0;
-
-    // ------------------------------------------------------------------------
     // AXI-Lite OCL BAR0 control aperture.
     //
     // Register map (32-bit, word-aligned):
@@ -119,6 +103,23 @@ module cl_orcus_v2 #(
     wire [63:0] forbidden_intermediate_bytes;
     wire [63:0] forbidden_kv_bytes;
     wire traffic_counter_overflow;
+
+    // ------------------------------------------------------------------------
+    // Shell identity, status, clock/reset, and unused output interfaces.
+    // ------------------------------------------------------------------------
+    assign cl_sh_flr_done     = 1'b1; // F2 currently does not support FLR.
+    assign cl_sh_status0      = {19'd0, irq_pending_q, irq_wait_ack_q,
+                                 debug_state, fault_valid, host_error_sticky_q,
+                                 host_error, desc_valid_q, init_valid_q,
+                                 desc_ready, init_ready};
+    assign cl_sh_status1      = completion_q[31:0];
+    assign cl_sh_status2      = completion_q[63:32];
+    assign cl_sh_id0          = EGS_CL_SH_ID0;
+    assign cl_sh_id1          = EGS_CL_SH_ID1;
+    assign cl_sh_status_vled = {8'd0, debug_state, fault_code};
+    assign cl_sh_dma_wr_full = 1'b0;
+    assign cl_sh_dma_rd_full = 1'b0;
+
 
     assign cl_ocl_awready = !ocl_aw_pending_q && !ocl_bvalid_q;
     assign cl_ocl_wready  = !ocl_w_pending_q  && !ocl_bvalid_q;

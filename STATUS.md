@@ -5977,177 +5977,24 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > **Status: TIMESTAMP-SYNC CHECKPOINT PREPARED; TARGET-BRANCH VISIBILITY FOLLOWS MERGE OF THE CORRESPONDING DOCUMENTATION PRs.**
 
 
-> **EGS-0185 — SEED / KEYNOTE COMMERCIALIZATION PIVOT PACKAGE (2026-12-24 local):** Read the latest `main:STATUS.md` (base commit `e8ed15191795e855df8f16bcf2aba8d95dd66569`, blob `658ed360a5834ca8282dbb51d2316bc21640d10e`), the current-main Seed Technical Summary (blob `3898cd917bfe501b7cec2312aa89471d97507497`), the ORCUS branch Seed Summary (blob `c2219a4de17d04ccc3e8b217ef5b498e56d3bf43`), and the ORCUS branch Patent Disclosure Draft (blob `93933b779808010bd9a290c255e18111d27dc08c`). The patent disclosure draft is present on `research/orcus-m11-e8k-implementation` but absent from `main`; the branch copy is explicitly a draft for inventor / patent-counsel review and is not a filed application. The branch Seed Summary is older (EGS-0144); the current-main EGS-0176 Seed Summary was used as the primary current evidence reference.
+> **EGS-0191 — DECEMBER 25 STATUS CLEANUP AND REPOSITORY CHECKPOINT (2026-12-25 1:12:13 PM CST):** At the founder's direction, performed a narrow cleanup of the prior-day status append batch. The details of the removed material are not reproduced in this entry.
 
-> **1. Strategic execution direction:** Founder requested a pause to all Fulmen development and an EGS focus shift toward fundraising readiness, CEO communication, recruiting senior hardware leadership, and customer/investor preparation. This is a strategy and documentation session only. Do not ask the founder to continue personal SystemVerilog debugging or FPGA-build execution as the default next step; any future technical implementation should be assigned to qualified engineering owners and remain gated by reviewable evidence.
+> **1. STATUS cleanup and preservation:**
+> - Removed EGS-0185 through EGS-0190 from `main:STATUS.md`.
+> - Removed EGS-0190 from `research/orcus-m11-e8k-implementation:STATUS.md`.
+> - Preserved all earlier status history, including all prior engineering records and branch-specific ORCUS entries. No other status entry was intentionally edited or removed.
+> - Appended this EGS-0191 checkpoint with the identical timestamp and identical entry text to both STATUS.md files. The two files retain their separate historical content; only this new checkpoint is synchronized.
 
-> **2. Three session deliverables generated (downloaded separately in the conversation; not yet committed as full repository files):**
-> - `EGS_8_Slide_Seed_Pitch_Copy.md`: eight-slide investor narrative, speaker notes, visual direction, evidence labels, and internal ownership math.
-> - `EGS_Studio_Keynote_Visualizer_HUD.html`: single-file offline HTML/CSS/JS visualizer. Local HTML parsing and Node JavaScript syntax checks passed; no external scripts or stylesheets are required.
-> - `EGS_20_Target_VC_Outreach_Legal_Patent_Checklist.md`: 20 VC thesis-fit targets, tailored cold email/DM/follow-up, counsel-led three-step Delaware C-Corp / dual-class / provisional patent checklist, and simplified ownership arithmetic.
-> - Durable repository index: `docs/fundraising/EGS-0185_SESSION_DELIVERABLE_INDEX.md` (this branch).
+> **2. Repository and pull-request verification:**
+> - PR #76 remains CLOSED / MERGED at `cd81e878e8b1cf2afb4db6b713266f3ee57b6358`.
+> - PR #64 remains OPEN / Draft / unmerged. Its source branch receives only the documentation-only STATUS.md update recorded here; no RTL or test files are changed.
+> - PR #50 remains OPEN / Draft / unmerged and is not modified.
+> - The PR state above is a repository record, not authorization to merge either open PR.
 
-> **3. Evidence and claims boundaries applied:**
-> - EGS-0184 is a synchronized timestamp checkpoint only; it does not record a new simulation, synthesis, or local CI result.
-> - EGS-0183 records the founder-reported local command `bash scripts/run_local_ci.sh` at source commit `6f4c598aa44779c2d5787a3f41950e0d4b79cdc5` as 19 PASS / 0 FAIL, elapsed 279 seconds in the older receipt, and the standalone PCIM 32-to-512-bit bridge Icarus marker `PASS_PCIM_BRIDGE_32_TO_512` as 1 test / 0.052 seconds / OK. These are explicitly founder-reported and were not independently rerun in this session.
-> - The current PR #64 head is `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`; GitHub ORCUS validation Run `51260705989` completed `failure` (created 2026-12-23T05:55:29Z). Do not state latest CI is green.
-> - Historical M1–M9 implementation evidence remains classed by its underlying method: pre-layout library mapping estimates, ECP5 place-and-route results, same-testbench transaction/cycle counts, and M6–M8 software/RTL simulation. None is application tokens/sec or measured silicon efficiency.
-> - The four-bank organization is an 8,192-byte logical map: Bank 0 specifies 576 B weights, Bank 1 specifies 1,024 B working area, Banks 2 and 3 provide 2,048 B each for K and V; the M10.5 model / M11 logical contract indicates 4,096 B K+V at sequence 256 and 0 B **modeled** KV spill. This is not a physical SRAM, integrated RTL, or live-runtime proof.
-> - No AWS account/F2 run, Vivado synthesis/implementation, AFI, live FPGA inference, measured application throughput/latency/power, ASIC PPA, patent filing, patent-pending status, customer LOI, Delaware incorporation, SAFE, funds raised, signed offers, or completed hires is claimed. The reported ULX3S-85F M11.6 resource use is 125,518 / 83,640 TRELLIS_COMB (150%); no legal placement, route, bitstream, or live board inference is established. The ~89% vector-area figure remains excluded pending a reproducible report.
+> **3. Scope and preservation controls:**
+> - This checkpoint changes only `STATUS.md` on `main` and `research/orcus-m11-e8k-implementation`.
+> - No source code, RTL, tests, compiler files, benchmarks, or hardware configuration files were changed.
+> - NEM remains isolated. Ceres was not accessed or inspected. No force-push, rebase, history rewrite, Actions retry, paid cloud spend, or merge of PR #64 / PR #50 occurred.
+> - No account sign-in, account creation, investor communication, external transmission, or other third-party contact is claimed by this repository update.
 
-> **4. Financing and legal boundaries:** The $5M–$12M Q1 2027 Seed / rolling SAFE, 85%+ founder economic ownership, 10:1 voting, and 2–3 senior DFW/Austin ASIC architect hires remain founder objectives, not achieved or guaranteed outcomes. The materials treat ownership and control separately, show only simplified dilution illustrations, and require startup / securities / patent counsel to address the founder's legal capacity and any required parent/guardian or authorized-adult participation. No investor contact or solicitation occurred. No public fundraising CTA is authorized by this entry. The keynote video must not be treated as a public securities solicitation unless securities counsel selects and approves the applicable exemption and communication controls.
-
-> **5. Preservation / repository state:** The ORCUS research branch remains `research/orcus-m11-e8k-implementation` at `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`; no RTL, tests, source code, or branch state was changed. PR #64 remains OPEN / Draft / unmerged; PR #50 remains untouched. NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected. No force-push, rebase, or history rewrite occurred; PRs #64 and #50 were not merged. The EGS-0185 documentation-only status/index update is carried by PR #74. No Actions retry, paid cloud spend, investor outreach, patent filing, or incorporation occurred.
-
-> **Status: COMMERCIALIZATION / FUNDRAISING PREPARATION PACKAGE GENERATED; TECHNICAL SOURCE FROZEN; COUNSEL, CUSTOMER, INDEPENDENT VALIDATION, AND FINANCING GATES REMAIN OPEN.**
-
-> **EGS-0186 — EDGE SILICON IP + COMPILER COMMERCIAL POSITIONING PACKAGE (2026-12-24 local):** Read latest `main:STATUS.md` (starting main commit `e749191ce0dbe4c8af8a9bb52b3848b87ca8cced`, blob `3cea67ab2adb017bd3c1d6e2dd4e6987d936229c`) and `docs/fundraising/EGS-0185_SESSION_DELIVERABLE_INDEX.md` (blob `6343b0ec4183d35ba0a569981f9da32b4435e4bc`) before repository actions. The EGS-0185 HUD was locally inspected and its SHA-256 recorded as `34c20784a0bd34ba66d43b3c924b1e8cf6f41612bfd2b082ec98cfdfee4286d5`; it was not changed. This session is documentation and commercial-positioning work only.
-
-> **1. Strategic commercial positioning — target, not present product capability:**
-> - Reposition EGS toward **edge-inference silicon IP and compiler infrastructure** for chipmakers serving robotics / industrial automation, wearables, and secure or defense-adjacent edge electronics.
-> - Defense-adjacent use cases in this package are limited to non-weaponized sensing, secure communications, logistics, and inspection. No weapons, targeting, or autonomous-engagement application is included.
-> - Proposed future package: ORCUS signed-INT4 inference IP plus a Python-based compiler / SDK, with an upfront per-program license or NRE fee plus per-chip royalties. This is a business-model hypothesis, not a current commercial license, delivered drop-in IP, customer quote, or revenue stream.
-> - The founder's $2M–$20M upfront-license ambition and 90%+ gross-margin ambition are **unvalidated internal targets**, not underwritten pricing, proven gross margins, customer commitments, or forecasts. Do not imply ARM/Ceva-equivalent maturity or economics.
-> - Do not call ORCUS a qualified drop-in / production-ready IP block, and do not describe a complete Python-to-RTL compiler SDK as commercially validated. M6–M8 materials describe model preparation, quantized packing, command generation, memory planning, and RTL-simulation support; full productization, interfaces, integration collateral, and qualification remain open.
-
-> **2. Preserved technical evidence and explicit evidence classes:**
-> - ORCUS research branch remains `research/orcus-m11-e8k-implementation` at `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`; PR #64 head is unchanged.
-> - The `bash scripts/run_local_ci.sh` receipt remains **founder-reported** at source commit `6f4c598aa44779c2d5787a3f41950e0d4b79cdc5`: 19 PASS / 0 FAIL in 279 seconds. The standalone PCIM 32-to-512-bit bridge Icarus receipt remains **founder-reported**: 1 test / 0.052 seconds / marker `PASS_PCIM_BRIDGE_32_TO_512`. Neither receipt was independently rerun in EGS-0186.
-> - Latest PR #64 workflow evidence remains failure: Run `51260705989` on head `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`. No latest-green CI claim is made.
-> - Four-bank organization is an 8,192-byte **logical** map: Bank 0 specifies 576 B weights, Bank 1 specifies 1,024 B working allocation, and Banks 2 / 3 specify 2,048 B each for K / V; specified allocation totals 5,696 B. At sequence 256, K+V is 4,096 B under the 16 B/token representation, with 0 B **modeled** KV spill. This is a contract / Python-model result, not physical SRAM mapping, integrated hardware behavior, or live inference.
-> - Historical M1–M9 receipts remain labeled by their actual methods: pre-layout library estimates, ECP5 place-and-route results, same-testbench transaction/cycle counts, and software/RTL simulation. They are not measured edge-product battery life, watts, tokens/sec, latency, power, or silicon performance.
-> - No AWS F2 synthesis/implementation, AFI, live FPGA inference, measured edge power/latency/throughput, silicon PPA, patent filing, customer LOI, license revenue, company formation, SAFE, funds raised, signed offers, or completed hires is claimed.
-
-> **3. Three updated founder-facing assets generated (conversation downloads; hashes recorded in the EGS-0186 index):**
-> - `EGS_45_Second_Loom_Voiceover_Edge_IP.md`: 88 spoken words, four time-coded screen directions, and a sequence demonstration using the existing HUD from SEQ 10 to 64 to 256.
-> - `EGS_8_Slide_Seed_Pitch_Copy_EDGE_IP_Updated.md`: rewrites Slides 1–3 around edge silicon IP + compiler licensing. Slides 4–8 are preserved byte-for-byte from the EGS-0185 deck.
-> - `EGS_4_Sentence_Investor_Intro_Templates_Edge_IP.md`: six four-sentence email / DM templates for robotics and industrial edge, non-weaponized defense-adjacent edge, and semiconductor / AI-infrastructure partners drawn from the existing 20-target list.
-> - The original `EGS_Studio_Keynote_Visualizer_HUD.html` was not edited, regenerated, or repackaged; its unchanged SHA-256 is `34c20784a0bd34ba66d43b3c924b1e8cf6f41612bfd2b082ec98cfdfee4286d5`.
-> - Document-only checks: Slides 4–8 exact substring equality against prior EGS-0185 deck; HUD digest unchanged; all six outreach message bodies contain exactly four sentences; voiceover contains 88 spoken words. No RTL, compiler, FPGA, performance, or CI test was run.
-
-> **4. Securities and legal communication boundary:**
-> - The outreach drafts are informational 15-minute meeting requests and omit round size, SAFE terms, valuation, or an investment ask. That wording does **not** establish Rule 506(b) compliance. SEC guidance says Rule 506(b) prohibits general solicitation and whether a communication is a solicitation is fact-specific; securities counsel must approve the contact strategy and communications before use. Do not mass-send the templates or publish a fundraising CTA under a presumed 506(b) path.
-> - No investor outreach, solicitation, patent filing, incorporation, SAFE issuance, hiring commitment, or financing action occurred. No “patent-pending” language is used; patent status remains subject to qualified counsel and actual filing.
-
-> **5. Repository index and preservation / project controls:**
-> - Added `docs/fundraising/EGS-0186_EDGE_IP_PIVOT_DELIVERABLE_INDEX.md` with asset names, SHA-256 digests, evidence labels, legal caveats, and checks.
-> - No RTL, tests, compiler code, benchmark code, or ORCUS source files were modified; the research branch and source SHA remain unchanged.
-> - PR #64 remains OPEN / Draft / unmerged; PR #50 remains untouched. NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected. Fulmen development remains paused.
-> - No force-push, rebase, history rewrite, merge of PR #64 or #50, Actions retry, paid cloud spend, or project boundary change occurred.
-> - The documentation-only EGS-0186 index and status entry are proposed through a dedicated branch / PR; no core-code branch is involved.
-
-> **Status: EDGE-IP COMMERCIAL POSITIONING MATERIALS GENERATED; HUD AND TECHNICAL SOURCE PRESERVED; COUNSEL, CUSTOMER, PRODUCTIZATION, INDEPENDENT VALIDATION, AND FINANCING GATES REMAIN OPEN.**
-
-> **EGS-0187 — CIVILIAN SEMICONDUCTOR / ROBOTICS SEED TARGET AND OUTREACH PACKAGE (2026-12-24 local):** Read the current mainline `STATUS.md` (main commit `80f5c4061af6761fa5b5aab0286432805cd7323a`, STATUS blob `61320394131e904c6bf3599d273ea73233b0bc0f`), the requested EGS-0185 deliverable index (blob `6343b0ec4183d35ba0a569981f9da32b4435e4bc`), and the current EGS-0186 deliverable index (blob `89fd86d8c42b6a347027b15558447b19b5cc33b0`) before creating this package. This is a research and drafting session only.
-
-> **1. Sector and technical claim controls:**
-> - Sector focus is limited to civilian edge AI, industrial robotics, factory automation, smart wearables, medical devices, and semiconductor/compiler infrastructure. No defense, weapons, targeting, or military use cases are included.
-> - The exact technical statement used in all 20 email drafts is: “ORCUS is an in-development signed-INT4 inference architecture with a four-bank, 8-KiB logical memory map; its documented sequence-256 model fits the specified 4-KiB KV working set without modeled KV spill.”
-> - The 8-KiB map is logical, not proof of physical SRAM. The sequence-256 result is a documented logical/Python-model result, not live hardware evidence.
-> - The 19 PASS / 0 FAIL local CI and standalone PCIM bridge test remain founder-reported receipts. No technical test or CI run was executed in EGS-0187. Latest recorded PR #64 workflow Run `51260705989` remains failure on head `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`.
-> - No sub-milliwatt power, live FPGA/silicon throughput, silicon PPA, patent filing, qualified production IP, customer revenue, or completed compiler SDK is claimed.
-
-> **2. Financing model and target list:**
-> - Founder target remains a $5M–$6M Seed with a target $35M–$40M+ post-money valuation and approximately 85%+ existing-holder ownership before option-pool expansion.
-> - Arithmetic checked: $5M on $35M post-money leaves 85.71% for existing holders before pool; $6M on $40M leaves 85.00%; $6M on $35M leaves 82.86%. The last pairing does not meet the 85% objective.
-> - Added `docs/fundraising/EGS-0187_CIVILIAN_SEED_TARGETS_OUTREACH.md`: 20 named civilian semiconductor / robotics / AI-infrastructure fund targets, named partners, verified public contact routes, disclosed check-size data where published, proposed EGS asks, thesis matches, and 20 customized four-sentence introductory emails.
-> - The list distinguishes public check-size disclosures from EGS's proposed individual asks; no unreported fund check size is represented as a published fact. All 20 email bodies were programmatically checked to have exactly four body sentences and to include the exact technical statement above.
-> - The asks are alternative syndicate targets, not 20 simultaneous commitments. The plan is one lead plus a small number of co-investors/strategic participants.
-
-> **3. Securities and outreach boundary:**
-> - The drafts request introductory meetings and do not state SAFE terms, valuation, round size, or a specific investment commitment in the email body. The target check asks remain internal planning information in the diligence table.
-> - A cold email carrying an investor deck may still constitute general solicitation depending on context. Securities counsel must approve the communication channel and attachments before use under a Rule 506(b) plan. Do not mass-send or publish a fundraising CTA under a presumed 506(b) path.
-> - No investor was contacted, no email was sent, and no SAFE, financing, incorporation, patent filing, or hiring action occurred.
-
-> **4. Preservation / project controls:**
-> - ORCUS source branch remains `research/orcus-m11-e8k-implementation` at `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`; no RTL, tests, compiler code, benchmark code, or source branch was changed.
-> - PR #64 remains OPEN / Draft / unmerged. PR #50 remains untouched.
-> - NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected. Fulmen development remains paused.
-> - EGS-0187 is documentation/research only. No force-push, rebase, history rewrite, protected-PR merge, Actions retry, paid cloud spend, or project boundary change occurred.
-
-> **Status: 20-FUND CIVILIAN SEED TARGET AND INTRODUCTORY OUTREACH PACKAGE DRAFTED AND CHECKED; TECHNICAL SOURCE AND PROJECT BOUNDARIES PRESERVED; SECURITIES-COUNSEL, CUSTOMER-VALIDATION, PRODUCTIZATION, AND FINANCING GATES REMAIN OPEN.**
-
-> **EGS-0188 — PROTON MAIL FOUNDER OUTREACH EXECUTION PLAN (2026-12-24 local; shared status timestamp):** Re-read current `main:STATUS.md`, `research/orcus-m11-e8k-implementation:STATUS.md`, and Draft PR #76 before recording this plan. Current main baseline is `80f5c4061af6761fa5b5aab0286432805cd7323a`; main STATUS blob is `61320394131e904c6bf3599d273ea73233b0bc0f`. ORCUS branch STATUS blob is `60f6ae027f5099940f367b5830dd62876fd8b813`. Main's latest status entry is EGS-0186 dated `2026-12-24 local`; the ORCUS branch's latest status entry is EGS-0184 dated `2026-12-22 11:54 PM CST`. The status timestamps are NOT currently aligned.
-
-> **1. PR #76 dependency / update order:** Draft PR #76 is OPEN / Draft / unmerged, base `main` at `80f5c4061af6761fa5b5aab0286432805cd7323a`, head `149b50a979ad9e3bd83eaf6ef3c5ef78ac6c86b0`, and GitHub reports mergeable=true. It carries EGS-0187 plus `docs/fundraising/EGS-0187_CIVILIAN_SEED_TARGETS_OUTREACH.md`; EGS-0187 is not yet in main. The EGS-0188 append is staged on this PR head so the mainline record can be merged in one append-only update rather than creating a competing end-of-file append on main while PR #76 is open. **PR #76 has NOT been merged**; do not claim EGS-0188 is already on main. After an explicit merge of PR #76, verify main's exact latest EGS-0188 timestamp and synchronize the ORCUS branch if required.
-
-> **2. Immediate next founder execution plan — Proton Mail / technical introductions:** The founder's next planned action is to create a dedicated founder-owned Proton Mail account using an `@proton.me` address, then prepare individual technical introduction emails to the 20 civilian semiconductor / robotics / AI-infrastructure contacts recorded in EGS-0187. The email package is intended to include the 45-second EGS Studio HUD Loom link and the exact verified ORCUS technical statement. **Do not attach the 8-slide fundraising deck until securities counsel has approved the applicable Rule 506(b) communications plan in writing.** Counsel must also confirm whether the technical email plus Loom itself is permissible under the selected exemption before any outbound investor email is sent. No account has been created, no email has been sent, and no investor contact has occurred in this session.
-
-> **3. Date correction:** The founder specified “Friday, December 26, 2026.” Calendar verification shows **December 26, 2026 is Saturday**; Friday is December 25, 2026. This plan preserves the requested calendar date, **Saturday, December 26, 2026**, as the intended start date unless the founder changes it. Do not silently label December 26 as Friday.
-
-> **4. Evidence / preservation:** No new engineering or benchmark evidence is created by this plan. The founder-reported 19 PASS / 0 FAIL local regression and standalone `PASS_PCIM_BRIDGE_32_TO_512` result remain founder-reported, not independently rerun. The latest recorded PR #64 workflow Run `51260705989` remains failure on PR #64 head `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`. The exact ORCUS statement remains: “ORCUS is an in-development signed-INT4 inference architecture with a four-bank, 8-KiB logical memory map; its documented sequence-256 model fits the specified 4-KiB KV working set without modeled KV spill.”
-
-> **5. Boundaries:** No RTL, tests, compiler code, benchmark code, PR #64, or PR #50 changes. NEM remains isolated. Ceres remains untouched and was not accessed or inspected. Fulmen development remains paused. No investor email, deck, Loom, public fundraising CTA, patent filing, incorporation, SAFE, hiring commitment, paid spend, Actions retry, force-push, rebase, or history rewrite occurred.
-
-> **Status: OUTBOUND TECHNICAL-INTRODUCTION PLAN RECORDED; PR #76 MERGE IS THE MAINLINE DEPENDENCY; PROTON ACCOUNT AND COUNSEL-APPROVED COMMUNICATIONS NOT YET EXECUTED.**
-
-
-
-> **EGS-0189 — PR #76 MERGE RECEIPT AND OUTREACH RESUME CONTROL (2026-12-24 local):** Re-read the latest `main:STATUS.md` before this append. Starting main HEAD was `cd81e878e8b1cf2afb4db6b713266f3ee57b6358`; starting `STATUS.md` blob was `28272abed9ebc58b6e72d66a1ffb31e183201ced`. This entry is append-only and supersedes the pre-merge operational statements in EGS-0188; EGS-0188 remains intact as the historical record of what was known when it was written.
-
-> **1. PR #76 officially merged:**
-> - Pull request: [bio-ctrl/EGS #76](https://github.com/bio-ctrl/EGS/pull/76) — `EGS-0187: civilian seed targets and investor intro drafts`.
-> - GitHub confirms PR #76 is CLOSED / MERGED. Merge commit: `cd81e878e8b1cf2afb4db6b713266f3ee57b6358`.
-> - Merged head: `7895ce56fbeab316184c8b187fcf1656a4a5339e`; prior main parent: `80f5c4061af6761fa5b5aab0286432805cd7323a`.
-> - `EGS-0187`, `EGS-0188`, and `docs/fundraising/EGS-0187_CIVILIAN_SEED_TARGETS_OUTREACH.md` are now on `main`. The target document was re-fetched from main and its blob remains `7273aa319eb5c36e334b47e2036351fe2d655692`.
-> - The PR head's recorded GitHub checks were 8 failures and 2 skipped. The merge succeeded with GitHub reporting mergeable=true. No workflow was retried, and no claim is made that CI passed. These check results should be diagnosed separately before relying on them as engineering evidence.
-> - The pre-merge statements in EGS-0188 saying PR #76 was open/unmerged and EGS-0187 was not on main are superseded by this EGS-0189 receipt. Their original wording is preserved for historical traceability.
-
-> **2. Proton Mail / civilian-introduction workflow — planned, not executed:**
-> - The next founder workstream remains preparation for a dedicated founder-owned `@proton.me` mailbox, a 45-second EGS Studio HUD Loom walkthrough, a written securities-counsel approval check, and 20 individualized civilian semiconductor / robotics / AI-infrastructure partner introductions using the EGS-0187 target package.
-> - Intended start date remains **Saturday, December 26, 2026**. December 26, 2026 is Saturday; Friday is December 25, 2026.
-> - No Proton account has been created, no Loom has been recorded or sent as part of this execution, no counsel approval has been received or verified here, and no investor email or other investor contact has occurred.
-> - Preserve the exact EGS-0187 technical statement and all evidence labels. The eight-slide deck remains withheld unless and until securities counsel provides written approval for the applicable communications plan.
-
-> **3. Securities, account, and external-contact gates:**
-> - At the resume trigger, check for actual written counsel approval covering the specific email wording, Loom link, recipients, channel, and attachments. Do not infer approval from silence, draft language, or a meeting request.
-> - If written counsel approval is absent or incomplete, continue only with internal preparation: account-setup guidance, private Loom script/rehearsal, counsel-review checklist, and the 20 individualized email drafts. Do not send emails, publish the Loom, attach the deck, or contact any investor.
-> - Even after counsel approval, transmitting investor communications is a separate external action and requires a fresh, explicit authorization at that time. Do not automatically send or mass-mail the 20 contacts from a resume phrase.
-> - Account credentials, recovery codes, and authentication secrets must remain private; never request or record them in `STATUS.md`.
-> - Keep the outreach strictly within the documented civilian sectors. Do not add defense, weapons, targeting, or military applications.
-
-> **4. Repository and project boundaries:**
-> - This execution changed only `main:STATUS.md`. No edits were made to PR #64, PR #50, the ORCUS research branch, NEM, Ceres, or Fulmen.
-> - PR #64 and PR #50 remain protected from changes in this task. Do not write to either PR's branch, alter their history, retry Actions, or merge them.
-> - NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected. Fulmen remains paused.
-> - No investor communication, account creation, paid spend, Actions retry, RTL edit, source-code edit, force-push, rebase, or history rewrite occurred.
-
-> **5. Permanent resume rule — apply at the next trigger only:**
-> - When the founder's next message is **“hey”** or **“let's start today”** (case-insensitive; curly-apostrophe spelling is equivalent), immediately fetch and read the latest `STATUS.md` from `main` before any EGS repository action. Do not ask the founder to repeat the project context already recorded here.
-> - Then resume the December 26, 2026 Proton Mail / HUD Loom / counsel-check / 20-civilian-introduction workstream from the latest recorded state: help establish the founder-owned `@proton.me` mailbox without handling or recording secrets; prepare and rehearse the 45-second HUD Loom walkthrough; verify whether the required written counsel approval exists; and prepare the 20 individualized partner emails from EGS-0187.
-> - Execute all internal preparation that is available and authorized without waiting for another context briefing. If the written counsel approval is missing, stop at the external-communications gate and keep the emails as drafts. Sending, publishing, or contacting partners still requires written counsel approval and a separate explicit send authorization at that time.
-> - Do not touch PR #64, PR #50, NEM, or Ceres. Keep PR #64's source branch unchanged unless the founder separately authorizes a documentation-only change to it.
-
-> **Status: PR #76 MERGE VERIFIED AND RECORDED ON MAIN; EGS-0187 / EGS-0188 MAINLINE RECORDS CONFIRMED; PROTON / HUD / COUNSEL / OUTREACH WORKSTREAM QUEUED FOR THE NEXT RESUME TRIGGER, WITH EXTERNAL CONTACT GATED.**
-
-
-> **EGS-0190 — INDEPENDENT SEED FINANCING MECHANICS AND 7–14 DAY PARTNER-BLITZ PLAN (2026-12-24 10:51:22 PM CST):** This is a founder-directed financing target and execution plan, not a report that a financing, legal entity, SAFE, or investor campaign has closed or been completed. It supersedes no prior evidence record and must be read with the counsel, legal-capacity, securities, and investor-contact gates below.
-
-> **1. Independent financing target and proposed terms:**
-> - Target a **7–14 calendar-day direct partner outreach window**, intended to begin **Saturday, December 26, 2026**, focused exclusively on the 20 civilian semiconductor / robotics / AI-infrastructure partners documented in `docs/fundraising/EGS-0187_CIVILIAN_SEED_TARGETS_OUTREACH.md`. This is a planned campaign window; no outbound campaign is represented as launched by this entry.
-> - Financing objective: **$5M–$6M Seed**, targeting a **$35M–$40M+ post-money valuation cap** on a proposed post-money SAFE, subject to a credible lead, investor diligence, final terms, and counsel approval.
-> - Ownership objective: approximately **85%+ founder / existing-holder ownership immediately after the proposed financing and before any new option-pool dilution**. This is a target, not a guaranteed outcome. Fully diluted capitalization, SAFE conversion, option-pool sizing, other securities, and all closing instruments must be modeled by qualified counsel and the company's finance advisers before offering terms.
-> - Governance objective: **10:1 Class B super-voting control**, subject to Delaware corporate counsel's review of the charter, class rights, investor rights, fiduciary duties, and the final capitalization structure. This is not currently implemented or promised to investors.
-> - Independence decision: EGS intends to pursue the financing independently. **No application to, participation in, or dependency on Y Combinator is planned.** No Y Combinator affiliation, endorsement, or relationship is claimed.
-> - Intended instrument / execution workflow: a counsel-selected, industry-standard **post-money SAFE form**, finalized for the actual issuer and financing, with digital signing and closing administration through **DocuSign and/or Clerky** only if startup and securities counsel approve the chosen documents and workflow. These are proposed tools, not evidence that documents have been generated, circulated, signed, or funded.
-> - Entity prerequisite: first obtain qualified startup / Delaware corporate and securities counsel, form the Delaware C-Corporation, confirm IP ownership and capitalization, and obtain all required founder, parent/guardian, and other legally authorized signatures. Counsel must determine legal capacity and the exact role and sufficiency of any parent/guardian participation; do not assume a co-signature alone resolves those questions.
-
-> **2. Mandatory legal and external-communications gates:**
-> - No SAFE is to be issued, offered, circulated for signature, or accepted until the issuer exists, counsel has approved the final instrument and financing structure, and the required signatories and securities-law process have been confirmed.
-> - Before any partner email, Loom link, deck, public material, or financing terms are sent or published, obtain written securities-counsel approval covering the actual exemption, recipients, wording, medium, and attachments. The 8-slide deck remains withheld unless that approval expressly covers it.
-> - Preparation of the Proton Mail account, 45-second EGS Studio HUD Loom walkthrough, counsel-review packet, and 20 individualized civilian partner email drafts may proceed as internal preparation. **Sending, publishing, or contacting any investor remains a separate external action requiring a fresh, explicit founder authorization after the written counsel gate is satisfied.**
-> - Do not represent targets, valuation caps, ownership, voting control, check sizes, partner interest, or timing as agreed, committed, guaranteed, or closed. No investment commitment, subscription, SAFE execution, funds raised, investor contact, Delaware incorporation, or 10:1 share-class implementation is evidenced by this entry.
-
-> **3. Technical and sector claim controls:**
-> - Keep all outreach within the civilian sectors already defined in EGS-0187. Preserve the exact technical statement and its logical-model / evidence caveats from that document.
-> - No new RTL, compiler, synthesis, place-and-route, FPGA, silicon, power, throughput, or customer-validation evidence is created by this financing-plan update.
-> - The 45-second HUD Loom is a planned founder walkthrough, not a completed public demonstration or investor communication in this entry.
-
-> **4. Repository state and protected boundaries:**
-> - This EGS-0190 entry is to be appended verbatim, with this exact timestamp, to `main:STATUS.md` and `research/orcus-m11-e8k-implementation:STATUS.md`. The ORCUS branch contains 33 branch-specific historical EGS entries not present in main; preserve those records rather than replacing its entire file with main's different historical ledger. The two files therefore retain their branch-specific earlier histories but share this identical EGS-0190 checkpoint and timestamp.
-> - PR #76 is already merged into `main` at `cd81e878e8b1cf2afb4db6b713266f3ee57b6358`. PR #64 and PR #50 remain OPEN / Draft / unmerged. The documentation-only append to the ORCUS branch will advance PR #64's source-branch head; it must not change RTL, tests, or any other source file, and it does not merge PR #64.
-> - Do not modify PR #50. NEM remains isolated. Ceres remains strictly off-limits and must not be accessed or inspected. No force-push, rebase, history rewrite, Actions retry, paid cloud spend, or merge of PR #64 / PR #50 is authorized by this entry.
-
-> **5. Resume instruction:** When the founder next says `hey` on Saturday, December 26, 2026, first fetch and read the latest `main:STATUS.md`; then resume the internal Proton Mail (`@proton.me`) setup, prepare and rehearse the 45-second HUD Loom walkthrough, verify the written counsel-review status, and prepare the 20 individualized civilian partner emails from EGS-0187. Do not request a context recap. Proceed with authorized internal preparation; if counsel's written approval is missing, stop before sending, publishing, or contacting partners. Any external transmission still requires the separate explicit send authorization above.
-
-> **Status: INDEPENDENT $5M–$6M SEED / POST-MONEY SAFE TARGET AND 7–14 DAY CIVILIAN PARTNER-BLITZ PLAN RECORDED; ENTITY FORMATION, COUNSEL APPROVAL, DIGITAL DOCUMENT EXECUTION, INVESTOR CONTACT, AND FINANCING REMAIN NOT COMPLETED.**
+> **Status: DECEMBER 25 STATUS CLEANUP COMPLETE; EARLIER ENGINEERING HISTORY PRESERVED; EGS-0191 CHECKPOINT SYNCHRONIZED ON MAIN AND ORCUS RESEARCH BRANCH.**

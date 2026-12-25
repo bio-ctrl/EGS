@@ -117,8 +117,23 @@ module orcus_v2_pcim_dma_bridge #(
                         m_pcim_araddr  <= {{(C_PCIM_ADDR_WIDTH-62){1'b0}}, dma_ar_addr[61:6], 6'd0};
                         r_lane_idx     <= dma_ar_addr[5:2];
                         r_words_rem    <= dma_ar_burst_words;
-                        m_pcim_arvalid <= 1'b1;
-                        r_state        <= R_AR;
+                        if (dma_ar_burst_words >
+                            (5'd16 - {1'b0,dma_ar_addr[5:2]})) begin
+                            // Reject a malformed request that would cross the
+                            // 512-bit PCIM beat. Return error words locally so
+                            // no out-of-range variable part-select is evaluated.
+                            r_lane_idx     <= 4'd0;
+                            r_beat_buf     <= 512'd0;
+                            r_err_latch    <= 1'b1;
+                            dma_r_data     <= 32'd0;
+                            dma_r_last     <= (dma_ar_burst_words == 5'd1);
+                            dma_r_error    <= 1'b1;
+                            dma_r_valid    <= 1'b1;
+                            r_state        <= R_UNPACK;
+                        end else begin
+                            m_pcim_arvalid <= 1'b1;
+                            r_state        <= R_AR;
+                        end
                     end else begin
                         dma_ar_ready <= 1'b0;
                     end
@@ -135,10 +150,14 @@ module orcus_v2_pcim_dma_bridge #(
                     if (m_pcim_rvalid && m_pcim_rready) begin
                         m_pcim_rready <= 1'b0;
                         r_beat_buf    <= m_pcim_rdata;
-                        r_err_latch   <= (m_pcim_rresp != 2'b00);
+                        r_err_latch   <= (m_pcim_rresp != 2'b00) ||
+                                         (m_pcim_rid != {C_PCIM_ID_WIDTH{1'b0}}) ||
+                                         !m_pcim_rlast;
                         dma_r_data    <= m_pcim_rdata[r_lane_idx*32 +: 32];
                         dma_r_last    <= (r_words_rem == 5'd1);
-                        dma_r_error   <= (m_pcim_rresp != 2'b00);
+                        dma_r_error   <= (m_pcim_rresp != 2'b00) ||
+                                         (m_pcim_rid != {C_PCIM_ID_WIDTH{1'b0}}) ||
+                                         !m_pcim_rlast;
                         dma_r_valid   <= 1'b1;
                         r_state       <= R_UNPACK;
                     end
@@ -175,6 +194,7 @@ module orcus_v2_pcim_dma_bridge #(
     reg [4:0] w_words_rem;
     reg       aw_done;
     reg       w_done;
+    reg       w_span_invalid;
 
     always @(posedge clk) begin
         if (rst) begin
@@ -193,6 +213,7 @@ module orcus_v2_pcim_dma_bridge #(
             w_words_rem    <= 5'd0;
             aw_done        <= 1'b0;
             w_done         <= 1'b0;
+            w_span_invalid <= 1'b0;
         end else begin
             case (w_state)
                 W_IDLE: begin
@@ -203,6 +224,8 @@ module orcus_v2_pcim_dma_bridge #(
                         m_pcim_awaddr <= {{(C_PCIM_ADDR_WIDTH-62){1'b0}}, dma_aw_addr[61:6], 6'd0};
                         w_lane_idx    <= dma_aw_addr[5:2];
                         w_words_rem   <= dma_aw_burst_words;
+                        w_span_invalid <= (dma_aw_burst_words >
+                            (5'd16 - {1'b0,dma_aw_addr[5:2]}));
                         m_pcim_wdata  <= 512'd0;
                         m_pcim_wstrb  <= 64'd0;
                         dma_w_ready   <= 1'b0;
@@ -215,18 +238,32 @@ module orcus_v2_pcim_dma_bridge #(
                     dma_aw_ready <= 1'b0;
                     dma_w_ready  <= 1'b1;
                     if (dma_w_valid && dma_w_ready) begin
-                        m_pcim_wdata[w_lane_idx*32 +: 32] <= dma_w_data;
-                        m_pcim_wstrb[w_lane_idx*4  +: 4]  <= 4'hF;
-                        if (dma_w_last || (w_words_rem == 5'd1)) begin
-                            dma_w_ready    <= 1'b0;
-                            m_pcim_awvalid <= 1'b1;
-                            m_pcim_wvalid  <= 1'b1;
-                            aw_done        <= 1'b0;
-                            w_done         <= 1'b0;
-                            w_state        <= W_ISSUE;
+                        if (w_span_invalid) begin
+                            // Drain the malformed DMA write without issuing a
+                            // partial PCIM write to an adjacent 64-byte beat.
+                            if (dma_w_last || (w_words_rem == 5'd1)) begin
+                                dma_w_ready <= 1'b0;
+                                dma_b_error <= 1'b1;
+                                dma_b_valid <= 1'b1;
+                                w_state     <= W_RESP;
+                            end else begin
+                                w_lane_idx  <= w_lane_idx + 4'd1;
+                                w_words_rem <= w_words_rem - 5'd1;
+                            end
                         end else begin
-                            w_lane_idx  <= w_lane_idx + 4'd1;
-                            w_words_rem <= w_words_rem - 5'd1;
+                            m_pcim_wdata[w_lane_idx*32 +: 32] <= dma_w_data;
+                            m_pcim_wstrb[w_lane_idx*4  +: 4]  <= 4'hF;
+                            if (dma_w_last || (w_words_rem == 5'd1)) begin
+                                dma_w_ready    <= 1'b0;
+                                m_pcim_awvalid <= 1'b1;
+                                m_pcim_wvalid  <= 1'b1;
+                                aw_done        <= 1'b0;
+                                w_done         <= 1'b0;
+                                w_state        <= W_ISSUE;
+                            end else begin
+                                w_lane_idx  <= w_lane_idx + 4'd1;
+                                w_words_rem <= w_words_rem - 5'd1;
+                            end
                         end
                     end
                 end
@@ -248,7 +285,8 @@ module orcus_v2_pcim_dma_bridge #(
                 W_WAIT_B: begin
                     if (m_pcim_bvalid && m_pcim_bready) begin
                         m_pcim_bready <= 1'b0;
-                        dma_b_error   <= (m_pcim_bresp != 2'b00);
+                        dma_b_error   <= (m_pcim_bresp != 2'b00) ||
+                                         (m_pcim_bid != {C_PCIM_ID_WIDTH{1'b0}});
                         dma_b_valid   <= 1'b1;
                         w_state       <= W_RESP;
                     end

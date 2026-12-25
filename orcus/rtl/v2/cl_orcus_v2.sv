@@ -1,7 +1,7 @@
 // PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
 // AWS F2 Small Shell Custom Logic top, pinned to Small Shell 0x10212415.
-// HDK dependency: cl_ports.vh and unused_ddr_template.inc from the pinned
-// AWS aws-fpga HDK source. This module is an RTL integration top; it is not
+// HDK dependency: cl_ports.vh and unused_ddr_template.inc from aws/aws-fpga
+// commit c0671419010779e0ebcc136987ba2c8fd167b063 (Small Shell 0x10212415). This module is an RTL integration top; it is not
 // an AFI or a claim of Vivado implementation / live F2 operation.
 module cl_orcus_v2 #(
     // Values copied from the AWS CL_TEMPLATE development example.
@@ -13,7 +13,7 @@ module cl_orcus_v2 #(
 );
 
     // All Shell/CL interfaces in this HDK contract are synchronous to clk_main_a0.
-    wire rst_main_n_sync = rst_main_n;
+    wire rst_main_n_sync = rst_main_n; // Synchronous to clk_main_a0 per Shell contract.
 
     // The Small Shell design uses no external DDR in this first binding.
     // The official HDK include instantiates sh_ddr with DDR_PRESENT=0, connects
@@ -137,7 +137,7 @@ module cl_orcus_v2 #(
     wire [3:0] desc_write_index = (ocl_awaddr_q - REG_DESC_BASE) >> 2;
 
     always @(posedge clk_main_a0) begin
-        if (!rst_main_n) begin
+        if (!rst_main_n_sync) begin
             ocl_awaddr_q          <= 32'd0;
             ocl_wdata_q           <= 32'd0;
             ocl_wstrb_q           <= 4'd0;
@@ -302,7 +302,7 @@ module cl_orcus_v2 #(
 
     orcus_v2_aws_f2_cl u_orcus_boundary (
         .f2_clk(clk_main_a0),
-        .f2_resetn(rst_main_n),
+        .f2_resetn(rst_main_n_sync),
         .s_desc_valid(desc_valid_to_core),
         .s_desc_ready(desc_ready),
         .m_host_error(host_error),
@@ -362,7 +362,7 @@ module cl_orcus_v2 #(
         .C_PCIM_DATA_WIDTH(512)
     ) u_pcim_bridge (
         .clk(clk_main_a0),
-        .rst(!rst_main_n),
+        .rst(!rst_main_n_sync),
         .dma_ar_valid(dma_ar_valid),
         .dma_ar_ready(dma_ar_ready),
         .dma_ar_addr(dma_ar_addr),
@@ -452,7 +452,7 @@ module cl_orcus_v2 #(
     // Interrupts: pulse one AppPF vector and wait for Shell acknowledgement.
     // ------------------------------------------------------------------------
     always @(posedge clk_main_a0) begin
-        if (!rst_main_n) begin
+        if (!rst_main_n_sync) begin
             irq_pending_q       <= 1'b0;
             irq_wait_ack_q      <= 1'b0;
             fault_irq_seen_q    <= 1'b0;

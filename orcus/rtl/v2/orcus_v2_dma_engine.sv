@@ -75,13 +75,19 @@ module orcus_v2_dma_engine (
         input [15:0] words_left;
         reg [10:0] words_to_boundary;
         reg [10:0] candidate;
+        reg [4:0] words_to_beat_boundary;
         begin
             // Address is word aligned. A 4-KiB page contains 1,024 words.
+            // The F2 PCIM bridge issues one aligned 512-bit (16-word) beat
+            // per ORCUS sub-burst, so also stop at each 64-byte beat boundary.
             words_to_boundary = 11'd1024 - {1'b0,address[11:2]};
+            words_to_beat_boundary = 5'd16 - {1'b0,address[5:2]};
             candidate = words_left;
             if (candidate > 11'd16) candidate = 11'd16;
             if (candidate > words_to_boundary)
                 candidate = words_to_boundary;
+            if (candidate > {6'd0,words_to_beat_boundary})
+                candidate = {6'd0,words_to_beat_boundary};
             choose_burst = candidate[4:0];
         end
     endfunction

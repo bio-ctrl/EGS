@@ -264,9 +264,8 @@ module orcus_v2_pcim_dma_bridge_tb;
         @(posedge clk);
         @(negedge clk);
         pcim_rvalid = 1'b0;
-        if (dma_r_valid !== 1'b1 || dma_r_error !== 1'b1 ||
-            dma_r_data !== 32'h0000_1234)
-            $fatal(1, "missing RLAST was not surfaced as a DMA error");
+        if (dma_r_valid !== 1'b0)
+            $fatal(1, "DMA valid was exposed before malformed PCIM response drained");
 
         pcim_rdata = 512'h5678;
         pcim_rlast = 1'b1;
@@ -274,6 +273,9 @@ module orcus_v2_pcim_dma_bridge_tb;
         @(posedge clk);
         @(negedge clk);
         pcim_rvalid = 1'b0;
+        if (dma_r_valid !== 1'b1 || dma_r_error !== 1'b1 ||
+            dma_r_data !== 32'h0000_1234 || dma_r_last !== 1'b1)
+            $fatal(1, "missing RLAST was not surfaced after response drain");
         dma_r_ready = 1'b1;
         @(posedge clk);
         @(negedge clk);

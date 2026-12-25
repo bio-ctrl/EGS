@@ -6038,3 +6038,46 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 
 > **Status: EDGE-IP COMMERCIAL POSITIONING MATERIALS GENERATED; HUD AND TECHNICAL SOURCE PRESERVED; COUNSEL, CUSTOMER, PRODUCTIZATION, INDEPENDENT VALIDATION, AND FINANCING GATES REMAIN OPEN.**
 
+> **EGS-0187 — CIVILIAN SEMICONDUCTOR / ROBOTICS SEED TARGET AND OUTREACH PACKAGE (2026-12-24 local):** Read the current mainline `STATUS.md` (main commit `80f5c4061af6761fa5b5aab0286432805cd7323a`, STATUS blob `61320394131e904c6bf3599d273ea73233b0bc0f`), the requested EGS-0185 deliverable index (blob `6343b0ec4183d35ba0a569981f9da32b4435e4bc`), and the current EGS-0186 deliverable index (blob `89fd86d8c42b6a347027b15558447b19b5cc33b0`) before creating this package. This is a research and drafting session only.
+
+> **1. Sector and technical claim controls:**
+> - Sector focus is limited to civilian edge AI, industrial robotics, factory automation, smart wearables, medical devices, and semiconductor/compiler infrastructure. No defense, weapons, targeting, or military use cases are included.
+> - The exact technical statement used in all 20 email drafts is: “ORCUS is an in-development signed-INT4 inference architecture with a four-bank, 8-KiB logical memory map; its documented sequence-256 model fits the specified 4-KiB KV working set without modeled KV spill.”
+> - The 8-KiB map is logical, not proof of physical SRAM. The sequence-256 result is a documented logical/Python-model result, not live hardware evidence.
+> - The 19 PASS / 0 FAIL local CI and standalone PCIM bridge test remain founder-reported receipts. No technical test or CI run was executed in EGS-0187. Latest recorded PR #64 workflow Run `51260705989` remains failure on head `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`.
+> - No sub-milliwatt power, live FPGA/silicon throughput, silicon PPA, patent filing, qualified production IP, customer revenue, or completed compiler SDK is claimed.
+
+> **2. Financing model and target list:**
+> - Founder target remains a $5M–$6M Seed with a target $35M–$40M+ post-money valuation and approximately 85%+ existing-holder ownership before option-pool expansion.
+> - Arithmetic checked: $5M on $35M post-money leaves 85.71% for existing holders before pool; $6M on $40M leaves 85.00%; $6M on $35M leaves 82.86%. The last pairing does not meet the 85% objective.
+> - Added `docs/fundraising/EGS-0187_CIVILIAN_SEED_TARGETS_OUTREACH.md`: 20 named civilian semiconductor / robotics / AI-infrastructure fund targets, named partners, verified public contact routes, disclosed check-size data where published, proposed EGS asks, thesis matches, and 20 customized four-sentence introductory emails.
+> - The list distinguishes public check-size disclosures from EGS's proposed individual asks; no unreported fund check size is represented as a published fact. All 20 email bodies were programmatically checked to have exactly four body sentences and to include the exact technical statement above.
+> - The asks are alternative syndicate targets, not 20 simultaneous commitments. The plan is one lead plus a small number of co-investors/strategic participants.
+
+> **3. Securities and outreach boundary:**
+> - The drafts request introductory meetings and do not state SAFE terms, valuation, round size, or a specific investment commitment in the email body. The target check asks remain internal planning information in the diligence table.
+> - A cold email carrying an investor deck may still constitute general solicitation depending on context. Securities counsel must approve the communication channel and attachments before use under a Rule 506(b) plan. Do not mass-send or publish a fundraising CTA under a presumed 506(b) path.
+> - No investor was contacted, no email was sent, and no SAFE, financing, incorporation, patent filing, or hiring action occurred.
+
+> **4. Preservation / project controls:**
+> - ORCUS source branch remains `research/orcus-m11-e8k-implementation` at `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`; no RTL, tests, compiler code, benchmark code, or source branch was changed.
+> - PR #64 remains OPEN / Draft / unmerged. PR #50 remains untouched.
+> - NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected. Fulmen development remains paused.
+> - EGS-0187 is documentation/research only. No force-push, rebase, history rewrite, protected-PR merge, Actions retry, paid cloud spend, or project boundary change occurred.
+
+> **Status: 20-FUND CIVILIAN SEED TARGET AND INTRODUCTORY OUTREACH PACKAGE DRAFTED AND CHECKED; TECHNICAL SOURCE AND PROJECT BOUNDARIES PRESERVED; SECURITIES-COUNSEL, CUSTOMER-VALIDATION, PRODUCTIZATION, AND FINANCING GATES REMAIN OPEN.**
+
+> **EGS-0188 — PROTON MAIL FOUNDER OUTREACH EXECUTION PLAN (2026-12-24 local; shared status timestamp):** Re-read current `main:STATUS.md`, `research/orcus-m11-e8k-implementation:STATUS.md`, and Draft PR #76 before recording this plan. Current main baseline is `80f5c4061af6761fa5b5aab0286432805cd7323a`; main STATUS blob is `61320394131e904c6bf3599d273ea73233b0bc0f`. ORCUS branch STATUS blob is `60f6ae027f5099940f367b5830dd62876fd8b813`. Main's latest status entry is EGS-0186 dated `2026-12-24 local`; the ORCUS branch's latest status entry is EGS-0184 dated `2026-12-22 11:54 PM CST`. The status timestamps are NOT currently aligned.
+
+> **1. PR #76 dependency / update order:** Draft PR #76 is OPEN / Draft / unmerged, base `main` at `80f5c4061af6761fa5b5aab0286432805cd7323a`, head `149b50a979ad9e3bd83eaf6ef3c5ef78ac6c86b0`, and GitHub reports mergeable=true. It carries EGS-0187 plus `docs/fundraising/EGS-0187_CIVILIAN_SEED_TARGETS_OUTREACH.md`; EGS-0187 is not yet in main. The EGS-0188 append is staged on this PR head so the mainline record can be merged in one append-only update rather than creating a competing end-of-file append on main while PR #76 is open. **PR #76 has NOT been merged**; do not claim EGS-0188 is already on main. After an explicit merge of PR #76, verify main's exact latest EGS-0188 timestamp and synchronize the ORCUS branch if required.
+
+> **2. Immediate next founder execution plan — Proton Mail / technical introductions:** The founder's next planned action is to create a dedicated founder-owned Proton Mail account using an `@proton.me` address, then prepare individual technical introduction emails to the 20 civilian semiconductor / robotics / AI-infrastructure contacts recorded in EGS-0187. The email package is intended to include the 45-second EGS Studio HUD Loom link and the exact verified ORCUS technical statement. **Do not attach the 8-slide fundraising deck until securities counsel has approved the applicable Rule 506(b) communications plan in writing.** Counsel must also confirm whether the technical email plus Loom itself is permissible under the selected exemption before any outbound investor email is sent. No account has been created, no email has been sent, and no investor contact has occurred in this session.
+
+> **3. Date correction:** The founder specified “Friday, December 26, 2026.” Calendar verification shows **December 26, 2026 is Saturday**; Friday is December 25, 2026. This plan preserves the requested calendar date, **Saturday, December 26, 2026**, as the intended start date unless the founder changes it. Do not silently label December 26 as Friday.
+
+> **4. Evidence / preservation:** No new engineering or benchmark evidence is created by this plan. The founder-reported 19 PASS / 0 FAIL local regression and standalone `PASS_PCIM_BRIDGE_32_TO_512` result remain founder-reported, not independently rerun. The latest recorded PR #64 workflow Run `51260705989` remains failure on PR #64 head `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`. The exact ORCUS statement remains: “ORCUS is an in-development signed-INT4 inference architecture with a four-bank, 8-KiB logical memory map; its documented sequence-256 model fits the specified 4-KiB KV working set without modeled KV spill.”
+
+> **5. Boundaries:** No RTL, tests, compiler code, benchmark code, PR #64, or PR #50 changes. NEM remains isolated. Ceres remains untouched and was not accessed or inspected. Fulmen development remains paused. No investor email, deck, Loom, public fundraising CTA, patent filing, incorporation, SAFE, hiring commitment, paid spend, Actions retry, force-push, rebase, or history rewrite occurred.
+
+> **Status: OUTBOUND TECHNICAL-INTRODUCTION PLAN RECORDED; PR #76 MERGE IS THE MAINLINE DEPENDENCY; PROTON ACCOUNT AND COUNSEL-APPROVED COMMUNICATIONS NOT YET EXECUTED.**
+

@@ -271,10 +271,18 @@ module orcus_v2_pcim_dma_bridge #(
                                 w_lane_idx  <= w_lane_idx + 4'd1;
                                 w_words_rem <= w_words_rem - 5'd1;
                             end
+                        end else if (dma_w_last != (w_words_rem == 5'd1)) begin
+                            // The DMA source must terminate exactly at the
+                            // advertised word count. Do not issue a partial
+                            // or overlong 64-byte PCIM write on mismatch.
+                            dma_w_ready <= 1'b0;
+                            dma_b_error <= 1'b1;
+                            dma_b_valid <= 1'b1;
+                            w_state     <= W_RESP;
                         end else begin
                             m_pcim_wdata[w_lane_idx*32 +: 32] <= dma_w_data;
                             m_pcim_wstrb[w_lane_idx*4  +: 4]  <= 4'hF;
-                            if (dma_w_last || (w_words_rem == 5'd1)) begin
+                            if (w_words_rem == 5'd1) begin
                                 dma_w_ready    <= 1'b0;
                                 m_pcim_awvalid <= 1'b1;
                                 m_pcim_wvalid  <= 1'b1;

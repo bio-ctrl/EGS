@@ -47,7 +47,7 @@ def _hdk_interface_dir() -> Path:
 
 
 TB = r"""
-\`timescale 1ns/1ps
+`timescale 1ns/1ps
 module tb;
   reg clk_main_a0 = 1'b0;
   always #5 clk_main_a0 = ~clk_main_a0;

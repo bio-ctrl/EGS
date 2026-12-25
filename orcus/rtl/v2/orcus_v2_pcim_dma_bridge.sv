@@ -83,7 +83,8 @@ module orcus_v2_pcim_dma_bridge #(
     localparam [2:0] R_IDLE   = 3'd0,
                      R_AR     = 3'd1,
                      R_WAIT_R = 3'd2,
-                     R_UNPACK = 3'd3;
+                     R_UNPACK = 3'd3,
+                     R_DRAIN  = 3'd4;
 
     reg [2:0]   r_state;
     reg [3:0]   r_lane_idx;
@@ -159,6 +160,20 @@ module orcus_v2_pcim_dma_bridge #(
                                          (m_pcim_rid != {C_PCIM_ID_WIDTH{1'b0}}) ||
                                          !m_pcim_rlast;
                         dma_r_valid   <= 1'b1;
+                        if (m_pcim_rlast) begin
+                            m_pcim_rready <= 1'b0;
+                            r_state       <= R_UNPACK;
+                        end else begin
+                            // Keep draining a malformed over-length PCIM
+                            // response until its terminating RLAST beat.
+                            m_pcim_rready <= 1'b1;
+                            r_state       <= R_DRAIN;
+                        end
+                    end
+                end
+                R_DRAIN: begin
+                    if (m_pcim_rvalid && m_pcim_rready && m_pcim_rlast) begin
+                        m_pcim_rready <= 1'b0;
                         r_state       <= R_UNPACK;
                     end
                 end

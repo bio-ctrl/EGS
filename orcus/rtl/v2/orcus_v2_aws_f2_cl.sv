@@ -7,6 +7,7 @@ module orcus_v2_aws_f2_cl (
     input  wire         f2_resetn,
     input  wire         s_desc_valid,
     output wire         s_desc_ready,
+    output wire         m_host_error,
     input  wire [319:0] s_desc_data,
     input  wire         s_init_valid,
     output wire         s_init_ready,
@@ -47,6 +48,7 @@ module orcus_v2_aws_f2_cl (
     output wire         traffic_counter_overflow
 );
     wire host_error;
+    assign m_host_error = host_error;
     wire tile_ingress_valid, ring_result_valid;
     wire [31:0] tile_ingress_payload;
     wire [1:0] tile_ingress_destination;

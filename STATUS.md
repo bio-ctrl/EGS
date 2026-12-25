@@ -6000,3 +6000,41 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > **5. Preservation / repository state:** The ORCUS research branch remains `research/orcus-m11-e8k-implementation` at `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`; no RTL, tests, source code, or branch state was changed. PR #64 remains OPEN / Draft / unmerged; PR #50 remains untouched. NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected. No force-push, rebase, or history rewrite occurred; PRs #64 and #50 were not merged. The EGS-0185 documentation-only status/index update is carried by PR #74. No Actions retry, paid cloud spend, investor outreach, patent filing, or incorporation occurred.
 
 > **Status: COMMERCIALIZATION / FUNDRAISING PREPARATION PACKAGE GENERATED; TECHNICAL SOURCE FROZEN; COUNSEL, CUSTOMER, INDEPENDENT VALIDATION, AND FINANCING GATES REMAIN OPEN.**
+
+> **EGS-0186 — EDGE SILICON IP + COMPILER COMMERCIAL POSITIONING PACKAGE (2026-12-24 local):** Read latest `main:STATUS.md` (starting main commit `e749191ce0dbe4c8af8a9bb52b3848b87ca8cced`, blob `3cea67ab2adb017bd3c1d6e2dd4e6987d936229c`) and `docs/fundraising/EGS-0185_SESSION_DELIVERABLE_INDEX.md` (blob `6343b0ec4183d35ba0a569981f9da32b4435e4bc`) before repository actions. The EGS-0185 HUD was locally inspected and its SHA-256 recorded as `34c20784a0bd34ba66d43b3c924b1e8cf6f41612bfd2b082ec98cfdfee4286d5`; it was not changed. This session is documentation and commercial-positioning work only.
+
+> **1. Strategic commercial positioning — target, not present product capability:**
+> - Reposition EGS toward **edge-inference silicon IP and compiler infrastructure** for chipmakers serving robotics / industrial automation, wearables, and secure or defense-adjacent edge electronics.
+> - Defense-adjacent use cases in this package are limited to non-weaponized sensing, secure communications, logistics, and inspection. No weapons, targeting, or autonomous-engagement application is included.
+> - Proposed future package: ORCUS signed-INT4 inference IP plus a Python-based compiler / SDK, with an upfront per-program license or NRE fee plus per-chip royalties. This is a business-model hypothesis, not a current commercial license, delivered drop-in IP, customer quote, or revenue stream.
+> - The founder's $2M–$20M upfront-license ambition and 90%+ gross-margin ambition are **unvalidated internal targets**, not underwritten pricing, proven gross margins, customer commitments, or forecasts. Do not imply ARM/Ceva-equivalent maturity or economics.
+> - Do not call ORCUS a qualified drop-in / production-ready IP block, and do not describe a complete Python-to-RTL compiler SDK as commercially validated. M6–M8 materials describe model preparation, quantized packing, command generation, memory planning, and RTL-simulation support; full productization, interfaces, integration collateral, and qualification remain open.
+
+> **2. Preserved technical evidence and explicit evidence classes:**
+> - ORCUS research branch remains `research/orcus-m11-e8k-implementation` at `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`; PR #64 head is unchanged.
+> - The `bash scripts/run_local_ci.sh` receipt remains **founder-reported** at source commit `6f4c598aa44779c2d5787a3f41950e0d4b79cdc5`: 19 PASS / 0 FAIL in 279 seconds. The standalone PCIM 32-to-512-bit bridge Icarus receipt remains **founder-reported**: 1 test / 0.052 seconds / marker `PASS_PCIM_BRIDGE_32_TO_512`. Neither receipt was independently rerun in EGS-0186.
+> - Latest PR #64 workflow evidence remains failure: Run `51260705989` on head `6cf2f1c741a69acb4cd184ea5c723c2eacd60d41`. No latest-green CI claim is made.
+> - Four-bank organization is an 8,192-byte **logical** map: Bank 0 specifies 576 B weights, Bank 1 specifies 1,024 B working allocation, and Banks 2 / 3 specify 2,048 B each for K / V; specified allocation totals 5,696 B. At sequence 256, K+V is 4,096 B under the 16 B/token representation, with 0 B **modeled** KV spill. This is a contract / Python-model result, not physical SRAM mapping, integrated hardware behavior, or live inference.
+> - Historical M1–M9 receipts remain labeled by their actual methods: pre-layout library estimates, ECP5 place-and-route results, same-testbench transaction/cycle counts, and software/RTL simulation. They are not measured edge-product battery life, watts, tokens/sec, latency, power, or silicon performance.
+> - No AWS F2 synthesis/implementation, AFI, live FPGA inference, measured edge power/latency/throughput, silicon PPA, patent filing, customer LOI, license revenue, company formation, SAFE, funds raised, signed offers, or completed hires is claimed.
+
+> **3. Three updated founder-facing assets generated (conversation downloads; hashes recorded in the EGS-0186 index):**
+> - `EGS_45_Second_Loom_Voiceover_Edge_IP.md`: 88 spoken words, four time-coded screen directions, and a sequence demonstration using the existing HUD from SEQ 10 to 64 to 256.
+> - `EGS_8_Slide_Seed_Pitch_Copy_EDGE_IP_Updated.md`: rewrites Slides 1–3 around edge silicon IP + compiler licensing. Slides 4–8 are preserved byte-for-byte from the EGS-0185 deck.
+> - `EGS_4_Sentence_Investor_Intro_Templates_Edge_IP.md`: six four-sentence email / DM templates for robotics and industrial edge, non-weaponized defense-adjacent edge, and semiconductor / AI-infrastructure partners drawn from the existing 20-target list.
+> - The original `EGS_Studio_Keynote_Visualizer_HUD.html` was not edited, regenerated, or repackaged; its unchanged SHA-256 is `34c20784a0bd34ba66d43b3c924b1e8cf6f41612bfd2b082ec98cfdfee4286d5`.
+> - Document-only checks: Slides 4–8 exact substring equality against prior EGS-0185 deck; HUD digest unchanged; all six outreach message bodies contain exactly four sentences; voiceover contains 88 spoken words. No RTL, compiler, FPGA, performance, or CI test was run.
+
+> **4. Securities and legal communication boundary:**
+> - The outreach drafts are informational 15-minute meeting requests and omit round size, SAFE terms, valuation, or an investment ask. That wording does **not** establish Rule 506(b) compliance. SEC guidance says Rule 506(b) prohibits general solicitation and whether a communication is a solicitation is fact-specific; securities counsel must approve the contact strategy and communications before use. Do not mass-send the templates or publish a fundraising CTA under a presumed 506(b) path.
+> - No investor outreach, solicitation, patent filing, incorporation, SAFE issuance, hiring commitment, or financing action occurred. No “patent-pending” language is used; patent status remains subject to qualified counsel and actual filing.
+
+> **5. Repository index and preservation / project controls:**
+> - Added `docs/fundraising/EGS-0186_EDGE_IP_PIVOT_DELIVERABLE_INDEX.md` with asset names, SHA-256 digests, evidence labels, legal caveats, and checks.
+> - No RTL, tests, compiler code, benchmark code, or ORCUS source files were modified; the research branch and source SHA remain unchanged.
+> - PR #64 remains OPEN / Draft / unmerged; PR #50 remains untouched. NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected. Fulmen development remains paused.
+> - No force-push, rebase, history rewrite, merge of PR #64 or #50, Actions retry, paid cloud spend, or project boundary change occurred.
+> - The documentation-only EGS-0186 index and status entry are proposed through a dedicated branch / PR; no core-code branch is involved.
+
+> **Status: EDGE-IP COMMERCIAL POSITIONING MATERIALS GENERATED; HUD AND TECHNICAL SOURCE PRESERVED; COUNSEL, CUSTOMER, PRODUCTIZATION, INDEPENDENT VALIDATION, AND FINANCING GATES REMAIN OPEN.**
+

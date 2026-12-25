@@ -4861,3 +4861,35 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #64 remains OPEN / Draft / unmerged; PR #50 remains untouched. NEM remains isolated. Ceres remains strictly off-limits and was not accessed or inspected.
 >
 > **Status: TIMESTAMP-SYNC CHECKPOINT PREPARED; TARGET-BRANCH VISIBILITY FOLLOWS MERGE OF THE CORRESPONDING DOCUMENTATION PRs.**
+
+
+> **EGS-0190 — INDEPENDENT SEED FINANCING MECHANICS AND 7–14 DAY PARTNER-BLITZ PLAN (2026-12-24 10:51:22 PM CST):** This is a founder-directed financing target and execution plan, not a report that a financing, legal entity, SAFE, or investor campaign has closed or been completed. It supersedes no prior evidence record and must be read with the counsel, legal-capacity, securities, and investor-contact gates below.
+
+> **1. Independent financing target and proposed terms:**
+> - Target a **7–14 calendar-day direct partner outreach window**, intended to begin **Saturday, December 26, 2026**, focused exclusively on the 20 civilian semiconductor / robotics / AI-infrastructure partners documented in `docs/fundraising/EGS-0187_CIVILIAN_SEED_TARGETS_OUTREACH.md`. This is a planned campaign window; no outbound campaign is represented as launched by this entry.
+> - Financing objective: **$5M–$6M Seed**, targeting a **$35M–$40M+ post-money valuation cap** on a proposed post-money SAFE, subject to a credible lead, investor diligence, final terms, and counsel approval.
+> - Ownership objective: approximately **85%+ founder / existing-holder ownership immediately after the proposed financing and before any new option-pool dilution**. This is a target, not a guaranteed outcome. Fully diluted capitalization, SAFE conversion, option-pool sizing, other securities, and all closing instruments must be modeled by qualified counsel and the company's finance advisers before offering terms.
+> - Governance objective: **10:1 Class B super-voting control**, subject to Delaware corporate counsel's review of the charter, class rights, investor rights, fiduciary duties, and the final capitalization structure. This is not currently implemented or promised to investors.
+> - Independence decision: EGS intends to pursue the financing independently. **No application to, participation in, or dependency on Y Combinator is planned.** No Y Combinator affiliation, endorsement, or relationship is claimed.
+> - Intended instrument / execution workflow: a counsel-selected, industry-standard **post-money SAFE form**, finalized for the actual issuer and financing, with digital signing and closing administration through **DocuSign and/or Clerky** only if startup and securities counsel approve the chosen documents and workflow. These are proposed tools, not evidence that documents have been generated, circulated, signed, or funded.
+> - Entity prerequisite: first obtain qualified startup / Delaware corporate and securities counsel, form the Delaware C-Corporation, confirm IP ownership and capitalization, and obtain all required founder, parent/guardian, and other legally authorized signatures. Counsel must determine legal capacity and the exact role and sufficiency of any parent/guardian participation; do not assume a co-signature alone resolves those questions.
+
+> **2. Mandatory legal and external-communications gates:**
+> - No SAFE is to be issued, offered, circulated for signature, or accepted until the issuer exists, counsel has approved the final instrument and financing structure, and the required signatories and securities-law process have been confirmed.
+> - Before any partner email, Loom link, deck, public material, or financing terms are sent or published, obtain written securities-counsel approval covering the actual exemption, recipients, wording, medium, and attachments. The 8-slide deck remains withheld unless that approval expressly covers it.
+> - Preparation of the Proton Mail account, 45-second EGS Studio HUD Loom walkthrough, counsel-review packet, and 20 individualized civilian partner email drafts may proceed as internal preparation. **Sending, publishing, or contacting any investor remains a separate external action requiring a fresh, explicit founder authorization after the written counsel gate is satisfied.**
+> - Do not represent targets, valuation caps, ownership, voting control, check sizes, partner interest, or timing as agreed, committed, guaranteed, or closed. No investment commitment, subscription, SAFE execution, funds raised, investor contact, Delaware incorporation, or 10:1 share-class implementation is evidenced by this entry.
+
+> **3. Technical and sector claim controls:**
+> - Keep all outreach within the civilian sectors already defined in EGS-0187. Preserve the exact technical statement and its logical-model / evidence caveats from that document.
+> - No new RTL, compiler, synthesis, place-and-route, FPGA, silicon, power, throughput, or customer-validation evidence is created by this financing-plan update.
+> - The 45-second HUD Loom is a planned founder walkthrough, not a completed public demonstration or investor communication in this entry.
+
+> **4. Repository state and protected boundaries:**
+> - This EGS-0190 entry is to be appended verbatim, with this exact timestamp, to `main:STATUS.md` and `research/orcus-m11-e8k-implementation:STATUS.md`. The ORCUS branch contains 33 branch-specific historical EGS entries not present in main; preserve those records rather than replacing its entire file with main's different historical ledger. The two files therefore retain their branch-specific earlier histories but share this identical EGS-0190 checkpoint and timestamp.
+> - PR #76 is already merged into `main` at `cd81e878e8b1cf2afb4db6b713266f3ee57b6358`. PR #64 and PR #50 remain OPEN / Draft / unmerged. The documentation-only append to the ORCUS branch will advance PR #64's source-branch head; it must not change RTL, tests, or any other source file, and it does not merge PR #64.
+> - Do not modify PR #50. NEM remains isolated. Ceres remains strictly off-limits and must not be accessed or inspected. No force-push, rebase, history rewrite, Actions retry, paid cloud spend, or merge of PR #64 / PR #50 is authorized by this entry.
+
+> **5. Resume instruction:** When the founder next says `hey` on Saturday, December 26, 2026, first fetch and read the latest `main:STATUS.md`; then resume the internal Proton Mail (`@proton.me`) setup, prepare and rehearse the 45-second HUD Loom walkthrough, verify the written counsel-review status, and prepare the 20 individualized civilian partner emails from EGS-0187. Do not request a context recap. Proceed with authorized internal preparation; if counsel's written approval is missing, stop before sending, publishing, or contacting partners. Any external transmission still requires the separate explicit send authorization above.
+
+> **Status: INDEPENDENT $5M–$6M SEED / POST-MONEY SAFE TARGET AND 7–14 DAY CIVILIAN PARTNER-BLITZ PLAN RECORDED; ENTITY FORMATION, COUNSEL APPROVAL, DIGITAL DOCUMENT EXECUTION, INVESTOR CONTACT, AND FINANCING REMAIN NOT COMPLETED.**

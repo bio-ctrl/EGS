@@ -5998,3 +5998,34 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No account sign-in, account creation, investor communication, external transmission, or other third-party contact is claimed by this repository update.
 
 > **Status: DECEMBER 25 STATUS CLEANUP COMPLETE; EARLIER ENGINEERING HISTORY PRESERVED; EGS-0191 CHECKPOINT SYNCHRONIZED ON MAIN AND ORCUS RESEARCH BRANCH.**
+
+
+> **EGS-0193 — MOBILE-FIRST PATH 3 OPERATING LEDGER AND PR #64 READINESS ASSESSMENT (2026-12-25 2:37:23 PM CST):** Identical append-only checkpoint recorded on `main` and `research/orcus-m11-e8k-implementation`. It preserves the branch-specific historical entries that precede this checkpoint. This record captures operating goals and readiness findings; it does not claim that any legal filing, incorporation, AWS deployment, external outreach, or customer transaction has occurred.
+
+> **1. Mobile-first operating rule and dual status control:**
+> - Default to short, phone-readable instructions, checklists, and links that can be reviewed in the mobile GitHub browser. Provide copy-paste terminal blocks for a desktop/Codespaces session when a task needs a compiler or shell.
+> - For each substantive tracked EGS/ORCUS action, append the same checkpoint identifier, timestamp, and text to both STATUS.md files. Preserve all earlier entries. Report each resulting Git commit SHA separately because the two branches have different histories.
+> - This checkpoint starts from main commit `b3bdef2ab30016d4a0bc4db738820e202102f8ff` / STATUS blob `48fa7a32a09c8a7efa9735445aa7d5658ea9da7b`, and ORCUS branch commit `eb7f07d7f150c6ffd35af6b3e6cf18190952ee8f` / STATUS blob `0346659bc6dff43f911a0f10ceade3113d12ee49`.
+
+> **2. Path 3 goals — locked strategic objectives, not completed outcomes:**
+> - **IP:** Complete inventor interviews, prior-art and ownership review, specification/drawing sufficiency, and counsel approval; then file a provisional application. No application number or patent-pending status exists until filing is confirmed.
+> - **Company:** Form EGS as a Delaware C-Corporation, establish its board, founder stock and IP chain of title, obtain EIN and tax setup, and register in Texas when legally required. Parent/legal-guardian involvement and counsel must resolve minor-capacity, shareholding, board/officer authority, and stock/IP-assignment execution before signatures.
+> - **Hardware:** Establish an authorized company AWS account operated by an eligible adult with authority to bind the company; validate the complete pinned Small Shell build, AFI, deterministic workload correctness, and instrumented live F2 telemetry. No paid cloud launch is approved or recorded here.
+> - **Strategic transaction:** Explore a non-exclusive ORCUS IP licence plus a separately structured minority strategic investment and executive/architect leadership relationship with Meta Reality Labs, while retaining EGS's independent control and future licensing/custom-silicon rights for civilian robotics and edge markets. No offer, customer commitment, investment, or negotiation is claimed.
+> - These objectives are sequenced by evidence and legal readiness. No cold outreach or investor/security solicitation is authorized by this checkpoint.
+
+> **3. PR #64 merge-readiness — BLOCKED / NOT MERGE-READY:**
+> - PR #64 remains OPEN / Draft / unmerged; base `main`, head `research/orcus-m11-e8k-implementation`; GitHub reports `mergeable=false`, 99 changed files, +25,104 / -2 lines.
+> - Current comparison `main...research/orcus-m11-e8k-implementation` reports `diverged`: branch 460 commits ahead and 197 behind main; merge base `489009442d42a482dbb22a55648244b968f6c9a9`. The PR is not conflict-free and must not be described as ready to merge.
+> - Readiness plan: inventory the 99-file delta by subsystem; identify the 197 commits of mainline changes requiring review; inspect STATUS.md EOF changes separately; run exact-head local validation and the full-shell elaboration; obtain Vivado synthesis/implementation evidence; recheck GitHub mergeability and CI. Any reconciliation strategy must preserve history and be reviewed before execution.
+> - No merge of PR #64, no rebase, no force-push, no history rewrite, and no Actions retry occurred. PR #64 must remain Draft/open/unmerged until the verification gates pass and explicit founder approval is separately given.
+
+> **4. Verification, legal and outreach boundaries:**
+> - `scripts/run_local_ci.sh` contains 19 named validation steps. A `19/19 PASS` receipt may be recorded only when its current-head output shows `PASS: 19`, `FAIL: 0`, and `OVERALL: PASS`; no new receipt is claimed by this status append.
+> - `scripts/run_f2_pcim_smoke.sh` tests the PCIM DMA bridge and DMA-engine beat splitting, not the complete AWS Small Shell top. It has not yet produced a verified Icarus pass. Full top elaboration against the pinned HDK, Vivado, AFI, and live hardware tests remain pending.
+> - `benchmarks/orcus_v2_fpga_benchmark.py` is a receipt validator/calculator; it consumes supplied receipt JSON and computes throughput only for `LIVE_RUNTIME` entries. It does not load an AFI, drive an ORCUS workload, measure power, or independently generate tokens/watt.
+> - AWS's customer agreement requires the contracting person to be legally capable of entering contracts (not a minor) and, when acting for an entity, authorized to bind it. Account ownership and any paid F2 execution must therefore be handled by an eligible adult with actual company authority. No instance, AFI, telemetry run, or charge is claimed.
+> - The patent disclosure remains a counsel-review draft; no USPTO receipt exists. EGS is not yet recorded as a formed Delaware corporation or Texas-registered foreign corporation. No founder stock or IP assignment was executed in this checkpoint.
+> - Meta, Apple, and Google outreach materials may be drafted for counsel review only. Do not attach or imply a USPTO receipt or live F2 telemetry until each exists and is cleared for disclosure. No external email was sent.
+
+> **Status: EGS-0193 APPENDED TO BOTH BRANCHES WITH IDENTICAL TEXT AND TIMESTAMP; PATH 3 OBJECTIVES PRESERVED; PR #64 MERGE-READINESS BLOCKED BY BRANCH DIVERGENCE AND UNVERIFIED HARDWARE GATES.**

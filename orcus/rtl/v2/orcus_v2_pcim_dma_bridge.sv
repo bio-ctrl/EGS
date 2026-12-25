@@ -163,6 +163,7 @@ module orcus_v2_pcim_dma_bridge #(
                     end
                 end
                 R_UNPACK: begin
+                    dma_ar_ready <= 1'b0;
                     if (dma_r_valid && dma_r_ready) begin
                         if (r_words_rem == 5'd1) begin
                             dma_r_valid <= 1'b0;

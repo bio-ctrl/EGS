@@ -5038,3 +5038,28 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - This EGS-0196 checkpoint is appended identically to main:STATUS.md and research/orcus-m11-e8k-implementation:STATUS.md; each branch's distinct preceding history is retained.
 
 > **Status: COUNSEL INTAKE AND VERIFICATION / RECONCILIATION RUNBOOK PREPARED; EXECUTION, LEGAL FORMATION, IP ASSIGNMENT, PATENT FILING, AND HARDWARE VALIDATION REMAIN PENDING.**
+
+> **EGS-0197 — PATH 3 COUNSEL / STRATEGIC ANCHOR PACKET AND F2 VERIFICATION RUNBOOK PREPARED (2026-12-25):** Prepared the requested counsel-intake email, parent/guardian participation message, non-binding Meta Reality Labs strategic-anchor term-sheet and technical pitch packet, and Codespaces F2 Small Shell verification / PR #64 reconciliation runbook. This checkpoint records preparation and repository inspection only; it is not a legal filing, corporate action, external communication, hardware validation, or transaction.
+>
+> **1. Repository and PR state observed before this status append:**
+> - Read main STATUS.md and research/orcus-m11-e8k-implementation STATUS.md through EGS-0196.
+> - PR #64 was OPEN / Draft / unmerged / mergeable=false, with 100 changed paths. The branch comparison was diverged, 467 commits ahead and 201 behind main, merge base 489009442d42a482dbb22a55648244b968f6c9a9.
+> - The previously specified head a34623b15dd4ef45143f56760139a666ad0ad851 was superseded by 24bc6c490487893c1b356123f26e0d1abc17e2f4; that one-commit advance changed only STATUS.md (+32 lines, EGS-0196). No RTL or test source changed in that advance. A new status-only append in this checkpoint advances the branch again; verify the live PR head before any Codespaces run.
+>
+> **2. Evidence classification:**
+> - The archived artifacts/m11_5/console_19of19.log records 19 PASS / 0 FAIL and OVERALL: PASS at source commit 90ccb0303d3e7788daa557204db31214f87712cd (340 seconds; three optional board tools unavailable). This is a historical local simulation/formal validation receipt, not a current-head rerun or physical-board result.
+> - That archived log records QK_SCORE_CYCLES keys=256 cycles=268, QK_TOP_CYCLES keys=256 cycles=275, and length-256 vector Softmax execution at 459 cycles. These are simulation cycles, not measured application latency, throughput, tokens/sec, or power.
+> - The standalone 32-to-512-bit PCIM bridge pass remains a prior founder-reported receipt in the execution ledger (PASS_PCIM_BRIDGE_32_TO_512, 1 test / 0.052 seconds); it was not independently rerun in this checkpoint.
+> - The full pinned AWS F2 Small Shell test in tests/test_cl_orcus_v2_shell.py remains NOT RUN. No Vivado synthesis/implementation, AFI, F2 instance, live telemetry, or hardware benchmark is claimed.
+>
+> **3. Patent-disclosure scope and strategic transaction:**
+> - docs/ORCUS_V2_PATENT_DISCLOSURE_DRAFT.md describes the four-bank logical local-memory/KV architecture, 320-bit descriptor queue/sequencer, and QK-to-Softmax score-stream path; it disclaims complete compiler/runtime coverage and does not establish novelty, ownership, patentability, or filing.
+> - The Python-to-RTL compiler requires a separate inventor-supported disclosure and counsel coverage review before any statement that it is protected by the proposed provisional.
+> - The 49% non-voting preferred / non-exclusive license and NRE / Founder Chief Architect concept remains a non-binding counsel-review framework. It is not a securities offer, agreed valuation, Meta proposal, negotiation, investment, license, NRE engagement, or appointment. Voting-control protections, preferred class rights, age/capacity, employment, securities, tax, and IP terms require qualified counsel.
+>
+> **4. Legal and execution status:**
+> - Counsel email and guardian message were drafted, not sent; no consultation is booked. No incorporation, Texas foreign registration, EIN, bank/AWS account, executed founder IP assignment, micro-entity determination, provisional patent filing, USPTO receipt, or patent-pending status is claimed.
+> - No Codespaces test or local CI run was executed in this session. No repository RTL, compiler, benchmark, or test source was modified. Only this append-only status record is being added to each STATUS.md.
+> - No external contact or disclosure to Meta or any investor occurred. No merge, rebase, force-push, history rewrite, Actions retry, or paid AWS/cloud activity occurred. PR #64 remains OPEN / Draft / unmerged; PR #50 remains untouched. NEM remains isolated. Ceres was not accessed or inspected.
+>
+> **Status: PATH 3 COUNSEL / GUARDIAN / STRATEGIC ANCHOR MATERIALS AND A FAIL-CLOSED F2 VERIFICATION / RECONCILIATION RUNBOOK PREPARED; LEGAL, EXTERNAL, SIMULATION, AND HARDWARE EXECUTION GATES REMAIN PENDING.**

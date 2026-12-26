@@ -5006,3 +5006,35 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #64 remains OPEN / Draft / unmerged and not merge-ready; no merge, rebase, force-push, history rewrite, Actions retry, or paid cloud spend occurred. PR #50 remains untouched. NEM remains isolated. Ceres was not accessed or inspected.
 
 > **Status: META REALITY LABS PARTNERSHIP BRIEF PREPARED FOR QUALIFIED LEGAL COUNSEL REVIEW; NON-BINDING STRUCTURE AND EVIDENCE LIMITS RECORDED; IDENTICAL EGS-0195 CHECKPOINT APPENDED TO BOTH STATUS FILES.**
+
+
+> **EGS-0196 — COUNSEL INTAKE + CODESPACES VERIFICATION / PR #64 RECONCILIATION PACKAGE (2026-12-25):** Prepared a unified execution package containing (1) a sub-300-word DFW emerging-company / registered patent-counsel intake email requesting a Monday, December 28, 2026, 9:00 AM CST consultation, and (2) a copy-paste Codespaces verification script plus a non-destructive two-parent merge reconciliation runbook.
+
+> **1. Corporate and legal workstream — proposed, not completed:**
+> - Counsel intake covers proposed Delaware EGS, Inc. formation, Texas foreign qualification, EIN and corporate banking, dual-class / non-voting preferred capitalization, founder voting-control objectives, and a legally reviewed minor-founder guardian / custodial / trust / board-authority / IP-assignment execution structure.
+> - Counsel intake requests inventorship and chain-of-title diligence, contributor/employer/third-party rights review, Founder/Contributor IP Assignment preparation, USPTO micro-entity eligibility analysis, and preparation of a U.S. Provisional Patent Application only after counsel confirms disclosure sufficiency and filing requirements.
+> - The existing `docs/ORCUS_V2_PATENT_DISCLOSURE_DRAFT.md` describes banked local memory/KV access, a 320-bit descriptor queue/sequencer, and QK-to-Softmax score streaming. It expressly does not claim a complete compiler or autonomous Transformer runtime. The Python-to-RTL compiler requires a separate inventor-supported disclosure assessment before counsel treats it as covered by the proposed filing.
+> - No entity formation, EIN issuance, bank account opening, legal opinion, executed assignment, micro-entity determination, patent application filing, patent-pending status, or external disclosure is claimed.
+
+> **2. Strategic partnership counsel review:**
+> - The EGS-0195 one-page Meta Reality Labs concept remains non-binding and for qualified legal counsel review only: proposed 49% non-voting preferred equity, non-exclusive commercial IP license, upfront fee/NRE, and Founder Chief Architect / hardware leadership role.
+> - No Meta contact, negotiation, investment, IP grant, NRE engagement, appointment, or commitment is claimed. Do not transmit the brief externally before counsel clearance and explicit authorization.
+
+> **3. Codespaces verification runbook:**
+> - Prepared a guarded script for `research/orcus-m11-e8k-implementation` that verifies testbench commit `a3c029b91697293c76cd92e80d903a1cfc668532` is an ancestor of the current branch HEAD, restores `/opt/oss-cad-suite/bin` to PATH, validates or clones `aws/aws-fpga` at `c0671419010779e0ebcc136987ba2c8fd167b063`, sets `AWS_FPGA_HDK_DIR=/tmp/aws-fpga/hdk`, runs `python3 -m unittest tests/test_cl_orcus_v2_shell.py -v` and `bash scripts/run_local_ci.sh`, and prints a categorized diff inventory.
+> - The runbook executes against the current branch HEAD rather than checking out the older testbench commit. It performs no merge, rebase, reset, force-push, Actions retry, or paid cloud activity.
+> - Script is prepared only; it has NOT been executed in this checkpoint. The requested Small Shell test remains NOT RUN pending Codespaces execution. No new local CI receipt is created by this documentation checkpoint.
+
+> **4. Live GitHub comparison observed during package preparation:**
+> - PR #64 was observed OPEN / Draft / unmerged with `mergeable=false`; observed PR head: `a34623b15dd4ef45143f56760139a666ad0ad851`.
+> - The live `main...` research-branch comparison reported 466 commits ahead, 200 behind, and 100 changed paths at the time queried. Category counts: `orcus/rtl/v2/` 24; `orcus/*.py` 2; `tests/` 35; `scripts/` 6; `docs/` 10; `.github/workflows/` 7; `STATUS.md` 1; other/ancillary 15.
+> - The specifically requested testbench commit `a3c029b91697293c76cd92e80d903a1cfc668532` comparison reported 464 ahead / 200 behind. These are point-in-time GitHub observations, not fixed branch invariants; the runbook recalculates live counts.
+> - The runbook's reconciliation procedure is a normal two-parent merge of `origin/main` into the research branch only after all required exact-head gates pass. It preserves both histories, manually reconciles append-only `STATUS.md` records, reruns tests on the merge candidate, and updates the PR source branch with an ordinary fast-forward push. It does not merge PR #64 into main.
+
+> **5. Evidence and preservation boundaries:**
+> - No tests were run, no shell-verification result was generated, and no hardware validation was performed while preparing this package. No Vivado implementation, AFI, AWS F2 live runtime, physical FPGA/silicon, performance, power, thermal, or production-readiness result is asserted.
+> - Documentation-only checkpoint: no RTL, compiler, test, benchmark, or hardware integration source was changed.
+> - PR #64 remains OPEN / Draft / unmerged; no merge, rebase, force-push, history rewrite, Actions retry, or paid cloud spend occurred. PR #50 remains untouched. NEM remains isolated. Ceres was not accessed or inspected.
+> - This EGS-0196 checkpoint is appended identically to main:STATUS.md and research/orcus-m11-e8k-implementation:STATUS.md; each branch's distinct preceding history is retained.
+
+> **Status: COUNSEL INTAKE AND VERIFICATION / RECONCILIATION RUNBOOK PREPARED; EXECUTION, LEGAL FORMATION, IP ASSIGNMENT, PATENT FILING, AND HARDWARE VALIDATION REMAIN PENDING.**

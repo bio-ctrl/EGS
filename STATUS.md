@@ -6209,3 +6209,35 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified.
 >
 > **Status: EGS-0198 PREFLIGHT RECORDED AS BLOCKED; EXACT-HEAD TESTING AND TWO-PARENT PR #64 RECONCILIATION REMAIN PENDING AN AVAILABLE CODESPACES EXECUTION ENVIRONMENT AND FRESH PASS RECEIPTS.**
+
+> **EGS-0199 — MAINLINE / ORCUS BRANCH TWO-PARENT RECONCILIATION AND SEED DILIGENCE REFRESH (2026-12-25 10:52:15 PM CST):** Reconciled the current mainline into `research/orcus-m11-e8k-implementation` with a non-destructive two-parent Git commit. This is a source-branch reconciliation only; PR #64 remains OPEN / Draft / unmerged.
+>
+> **1. Two-parent reconciliation receipt:**
+> - Main parent: `e4ac5041d4c6d6f2b9668b912d29adb09f582b0d`.
+> - Research first parent: `e3f7aa3fd54ee1ba9c297e9eff080d9a34e8de27`.
+> - Reconciliation merge commit: `4a95a6cd1fd7308547e77509a8c0bcf995eb81ab`.
+> - Merge tree: `0411468e8e9f3cce12b87d21b0b1db76ae3ce5d1`.
+> - The research branch ref advanced from its verified prior head using `force=false` and expected-head protection. The resulting commit has exactly two parents in the order shown above. The branch comparison immediately after reconciliation was 470 commits ahead / 0 behind main, with 100 changed paths.
+>
+> **2. STATUS.md append-only reconciliation:**
+> - Preserved mainline's complete EGS-0160 through EGS-0182 execution history, EGS-0191, and EGS-0193 through EGS-0198, along with the shared earlier history.
+> - Preserved the research-branch-only EGS-0192 entry exactly once, inserted chronologically between EGS-0191 and EGS-0193.
+> - Kept the separate historical EGS-0185 through EGS-0190 status cleanup recorded by EGS-0191; removed records were not silently resurrected. No duplicate EGS-0192 or later ledger entry was introduced.
+> - The same EGS-0199 text and CST timestamp are appended to main and research STATUS.md; each branch retains its preceding branch-specific history.
+>
+> **3. Seed technical diligence summary and mainline document reconciliation:**
+> - Replaced the stale EGS-0144 / EGS-0176-era `docs/ORCUS_SEED_TECHNICAL_SUMMARY.md` on the research branch with a current EGS-0198 evidence-bounded summary (blob `072c81788a1784625f5403c840f514e7b21a4a09`). It distinguishes the archived M11.5 local CI log, founder-reported receipts, source-level F2 work, model-only results, and unexecuted hardware gates.
+> - Imported the four mainline-only documents without modifying their content: `docs/ORCUS_AWS_F2_F2_0_PINNED_INTERFACE_CONTRACT.md`, `docs/fundraising/EGS-0185_SESSION_DELIVERABLE_INDEX.md`, `docs/fundraising/EGS-0186_EDGE_IP_PIVOT_DELIVERABLE_INDEX.md`, and `docs/fundraising/EGS-0187_CIVILIAN_SEED_TARGETS_OUTREACH.md`.
+> - No RTL, tests, compiler source, benchmark code, or hardware integration source was changed by the merge-tree reconciliation.
+>
+> **4. PR #64 state after branch update:**
+> - GitHub PR #64 remains OPEN, Draft, and unmerged.
+> - GitHub's PR metadata reports `mergeable=true`; the raw pull-request endpoint also reported `mergeable=true` and `mergeable_state=unstable` at verification time. The boolean mergeability result is not a CI pass or engineering-validation receipt.
+> - PR #64 was not merged into main. PR #50 remains untouched.
+>
+> **5. Evidence and preservation boundaries:**
+> - No Icarus test, Yosys run, 19-step local CI execution, Vivado synthesis/implementation, AFI operation, AWS F2 instance/runtime, live telemetry, physical hardware test, or paid cloud activity was performed as part of this GitHub reconciliation.
+> - No GitHub Actions run/retry, force-push, rebase, reset, history rewrite, or merge of PR #64 occurred.
+> - NEM remains isolated. Ceres was not accessed, inspected, or modified.
+>
+> **Status: MAINLINE HISTORY RECONCILED INTO THE ORCUS RESEARCH BRANCH WITH A VERIFIED TWO-PARENT COMMIT; EGS-0192 PRESERVED ONCE IN CHRONOLOGICAL ORDER; SEED SUMMARY REFRESHED; PR #64 OPEN / DRAFT / UNMERGED WITH GITHUB `mergeable=true`.**

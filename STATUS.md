@@ -4972,3 +4972,37 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #64 remains OPEN / Draft / unmerged and GitHub currently reports `mergeable=false`. No merge, rebase, force-push, history rewrite, Actions retry, or paid cloud spend occurred. PR #50 remains untouched. NEM remains isolated. Ceres was not accessed or inspected.
 
 > **Status: F2 SMALL SHELL TOP RESET/PINNING UPDATE AND Icarus HANDSHAKE TEST SOURCE ADDED; SIMULATION AND ALL HARDWARE VALIDATION REMAIN PENDING.**
+
+
+> **EGS-0195 — META REALITY LABS STRATEGIC PARTNERSHIP EXECUTIVE BRIEF (2026-12-25 7:07:00 PM CST):** Prepared a counsel-review-only, one-page strategic partnership proposal for Meta Reality Labs. This is a non-binding discussion concept; no offer, negotiation, external transmission, investment, IP grant, NRE engagement, or executive appointment is claimed.
+
+> **1. Proposed strategic thesis and product positioning:**
+> - Position ORCUS v2 as EGS's signed-INT4 Transformer inference architecture for investigating edge/AR/VR memory-bandwidth and power constraints.
+> - Describe the four-bank, 8-KiB logical local SRAM/KV organization, 320-bit autonomous descriptor sequencer, and Python-to-RTL compiler as architecture elements intended to reduce external data movement and support programmable hardware implementation. These are design objectives and architecture descriptions, not measured power, bandwidth, latency, or device-level performance claims.
+> - Frame the opportunity as a strategic technology partnership and embedded hardware-leadership relationship, not an acquisition or exclusive transfer of EGS.
+
+> **2. Proposed commercial and governance structure (subject to counsel and definitive agreements):**
+> - **49% non-voting preferred equity investment:** proposed economic participation for Meta, with founder voting control and EGS operating independence to be preserved through negotiated charter, voting, and governance documents. The proposal does not mean 100% founder economic ownership; the 49% interest is an economic stake. Final capitalization, preferences, protective provisions, board rights, and control terms remain unnegotiated.
+> - **Non-exclusive commercial IP license + upfront fee/NRE:** negotiate an upfront license fee and separate non-recurring engineering fee, defined scope and deliverables, ownership of background IP and improvements, and no broad exclusivity. EGS would retain the ability to pursue third-party robotics, edge, and cloud markets, subject to definitive license boundaries.
+> - **Founder Chief Architect / hardware leadership appointment:** proposed technical leadership role covering ORCUS architecture direction, hardware engineering strategy, implementation oversight, and Meta integration; terms, authority, compensation, and IP obligations require separate documentation.
+> - The brief is marked **“CONFIDENTIAL — FOR QUALIFIED LEGAL COUNSEL REVIEW ONLY.”** It is a draft for legal review, not approved outreach or a securities offer.
+
+> **3. Evidence boundary — simulation/RTL only:**
+> - Preserve the previously recorded **19/19 local CI pass** as a local validation receipt, not a cloud or physical-hardware result.
+> - Preserve the standalone **32-to-512-bit PCIM bridge Icarus simulation pass** as bridge-level simulation evidence. This is distinct from the newer full AWS F2 Small Shell handshake test, whose Icarus execution remains NOT RUN.
+> - Preserve the bounded **≤512-cycle vector/QK execution** as simulation-cycle evidence only; do not convert simulation cycles into measured tokens/sec, latency, throughput, or power.
+> - The evidence set is limited to documented RTL and Icarus/Yosys/simulation receipts. No live silicon or FPGA benchmark, physical SRAM implementation, measured power, thermal, or production-readiness claim is made by this partnership brief. No new tests were run as part of this documentation checkpoint.
+
+> **4. Explicit pre-closing dependencies and prohibited claims:**
+> - AWS F2 live hardware telemetry remains pending / NOT EXECUTED.
+> - Counsel-led provisional patent filing remains pending; do not use “patent-pending” or imply a filing receipt.
+> - Delaware C-Corporation formation remains pending; do not represent EGS as already incorporated.
+> - No live FPGA/silicon benchmark, measured tokens/watt, customer acceptance, Meta interest, signed transaction, or funding commitment is asserted.
+> - Any future external disclosure requires qualified legal counsel review and explicit authorization.
+
+> **5. Repository scope and preservation:**
+> - Appended this identical EGS-0195 text and timestamp to main:STATUS.md and research/orcus-m11-e8k-implementation:STATUS.md; retained each branch's distinct prior history.
+> - Documentation-only change: no RTL, tests, compiler, benchmark, patent-disclosure source, or hardware integration files changed.
+> - PR #64 remains OPEN / Draft / unmerged and not merge-ready; no merge, rebase, force-push, history rewrite, Actions retry, or paid cloud spend occurred. PR #50 remains untouched. NEM remains isolated. Ceres was not accessed or inspected.
+
+> **Status: META REALITY LABS PARTNERSHIP BRIEF PREPARED FOR QUALIFIED LEGAL COUNSEL REVIEW; NON-BINDING STRUCTURE AND EVIDENCE LIMITS RECORDED; IDENTICAL EGS-0195 CHECKPOINT APPENDED TO BOTH STATUS FILES.**

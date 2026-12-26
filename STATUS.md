@@ -6145,3 +6145,37 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No external contact or disclosure to Meta or any investor occurred. No merge, rebase, force-push, history rewrite, Actions retry, or paid AWS/cloud activity occurred. PR #64 remains OPEN / Draft / unmerged; PR #50 remains untouched. NEM remains isolated. Ceres was not accessed or inspected.
 >
 > **Status: PATH 3 COUNSEL / GUARDIAN / STRATEGIC ANCHOR MATERIALS AND A FAIL-CLOSED F2 VERIFICATION / RECONCILIATION RUNBOOK PREPARED; LEGAL, EXTERNAL, SIMULATION, AND HARDWARE EXECUTION GATES REMAIN PENDING.**
+
+> **EGS-0198 — F2 SMALL SHELL ENGINEERING GATE PREFLIGHT BLOCKED BY UNAVAILABLE CODESPACES EXECUTOR (2026-12-25 10:17 PM CST):** Re-read current main STATUS.md first and confirmed EGS-0197. Inspected the research branch, exact Small Shell test source, and live PR #64 state. This checkpoint records a blocked preflight; no test pass, failure, runtime, or hardware validation is claimed.
+>
+> **1. Exact repository and source state observed:**
+> - main STATUS.md blob at preflight: 4cde89efa1097f31eb3b1668e28fcc2327a05c6d; EGS-0197 present.
+> - research STATUS.md blob at preflight: 23148f29654256a6e7be6c4eaf4ecd4823a0fd6a; EGS-0197 present.
+> - PR #64 source branch: research/orcus-m11-e8k-implementation; preflight HEAD: e0de70be7ba6810ffab882aa05f80a0c55bc2ba1.
+> - Small Shell test source blob: 391469051cf4c0d989fed5ec87cd2c3ce508b4b7.
+> - Pinned AWS HDK target remains c0671419010779e0ebcc136987ba2c8fd167b063; required Small Shell version 0x10212415.
+> - Live comparison at preflight: diverged; research branch 468 commits ahead / 202 behind main; 100 changed paths; merge base 489009442d42a482dbb22a55648244b968f6c9a9.
+>
+> **2. Execution environment and test results:**
+> - No connected GitHub Codespaces terminal or authenticated Codespaces execution interface is available in this session. The available local container is not the user's Codespace and contains no EGS checkout, no /opt/oss-cad-suite/bin, no iverilog, no vvp, no yosys, and no /tmp/aws-fpga checkout.
+> - Environment restoration, branch pull, HDK clone/checkout, and both requested commands were NOT RUN.
+> - python3 -m unittest tests/test_cl_orcus_v2_shell.py -v: NOT RUN; elapsed time NOT MEASURED; no test marker.
+> - bash scripts/run_local_ci.sh: NOT RUN; elapsed time NOT MEASURED; no PASS/FAIL summary.
+> - Acceptance criteria PASS: 19, FAIL: 0, OVERALL: PASS are NOT SATISFIED by this checkpoint. Historical archived logs are not substituted for fresh exact-head receipts.
+>
+> **3. Static test configuration issue identified (not an observed runtime failure):**
+> - tests/test_cl_orcus_v2_shell.py treats AWS_FPGA_HDK_DIR as the aws-fpga repository root and constructs root/hdk/common/shell_stable/design/interfaces.
+> - The requested environment value /tmp/aws-fpga/hdk would therefore cause the test to look under /tmp/aws-fpga/hdk/hdk/common/... and potentially skip because the interface files are not found.
+> - Before execution, either update the test's path resolver to accept both repository-root and hdk-directory forms while retaining exact pinned-commit verification, or export /tmp/aws-fpga as the variable. No assertion was weakened and no untested source fix was committed in this checkpoint.
+>
+> **4. PR #64 reconciliation disposition:**
+> - The required precondition (fresh exact-head Small Shell test plus 19/19 local CI PASS) was not met. The two-parent merge of origin/main into the research branch was NOT STARTED.
+> - No conflict resolution, merge commit, push, or GitHub mergeability retry was performed. No merge of PR #64 into main occurred.
+> - PR #64 remains OPEN / Draft / unmerged; GitHub reports mergeable=false at preflight HEAD e0de70be7ba6810ffab882aa05f80a0c55bc2ba1.
+>
+> **5. Preservation and project controls:**
+> - No RTL, test, compiler, benchmark, or hardware integration source was changed. No Codespaces checkout was modified.
+> - No GitHub Actions dispatch/retry, force-push, rebase, history rewrite, PR #64 merge, PR #50 activity, AWS instance launch, paid cloud use, AFI operation, or live telemetry occurred.
+> - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified.
+>
+> **Status: EGS-0198 PREFLIGHT RECORDED AS BLOCKED; EXACT-HEAD TESTING AND TWO-PARENT PR #64 RECONCILIATION REMAIN PENDING AN AVAILABLE CODESPACES EXECUTION ENVIRONMENT AND FRESH PASS RECEIPTS.**

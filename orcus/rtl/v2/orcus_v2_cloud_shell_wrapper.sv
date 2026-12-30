@@ -59,7 +59,8 @@ module orcus_v2_cloud_shell_wrapper #(
         aw_pending<=0;w_pending<=0;s_axi_bvalid<=1;s_axi_bresp<=0;
         if(wstrb_q!=4'hf) s_axi_bresp<=2'b10;
         else case(awaddr_q)
-          REG_DESC: if(descriptor_valid) s_axi_bresp<=2'b10;\n          else if(descriptor_word_index<10) begin
+          REG_DESC: if(descriptor_valid) s_axi_bresp<=2'b10;
+          else if(descriptor_word_index<10) begin
             descriptor_q[descriptor_word_index*32+:32]<=wdata_q;
             if(descriptor_word_index==9) begin descriptor_valid<=1;descriptor_word_index<=0;end
             else descriptor_word_index<=descriptor_word_index+1'b1;

@@ -1,117 +1,145 @@
-<!-- PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP. Evidence-bounded diligence draft; not an investment offer, legal opinion, or performance claim. -->
+<!-- PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP. Evidence-bounded diligence draft; not an investment offer, legal opinion, performance claim, or representation of patentability. -->
 
 # ORCUS v2 — Seed Technical Summary
 
-**Status:** PRE-VC TECHNICAL DILIGENCE DRAFT / EVIDENCE-BOUNDED  
-**Refresh checkpoint:** EGS-0176; source baseline `research/orcus-m11-e8k-implementation` at `bb6e6cbec1c854bd78efe14c893bf45027145286`  
-**Date:** 2026-12-20 local  
-**Source of truth:** `STATUS.md` on `main`, read before this documentation branch was created; this document is staged for review and is not yet merged.
+**Status:** PRE-VC TECHNICAL DILIGENCE / EVIDENCE-BOUNDED DRAFT  
+**Refresh checkpoint:** EGS-0198 (2026-12-25 local)  
+**Source baseline:** `bio-ctrl/EGS`; main and `research/orcus-m11-e8k-implementation`; ORCUS M11 branch HEAD immediately before reconciliation: `e3f7aa3fd54ee1ba9c297e9eff080d9a34e8de27`  
+**Purpose:** Summarize EGS-0176 and later engineering, platform, IP, and commercial diligence facts without promoting unexecuted plans or founder-reported results into verified hardware claims.
 
 ## 1. Executive overview
 
-EGS is developing ORCUS, an advanced-computing research platform. ORCUS v1 is an FPGA-oriented signed-INT4 accelerator prototype. ORCUS v2 investigates a more autonomous, memory-local inference architecture using banked local SRAM/KV, a ready/valid activation ring, integer vector operations, fused causal-attention score streaming and a bounded descriptor sequencer.
+EGS is developing ORCUS, an advanced-computing research platform. ORCUS v1 is an FPGA-oriented signed-INT4 accelerator prototype. ORCUS v2 is an in-development memory-local inference architecture combining a four-bank logical local-memory/KV map, a ready/valid activation ring, integer vector operations, descriptor-driven execution, and a causal query/key (QK) score-stream path into a Softmax-associated consumer.
 
-The engineering thesis is that reducing avoidable data movement may improve inference efficiency. That remains a hypothesis until matched hardware/runtime measurements support it. This document separates historical M1–M9 evidence, M11 software/RTL regression evidence, FPGA implementation status and future AWS F2 work. It does not claim an ASIC, customer traction, production readiness, cloud-FPGA performance or silicon advantage.
+The central engineering hypothesis is that keeping selected model state and intermediate data local may reduce avoidable host/device data movement. That hypothesis has not yet been demonstrated as a measured system-level power, throughput, latency, or thermal advantage. The current evidence spans historical RTL simulation, formal checks, library mapping, ECP5 implementation reports, an archived local regression log, and AWS F2 source/interface work. It does not establish an AWS F2 implementation, live FPGA inference, physical SRAM implementation, ASIC PPA, production readiness, customer acceptance, or commercial performance.
 
-## 2. M1–M9 engineering baseline
+## 2. Historical M1–M9 baseline
 
-- **M1–M3 signed-INT4 arithmetic:** the fused Baugh–Wooley/Dadda design reduced mapped area by 36.10% and estimated total power by 37.57% against the documented direct-expression baseline in a 32-lane Nangate45 research comparison. These are pre-layout library estimates with simulated switching activity, not measured silicon area or power.
-- **M4 integrated tile:** accepted ECP5 implementation results recorded 101.688 / 109.325 / 114.745 / 115.727 MHz for 4/8/16/32 lanes; Yosys SAT proves the documented accumulator no-overflow bound under its stated model assumptions.
-- **M5.3 four-tile array:** accepted ECP5 implementation used 8 DP16KD and reached 102.827759 MHz at a 100 MHz target. In the same four-sample testbench, weight-load writes fell 75%, total host writes fell 44.12%, and simulated cycles fell 34.19% after weight-stationary reuse. These are testbench and FPGA implementation results, not application tokens/sec or measured physical bandwidth.
-- **M6–M8 compiler/runtime:** the software path validates and packs quantized models, generates commands and memory plans, and supports closed-loop RTL simulation. The recorded M8 profile used d_model=10, two heads, head_dim=5, sequence length 10 and FFN width 12; cached execution matched independent full-prefix recomputation for the tested probabilities and context. This does not establish production Transformer throughput or a fully autonomous silicon implementation.
-- **M9 ULX3S-85F board blueprint:** the accepted board-targeted build reported 8 DP16KD, 5,520 LUT4, 4,911 flip-flops and 78.003120 MHz routed Fmax against a 25 MHz board-clock constraint. The build and UART-to-MLP RTL simulation do not prove physical programming or live board inference.
+The following are historical repository-recorded results. Their stated measurement stages matter:
 
-## 3. M10–M11 architecture and latest verification
+- **M1–M3 signed-INT4 arithmetic:** A fused Baugh–Wooley/Dadda design reduced mapped area by 36.10% and estimated total power by 37.57% versus the documented direct-expression baseline in a 32-lane Nangate45 research comparison. These are pre-layout library estimates with simulated switching activity, not measured silicon area or power.
+- **M4 integrated tile:** Accepted ECP5 implementation results recorded 101.688 / 109.325 / 114.745 / 115.727 MHz for 4/8/16/32 lanes. Yosys SAT proves the documented accumulator no-overflow bound under the harness assumptions.
+- **M5.3 four-tile array:** The accepted ECP5 implementation used 8 DP16KD and reported 102.827759 MHz at a 100 MHz target. In the recorded four-sample testbench, weight-load writes fell 75%, total host writes fell 44.12%, and simulated cycles fell 34.19% after weight-stationary reuse. Transaction and cycle reductions are testbench results; they are not application tokens/second or measured physical bandwidth.
+- **M6–M8 software/model path:** The repository contains model preparation, quantized packing, command generation, memory planning, and RTL-simulation tooling. The recorded M8 profile used d_model=10, two heads, head_dim=5, sequence length 10, and FFN width 12; cached execution matched independent full-prefix recomputation for the tested probabilities/context. This does not establish a complete production compiler SDK, a fully autonomous on-chip Transformer runtime, or long-context physical execution.
+- **M9 ULX3S-85F target:** The accepted board-targeted ECP5 build reported 8 DP16KD, 5,520 LUT4, 4,911 flip-flops, and 78.003120 MHz routed Fmax against a 25 MHz board-clock constraint. Build and UART-to-MLP RTL simulation evidence do not prove physical board programming or live board inference.
 
-M10.6 selected Candidate E-8KiB as the M11 RTL hypothesis. The logical organization uses four 2,048-byte banks (8,192 logical bytes total), including separate K and V planes. The sequence-256 4,096-byte K/V working set and zero-spill result are model/contract facts under the specified representation; they are not proof of physical SRAM capacity, FPGA mapping or runtime performance.
+## 3. E-8KiB / M11 architecture
 
-**M11.5 regression checkpoint — founder-reported:**
-- Feature source commit: `bb6e6cbec1c854bd78efe14c893bf45027145286`.
-- Command: `bash scripts/run_local_ci.sh`.
-- Result reported by founder: **19 PASS / 0 FAIL**, elapsed **279 seconds**.
-- Supplied local log: `/tmp/egs-orcus-local-ci/run-20261221T024909Z.log`; the raw local log was not independently retrieved during this documentation refresh.
-- Reported cycle outputs: `QK_SCORE_CYCLES keys=256 cycles=268` and `QK_TOP_CYCLES keys=256 cycles=275`.
-- This receipt supports the stated local regression checkpoint only. It is not an AWS F2 synthesis, implementation, AFI, physical-board or `LIVE_RUNTIME` receipt.
+M10.6 selected Candidate E-8KiB as the M11 architecture hypothesis. The logical address map comprises four separately addressed 2,048-byte banks (8,192 logical bytes total):
 
-**M11.6 ULX3S diagnostic — founder-reported local tool output:**
-- The registered KV collision-abort change is reported to remove the combinational feedback-loop blocker; nextpnr passed loop analysis.
-- Placement then failed at **125,518 / 83,640 TRELLIS_COMB (150%)** on device `LFE5U-85F-6BG381C`.
-- There is no accepted legal placement, completed route, 25 MHz timing closure, ecppack bitstream, physical-board programming or live inference result for this M11.6 build.
-- The ~89% vector-area reduction figure supplied by the founder is not substantiated by the currently inspected report set. Before investor use, attach the before/after synthesis reports, source SHAs, target/tool versions, exact metric definition, command lines and resource counts.
+- Bank 0: model weights; the documented compiler allocation uses 576 bytes.
+- Bank 1: activation, ring, vector, and working storage; the current working allocation is capped at 1,024 bytes.
+- Bank 2: K-cache plane, 2,048 logical bytes.
+- Bank 3: V-cache plane, 2,048 logical bytes.
 
-## 4. AWS F2 Cloud-FPGA direction
+The sequence-256 K/V working set is 4,096 bytes under the specified 16-byte-per-token representation. The Python architectural model reports zero modeled KV spill for the documented sequence-256 case. This is a model/address-contract result, not evidence of physical SRAM capacity, inferred FPGA memory utilization, memory bandwidth, or live inference.
 
-**Decision:** prioritize the AWS F2 Cloud-FPGA port instead of spending the immediate engineering cycle trying to fit the full untrimmed design under the ULX3S-85F combinational-cell ceiling.
+The M11 RTL disclosure and source describe:
 
-Current source audit:
-- `orcus/rtl/v2/orcus_v2_cloud_shell_wrapper.sv` currently contains a generic AXI4-Lite control + AXI DMA wrapper. Its comments explicitly state that it is not an AWS AFI-ready top.
-- The module `orcus_v2_aws_f2_hdk_adapter_stub` is a stub and hard-wires `binding_complete=0`. Real HDK `cl_ports.vh`, shell clock/reset, DDR and DMA / Streaming Data Engine connections still need to be implemented against one pinned HDK release.
-- `benchmarks/orcus_v2_fpga_benchmark.py` defines the matched matrix M5.3, M6 and M8 × sequence lengths 10/64/256. It supports `SIMULATION`, `SYNTHESIS`, `IMPLEMENTATION` and `LIVE_RUNTIME` evidence classes. It computes throughput only from positive measured runtime and token-count receipts; cross-platform comparisons require identical workload IDs and input hashes.
-- `docs/ORCUS_AWS_F2_CLOUD_FPGA_PLAN.md` remains a plan, not a completed port. Exact HDK release, Small Shell interfaces, Vivado environment, device resource envelope and supported host transfer path must be pinned and checked before fit/headroom is claimed.
+- Per-bank read/write selection and collision/fault handling, with separate K- and V-plane row reservation/write-blocking controls. The K and V reservations are independent; a joint atomic K/V reservation or transaction is not claimed.
+- A 320-bit descriptor-v2 format with a 64-bit header and four 64-bit address slots, a bounded four-entry descriptor queue, opcode/version/length/address validation, and operation-specific engine ready/done/error handshakes.
+- A QK score producer with a bounded two-entry score FIFO and valid/ready streaming interface into a Softmax-associated consumer. The consumer stores incoming scores before running integer Softmax; this is not a fully online one-pass Softmax reduction.
+- Host initialization, descriptor submission, final outputs, and status/debug remain permitted host boundaries. The sequencer should not be characterized as an entirely host-independent model compiler/runtime.
 
-Required gates:
-1. Pin the AWS F2 HDK release/commit, Small Shell version, Vivado build, exact instance/region and target device. Review current interface headers, clocks/resets, interrupts, memory aperture and supported host transfer path.
-2. Select and document either a supported customer DMA design or AWS Streaming Data Engine path. Do not infer the interface from a generic AXI wrapper.
-3. Implement the actual Custom Logic shell adapter and run interface checks and deterministic RTL regressions.
-4. Run Vivado synthesis; archive source SHA, tool versions, resource/memory reports and constraints.
-5. Complete Vivado implementation and archive achieved clock, timing slack, critical paths and implementation status.
-6. Build/register/load an AFI on an explicitly authorized F2 instance.
-7. Execute golden-matched M5.3, M6 and M8 workloads, where supported, at sequence lengths 10/64/256; preserve raw logs, input/model hashes and SHA-256 manifests. Label only measured F2 execution as `LIVE_RUNTIME`.
+These are logical architecture and source-level RTL descriptions. They do not demonstrate physical SRAM macros or completed ASIC/FPGA implementation.
 
-No AWS instance, paid resource launch, Vivado synthesis/implementation, AFI, F2 runtime, power measurement or live benchmark has been performed. Paid execution requires explicit budget authorization. The claim that F2 will provide enough resource headroom remains a hypothesis until exact implementation reports demonstrate it.
+## 4. M11.5 local validation — archived, historical receipt
 
-## 5. Commercial targets and capital plan
+The repository includes `artifacts/m11_5/console_19of19.log`. The archived log itself was inspected and records:
 
-All figures below are founder objectives, not financing commitments or forecasts.
+- Logged source commit: `90ccb0303d3e7788daa557204db31214f87712cd`.
+- Python 3.11.13, Icarus Verilog 11.0, and Yosys 0.23.
+- `PASS: 19`, `FAIL: 0`, and `OVERALL: PASS`.
+- Elapsed time: 340 seconds.
+- Three optional board tools (nextpnr-ecp5, ecppack, openFPGALoader) were unavailable; the log explicitly describes the run as simulation/formal/synthesis tests, not physical-board validation.
+- Recorded simulation-cycle lines include `QK_SCORE_CYCLES keys=256 cycles=268` and `QK_TOP_CYCLES keys=256 cycles=275`; the log also records a length-256 vector Softmax run at 459 cycles.
 
-- **Q1 2027 — $5M–$12M rolling SAFE / Seed target.** Founder preference: no angel checks. Ownership objective: 85%–90%+ founder ownership immediately before Seed dilution. Contingent hiring objective: 2–3 veteran DFW/Austin ASIC or physical-design architects, with contemplated 1%–3% equity terms activated only upon Seed close. No funding, offers or hires are claimed.
-- **Late 2027 — $15M–$25M Series A target.** The 3×–5× step-up is a thesis, not a present valuation or promised outcome. Proposed evidence gates include a licensed foundry PDK port, signoff post-layout PPA across corners, MPW shuttle tapeout plan and 2–3 commercial customer LOIs.
-- **2028–2029 — $50M–$100M+ Series B scale target.** Intended milestones include MPW test-chip tapeout, first-silicon bring-up with measured tokens/sec and tokens/watt, compiler/runtime SDK and production-oriented ORCUS v3 silicon.
+This is an archived local validation receipt for the logged source revision. It is not a fresh run against the current PR head, not an AWS F2 result, and not a measurement of application tokens/second, user-visible latency, or power. Other 19/19 results mentioned in older ledger entries without a corresponding raw log should remain identified as founder-reported.
 
-## 6. Allen / DFW headquarters plan
+## 5. M11.6 ULX3S-85F diagnostic
 
-- **Q1 2027:** 2,500–4,000 sq ft launch war room and hardware bring-up bench in Allen, Texas.
-- **Post-Seed, Q2–Q4 2027:** 10,000–15,000 sq ft Class-A office and clean-power silicon bring-up lab; explore potential incentives with the Allen Economic Development Corporation.
-- **Post-Series A, 2028+:** 30,000–50,000+ sq ft flagship EGS headquarters and customer-validation campus in Allen.
+The EGS-0173 through EGS-0176 status records describe a registered collision-abort correction intended to remove a combinational feedback-loop blocker. The nextpnr loop-analysis pass and subsequent capacity result are recorded as founder-reported local tool output:
 
-These are phased site and facility targets only. No lease, property, incentive, construction or facility commitment is claimed.
+- Target: LFE5U-85F-6BG381C.
+- Reported nextpnr combinational utilization: 125,518 / 83,640 TRELLIS_COMB (150%).
+- Placement stopped at the device's utilization ceiling.
 
-## 7. IP and corporate diligence
+The raw nextpnr logs were not attached as independently inspected evidence in this summary refresh. No legal placement, completed routing, 25 MHz timing closure, ecppack bitstream, physical board programming, or live board inference is established for this M11.6 full design. The earlier M9 board-targeted build remains a separate historical result and must not be conflated with M11.6.
 
-The invention-disclosure draft should be reviewed by qualified patent counsel before external investor disclosure. Counsel should assess inventorship, ownership chain, prior art, novelty, claim scope, filing timing and freedom to operate, and verify micro-entity eligibility. No patent application or legal conclusion is claimed.
+The founder-supplied approximately 89% vector-area-reduction figure remains unsupported by an inspectable before/after report set, exact metric definition, source SHAs, tool versions, and reproducible commands. Do not use it as an investor-facing metric until those artifacts are attached and independently reviewed.
 
-The proposed corporate path is a Delaware C-Corporation, followed by properly documented IP assignments and corporate banking. Qualified legal and accounting advisers should determine required formation, securities, tax and signature steps, including parent/guardian or authorized-adult co-signatures wherever legally required. No entity, bank account, assignment or securities issuance is claimed complete.
+## 6. AWS F2 / Small Shell workstream — source integration, not hardware completion
 
-## 8. Evidence classes and diligence gaps
+### F2-0 platform contract
 
-| Area | Current evidence | Does not establish |
-|---|---|---|
-| M1–M9 | Historical RTL simulation, SAT, library mapping and ECP5 implementation receipts | Silicon PPA, physical-board live inference or commercial performance |
-| M10.5 | Python architectural model reports zero modeled KV spill at sequence 10/64/256 under the frozen logical memory map | RTL/FPGA/physical KV behavior |
-| M11.5 | Founder-reported 19/19 local CI at `bb6e6cb` | Independently inspected raw log, AWS F2, physical board or live runtime |
-| M11.6 ECP5 | Founder-reported loop-analysis pass and 150% combinational capacity diagnostic | Legal placement, routing, timing closure or bitstream |
-| AWS F2 | Generic AXI wrapper, adapter stub and benchmark contract | HDK integration, synthesis, implementation, AFI, runtime or measured throughput |
-| IP / corporate | Draft disclosure and proposed entity strategy | Patent filing, patentability, ownership clearance, incorporation or banking |
-| Commercial | Capital, LOI, hiring and HQ targets | Funds raised, signed customers, hires or facilities |
+The AWS public `aws/aws-fpga` source was pinned in the repository to commit `c0671419010779e0ebcc136987ba2c8fd167b063`, with Small Shell version `0x10212415`. The selected initial Vivado target is 2025.2 because it is listed by the pinned HDK; the actual installed Vivado build, license state, Developer AMI, OS/kernel, exact device part/package, and shell checkpoint hash remain to be verified in the authorized build environment.
+
+The pinned Small Shell interface distinguishes:
+- `clk_main_a0` and active-low synchronous `rst_main_n`;
+- OCL AXI-Lite control/status;
+- 512-bit PCIM outbound host-memory traffic;
+- inbound PCIS / DMA-PCIS, interrupt, and function-level-reset interfaces;
+- DDR and HBM-related interface/control signals, which must not be represented as an implemented datapath merely because shell ports exist.
+
+The selected first host-memory path is customer-implemented DMA over PCIM. ORCUS's internal DMA interface is 32-bit while PCIM is 512-bit, so direct wiring/renaming is invalid. A protocol-safe 16:1 packing/unpacking boundary or a deliberately revised 512-bit-native DMA interface is required, including alignment, byte enables, 64-byte beat handling, 4-KiB burst splitting, physical host-address ownership, response IDs/errors, backpressure, and bounded timeout behavior.
+
+### F2-1 source artifacts
+
+The research branch added:
+- `orcus/rtl/v2/cl_orcus_v2.sv`, a Small Shell top source mapping OCL BAR0, PCIM, reset, FLR, interrupt, and inactive/unused interfaces against the pinned Small Shell template;
+- `orcus/rtl/v2/orcus_v2_aws_f2_cl.sv`, the CL boundary;
+- updates to `orcus/rtl/v2/orcus_v2_dma_engine.sv` and `orcus/rtl/v2/orcus_v2_pcim_dma_bridge.sv` for 32-to-512-bit packing/unpacking, beat/page boundaries, response/error handling, and malformed framing behavior;
+- `tests/rtl/orcus_v2_pcim_dma_bridge_tb.sv` and `scripts/run_f2_pcim_smoke.sh` for standalone bridge-level protocol checks;
+- `tests/test_cl_orcus_v2_shell.py`, a full Small Shell hierarchy elaboration/handshake test source covering reset, OCL STATUS read/CLEAR write, CL_TEMPLATE FLR-done behavior, and core DMA reachability/lane packing at the PCIM boundary.
+
+These artifacts establish source and testbench preparation only. A prior standalone 32-to-512-bit bridge pass (one test, 0.052 seconds, marker `PASS_PCIM_BRIDGE_32_TO_512`) is recorded as founder-reported in the ledger; the raw execution receipt was not independently inspected for this refresh. The full Small Shell test's Icarus execution remains **NOT RUN** in EGS-0194/0198. No full-shell elaboration/simulation pass is asserted.
+
+**Test environment note:** the current Python test treats `AWS_FPGA_HDK_DIR` as the aws-fpga repository root and appends `hdk/common/shell_stable/design/interfaces`. To satisfy the current resolver, use `AWS_FPGA_HDK_DIR=/tmp/aws-fpga`; exporting `/tmp/aws-fpga/hdk` without updating the resolver would append an extra `hdk/` path and may cause a skip. Any resolver correction must continue verifying the exact pinned Git commit and must not weaken simulation assertions.
+
+### Explicit F2 evidence boundary
+
+No Vivado synthesis, Vivado implementation/place-and-route, timing closure, AFI build/register/load, authorized F2 instance runtime, live F2 telemetry, measured throughput/latency/power/thermal result, or physical hardware result is claimed. The benchmark scripts define receipt validation and workload matching; they do not themselves run workloads or generate physical measurements. Paid AWS execution requires a separately authorized budget and properly authorized AWS contracting/account authority.
+
+## 7. Compiler, IP, and corporate diligence
+
+The Python model/compiler workflow is an evolving software path for model preparation, quantized packing, descriptor generation, memory planning, and simulation. It should not be represented as a complete, qualified, generally available Python-to-RTL compiler SDK or an autonomous deployed Transformer runtime without separate implementation and validation evidence.
+
+The patent disclosure draft identifies three proposed technical subject areas: banked local memory and K/V plane reservation; the 320-bit descriptor queue/sequencer; and QK-to-Softmax score streaming. It is a technical invention-disclosure draft, not a patent application or legal opinion. The compiler requires a separate inventor-supported disclosure and counsel coverage review before EGS can claim the compiler is included in any provisional filing. Inventorship, chain of title, prior art, written description/enablement, claim scope, ownership and freedom to operate remain qualified-counsel matters. No USPTO filing receipt or patent-pending status is claimed.
+
+Delaware corporation formation, Texas foreign qualification, founder/contributor IP assignment, EIN, corporate bank account, and related securities/tax steps remain planned legal workstreams. No incorporation, executed assignment, bank account, or securities issuance is claimed complete.
+
+## 8. Commercial objectives and diligence gaps
+
+All financing and facility figures are founder targets, not commitments, forecasts, or secured resources:
+
+- Q1 2027: $5M–$12M rolling SAFE/Seed target; a preferred no-angel-check approach; 85%–90%+ founder ownership before Seed dilution as an objective.
+- Late 2027: $15M–$25M Series A target, dependent on actual F2 implementation evidence, licensed PDK access, signoff-quality post-layout PPA, credible MPW plan, and customer validation.
+- 2028–2029: $50M–$100M+ Series B scale objective, dependent on tapeout, silicon bring-up, measured tokens/sec and tokens/watt, and production-oriented product development.
+- Allen / DFW facility sizes and phases remain site-selection and capital-dependent targets only.
+
+No financing, customer LOI, foundry/PDK access, MPW allocation, lease, hire, or revenue is claimed secured.
 
 ## 9. Investor-safe positioning
 
-**Supportable:** “ORCUS v2 is an in-development memory-local accelerator architecture. The founder reports that the M11.5 local regression suite passed 19/19 checks at source commit `bb6e6cb`. The current M11.6 ULX3S implementation passed combinational-loop analysis but exceeds the target board's reported combinational-cell capacity. EGS is prioritizing an AWS F2 Custom Logic port; the existing wrapper still requires real HDK shell integration, and no AWS implementation or live-runtime performance result is yet established.”
+**Supportable:** “ORCUS v2 is an in-development signed-INT4, memory-local inference architecture with a four-bank 8-KiB logical address map, a 320-bit descriptor-based execution controller, and a QK score-stream path into a Softmax-associated consumer. An archived M11.5 local validation log records 19/19 simulation/formal validation steps on its logged source revision. The research branch includes an AWS F2 Small Shell top and 32-to-512-bit PCIM bridge source plus testbench collateral, but the full Small Shell test remains unexecuted and no Vivado implementation, AFI, or live F2 inference telemetry is established.”
 
-**Not currently supportable:** “ORCUS v2 has proven cloud-FPGA performance,” “ORCUS is faster or more energy-efficient than NVIDIA,” “the AWS F2 port fits with headroom,” “ORCUS is production-ready,” “ORCUS has silicon PPA,” “ORCUS has a patentable moat,” or any statement that capital, customer LOIs, a foundry relationship, patent rights or company formation are secured.
+**Not currently supportable:** “ORCUS v2 has proven live F2 performance,” “the AWS F2 port is synthesized or timing-closed,” “ORCUS is faster or more energy-efficient than NVIDIA,” “the 8-KiB logical map is placed physical SRAM,” “the compiler is a production-qualified SDK,” “the design is production-ready,” “ORCUS has silicon PPA,” “patent rights are secured,” or any claim that financing/customer/foundry commitments are closed.
 
 ## 10. Immediate diligence checklist
 
-- [ ] Attach the raw M11.5 local CI log and source/toolchain manifest.
-- [ ] Attach raw Yosys and nextpnr reports for the M11.6 loop-analysis and capacity result.
-- [ ] Reproduce the ~89% vector-area comparison or remove it from external materials.
-- [ ] Pin exact AWS F2 HDK / Small Shell / Vivado versions and implement the real adapter.
-- [ ] Produce Vivado synthesis and implementation reports before claiming F2 fit or timing.
-- [ ] Produce AFI and hashed `LIVE_RUNTIME` workload receipts before claiming throughput.
-- [ ] Obtain independent architecture/benchmark review and validate customer problem/buyer interest.
-- [ ] Complete patent-counsel, inventorship, ownership and micro-entity review.
-- [ ] Prepare a milestone-linked use-of-proceeds, hiring budget, runway and facility plan.
+- [ ] Preserve and reference the archived M11.5 log with its logged source SHA, versions, 19/19 summary, and optional-tool limitations.
+- [ ] Attach raw nextpnr / Yosys reports and reproducible commands for M11.6 loop analysis and capacity diagnostics.
+- [ ] Reproduce the claimed ~89% vector-area comparison or remove it from external materials.
+- [ ] Resolve the Small Shell test's HDK environment-root convention, then execute the exact pinned full-shell Icarus test and retain raw output/elapsed time.
+- [ ] Run the local CI on the exact research-branch head and distinguish historical logs from current-head receipts.
+- [ ] Verify actual Vivado build/license, exact device part/package, Developer AMI/OS, shell checkpoint and resource limits.
+- [ ] Complete Vivado synthesis and implementation; archive utilization, timing, constraints, and critical-path reports.
+- [ ] Only after implementation acceptance, authorize AFI and F2 runtime activity; retain raw telemetry, model/workload hashes, measured power methodology, and SHA-256 manifests.
+- [ ] Obtain independent architecture/benchmark review and validate a specific customer problem/buyer.
+- [ ] Complete counsel-led inventorship, chain-of-title, patent disclosure (including the compiler), filing, micro-entity, corporate formation, and securities/tax review.
+- [ ] Build a milestone-linked use-of-proceeds, team, schedule, and budget plan.
 
+**Evidence rule:** classify every item as archived local log, founder-reported receipt, source-level artifact, model result, synthesis result, implementation result, or live-runtime measurement. Do not promote one evidence class into another.
 
 ## EGS-0200 energy-infrastructure application thesis (2026-12-30)
 

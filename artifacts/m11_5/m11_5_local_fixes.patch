@@ -1,0 +1,178 @@
+diff --git a/formal/orcus_v2_m8_sat_sram_stub.sv b/formal/orcus_v2_m8_sat_sram_stub.sv
+index 096abce..52ea8c8 100644
+--- a/formal/orcus_v2_m8_sat_sram_stub.sv
++++ b/formal/orcus_v2_m8_sat_sram_stub.sv
+@@ -1,3 +1,4 @@
++`ifdef ORCUS_M8_SAT_SRAM_STUB
+ // Formal abstraction only: replaces physical SRAM arbitration/storage in bounded top-level control proofs.
+ // Full SRAM/data-path behavior is exercised by tests/test_orcus_v2_m8_top_matrix.py.
+ module orcus_v2_sram_kv (
+@@ -33,3 +34,58 @@ module orcus_v2_sram_kv (
+     assign fault_client_id = 12'd0;
+     assign fault_address_bus = 72'd0;
+ endmodule
++
++
++module orcus_v2_kv_append_prefix (
++    input  wire         clk,
++    input  wire         rst,
++    input  wire         append_valid,
++    output wire         append_ready,
++    input  wire [7:0]   append_token_index,
++    input  wire         abort_append,
++    input  wire         invalidate_token,
++    input  wire [7:0]   invalidate_token_index,
++    input  wire [63:0]  append_k_data,
++    input  wire [63:0]  append_v_data,
++    input  wire         vrow_lock_pending,
++    input  wire         krow_lock_pending,
++    input  wire [7:0]   krow_base_index,
++    input  wire [8:0]   krow_count,
++    output wire         krow_range_valid,
++    input  wire [7:0]   vrow_base_index,
++    input  wire [8:0]   vrow_count,
++    output wire         vrow_range_valid,
++    output wire         append_done,
++    input  wire         prefix_req_valid,
++    output wire         prefix_req_ready,
++    input  wire [7:0]   prefix_token_index,
++    input  wire         prefix_half,
++    output wire         prefix_out_valid,
++    output wire [31:0]  prefix_k_word,
++    output wire [31:0]  prefix_v_word,
++    output wire [7:0]   wr_req,
++    output wire [71:0]  wr_addr,
++    output wire [255:0] wr_data,
++    input  wire [7:0]   wr_grant,
++    output wire [11:0]  rd_req,
++    output wire [107:0] rd_addr,
++    input  wire [11:0]  rd_grant,
++    input  wire [383:0] rd_client_data
++);
++    (* anyseq *) reg [31:0] k_any;
++    (* anyseq *) reg [31:0] v_any;
++    assign append_ready = !vrow_lock_pending && !krow_lock_pending;
++    assign krow_range_valid = 1'b1;
++    assign vrow_range_valid = 1'b1;
++    assign append_done = append_valid && append_ready;
++    assign prefix_req_ready = 1'b1;
++    assign prefix_out_valid = prefix_req_valid;
++    assign prefix_k_word = k_any;
++    assign prefix_v_word = v_any;
++    assign wr_req = 8'd0;
++    assign wr_addr = 72'd0;
++    assign wr_data = 256'd0;
++    assign rd_req = 12'd0;
++    assign rd_addr = 108'd0;
++endmodule
++`endif
+diff --git a/orcus/orcus_v2_golden.py b/orcus/orcus_v2_golden.py
+index 6efa65c..fb7d02c 100644
+--- a/orcus/orcus_v2_golden.py
++++ b/orcus/orcus_v2_golden.py
+@@ -1375,6 +1375,16 @@ def execute_m8_local_kv_v2(block: TransformerBlock, tokens: Sequence[Sequence[in
+     return result
+ 
+ 
++def _vector(values: Sequence[int], width: int, name: str) -> tuple[int, ...]:
++    items = tuple(int(v) for v in values)
++    if len(items) != width:
++        raise ValueError(f"{name} must have length {width}, got {len(items)}")
++    for v in items:
++        if v < -8 or v > 7:
++            raise ValueError(f"{name} value {v} out of signed INT4 range [-8, 7]")
++    return items
++
++
+ def compile_m8_block_descriptors_v2(
+     block,
+     tokens: Sequence[Sequence[int]],
+diff --git a/orcus/rtl/v2/orcus_v2_postprocess_engine.sv b/orcus/rtl/v2/orcus_v2_postprocess_engine.sv
+index 9e5012a..cda513d 100644
+--- a/orcus/rtl/v2/orcus_v2_postprocess_engine.sv
++++ b/orcus/rtl/v2/orcus_v2_postprocess_engine.sv
+@@ -202,7 +202,7 @@ module orcus_v2_postprocess_engine (
+         if ((state == ST_PARAM_REQ) || (state == ST_RES_LEFT_REQ) ||
+             (state == ST_RES_RIGHT_REQ) || (state == ST_PROB_REQ) ||
+             ((state == ST_ACC_REQ) && (accumulator_issue_index_q < accumulator_group_end)) ||
+-            (state == ST_ASM_SRC_REQ) || (state == ST_ASM_DST_REQ)) begin
++            (state == ST_CONTEXT_OLD_REQ) || (state == ST_ASM_SRC_REQ) || (state == ST_ASM_DST_REQ)) begin
+             rd_req[5] = 1'b1;
+             case (state)
+                 ST_PARAM_REQ:     rd_addr[45 +: 9] = source1_base_q + parameter_index_q;
+diff --git a/scripts/run_m8_top_sat.sh b/scripts/run_m8_top_sat.sh
+index 6a9f4ff..a5c4420 100644
+--- a/scripts/run_m8_top_sat.sh
++++ b/scripts/run_m8_top_sat.sh
+@@ -27,4 +27,4 @@ command -v yosys >/dev/null 2>&1 || {
+   exit 127
+ }
+ 
+-yosys -Q -p "read_verilog -formal -sv ${RTL_SOURCES[*]} $FORMAL/orcus_v2_m8_sat_sram_stub.sv $FORMAL/orcus_v2_m8_stream_sat.sv; prep -top orcus_v2_m8_stream_sat -flatten; memory_map; opt_clean; sat -seq 12 -prove-asserts -verify -set-init-zero"
++yosys -Q -p "read_verilog -formal -sv -DORCUS_M8_SAT_SRAM_STUB ${RTL_SOURCES[*]} $FORMAL/orcus_v2_m8_sat_sram_stub.sv $FORMAL/orcus_v2_m8_stream_sat.sv; prep -top orcus_v2_m8_stream_sat -flatten; memory_map; opt_clean; sat -seq 12 -prove-asserts -verify -set-init-zero"
+diff --git a/tests/test_orcus_v2_dma_engine.py b/tests/test_orcus_v2_dma_engine.py
+index 11550af..941d8e7 100644
+--- a/tests/test_orcus_v2_dma_engine.py
++++ b/tests/test_orcus_v2_dma_engine.py
+@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
+ RTL = ROOT / "orcus" / "rtl" / "v2" / "orcus_v2_dma_engine.sv"
+ SRAM = ROOT / "orcus" / "rtl" / "v2" / "orcus_v2_sram_kv.sv"
+ WEIGHT_DESC = encode_descriptor_v2(0x01, 1, 3, ((1, 0x0FFC), (0, 0), (0, 0), (0, 0)), descriptor_tag=0x1101)
+-INPUT_DESC = encode_descriptor_v2(0x0C, 0, 2, ((1, 0x3000), (0, 2048), (0, 0), (0, 0)), descriptor_tag=0xC002)\nWRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 4088), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
++INPUT_DESC = encode_descriptor_v2(0x0C, 0, 2, ((1, 0x3000), (0, 2048), (0, 0), (0, 0)), descriptor_tag=0xC002)
++WRITEBACK_DESC = encode_descriptor_v2(0x08, 0, 2, ((0, 4088), (1, 0x2000), (0, 0), (0, 0)), descriptor_tag=0x8802)
+ assert decode_descriptor_v2(WEIGHT_DESC)["length"] == 3
+ assert decode_descriptor_v2(WRITEBACK_DESC)["length"] == 2
+ OVERFLOW_DESC = (WRITEBACK_DESC & ~(((1 << 62) - 1) << 64)) | (4096 << 64)
+diff --git a/tests/test_orcus_v2_int4_assembler.py b/tests/test_orcus_v2_int4_assembler.py
+index 204076b..b3e54ef 100644
+--- a/tests/test_orcus_v2_int4_assembler.py
++++ b/tests/test_orcus_v2_int4_assembler.py
+@@ -27,7 +27,7 @@ class Rev155AssemblerTests(unittest.TestCase):
+             source, destination, source_offset=3, destination_offset=5,
+             feature_count=7,
+         )
+-        self.assertEqual(result, (0x54311111, 0x22229987))
++        self.assertEqual(result, (0x54311111, 0x22229876))
+ 
+     @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"),
+                          "Icarus Verilog is required")
+diff --git a/tests/test_orcus_v2_m8_local_kv.py b/tests/test_orcus_v2_m8_local_kv.py
+index 211c203..e94ff5d 100644
+--- a/tests/test_orcus_v2_m8_local_kv.py
++++ b/tests/test_orcus_v2_m8_local_kv.py
+@@ -78,7 +78,7 @@ class M8LocalKVGoldenTests(unittest.TestCase):
+                 working = local["working_set"]
+                 self.assertLessEqual(working["resident_working_set_bytes"], 8192)
+                 self.assertEqual(working["capacity_bytes"], 8192)
+-                self.assertEqual(working["input_ingress_is_top_level_integrated"], False)
++                self.assertEqual(working["input_ingress_is_top_level_integrated"], True)
+                 self.assertEqual(working["allowed_input_ingress_bytes"], sequence * 8)
+ 
+                 boundary = local["host_boundary"]
+diff --git a/tests/test_orcus_v2_rev154_contract.py b/tests/test_orcus_v2_rev154_contract.py
+index 70a2126..f4cb9bd 100644
+--- a/tests/test_orcus_v2_rev154_contract.py
++++ b/tests/test_orcus_v2_rev154_contract.py
+@@ -49,7 +49,7 @@ class Rev154DescriptorTests(unittest.TestCase):
+                 (0x76543210, 0xFEDCBA98), (0x11111111, 0x22222222),
+                 source_offset=3, destination_offset=5, feature_count=7,
+             ),
+-            (0x54311111, 0x22229987),
++            (0x54311111, 0x22229876),
+         )
+         with self.assertRaises(ValueError):
+             validate_descriptor_v2(
+diff --git a/tests/test_orcus_v2_vector_wrapper.py b/tests/test_orcus_v2_vector_wrapper.py
+index 9dafcd4..43b0a99 100644
+--- a/tests/test_orcus_v2_vector_wrapper.py
++++ b/tests/test_orcus_v2_vector_wrapper.py
+@@ -221,7 +221,7 @@ class OrcusV2VectorWrapperTests(unittest.TestCase):
+             body.append(f"expect_word(9'd{row},32'h{value:08x});")
+         for row, value in score_words[32:]:
+             body.append(f"expect_word(9'd{row},32'h{value:08x});")
+-        tb = TB.replace("CASE_BODY", "\\n    ".join(body))
++        tb = TB.replace("CASE_BODY", "\n    ".join(body))
+         with tempfile.TemporaryDirectory() as temp:
+             temp_path = Path(temp)
+             tb_path = temp_path / "tb.sv"

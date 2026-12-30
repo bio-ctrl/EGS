@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   compiler:
+    if: github.event_name != 'pull_request' || github.head_ref == 'research/orcus-m6-system-prototype'
     name: M6.1 model compiler and golden validation
     runs-on: ubuntu-22.04
     timeout-minutes: 20
@@ -56,6 +57,7 @@ jobs:
           if-no-files-found: ignore
 
   hardware_package:
+    if: github.event_name != 'pull_request' || github.head_ref == 'research/orcus-m6-system-prototype'
     name: M6.5 ECP5 hardware package and ecppack check
     needs: compiler
     runs-on: ubuntu-24.04

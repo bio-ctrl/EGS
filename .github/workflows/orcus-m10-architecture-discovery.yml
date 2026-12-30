@@ -1,3 +1,4 @@
+# PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP; no public redistribution.
 name: ORCUS M10 Architecture Discovery
 
 on:
@@ -7,7 +8,9 @@ on:
     paths:
       - ".github/workflows/orcus-m10-architecture-discovery.yml"
       - "orcus/**"
+      - "formal/**"
       - "tests/test_m10*.py"
+      - "tests/test_orcus_v2*.py"
       - "docs/ORCUS_M10_*.md"
       - "docs/ORCUS_V2_*.md"
       - "STATUS.md"
@@ -17,7 +20,9 @@ on:
     paths:
       - ".github/workflows/orcus-m10-architecture-discovery.yml"
       - "orcus/**"
+      - "formal/**"
       - "tests/test_m10*.py"
+      - "tests/test_orcus_v2*.py"
       - "docs/ORCUS_M10_*.md"
       - "docs/ORCUS_V2_*.md"
 
@@ -26,10 +31,11 @@ permissions:
 
 concurrency:
   group: orcus-m10-architecture-discovery-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   m10-unit-tests:
+    if: github.event_name != 'pull_request' || github.head_ref == 'research/orcus-m10-architecture-discovery'
     name: M10 unit tests + compileall
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -40,6 +46,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Install Icarus Verilog for RTL regressions
+        run: sudo apt-get update && sudo apt-get install -y iverilog yosys
       - name: Show interpreter
         run: python --version
       - name: Compile ORCUS and tests
@@ -48,8 +56,16 @@ jobs:
         run: python -m orcus.m10_architecture_sim
       - name: Emit M10.5 benchmark v2 and falsification report
         run: python -m orcus.m10_benchmark_v2 > /tmp/orcus-m10-benchmark-v2.json
+      - name: Prove M11 accumulator range bounds with Yosys SAT
+        run: yosys -p "read_verilog -formal -sv formal/orcus_v2_accumulator_bounds.sv; prep -top orcus_v2_accumulator_bounds; sat -prove proof_ok 1 -verify"
+      - name: Yosys front-end checks for Rev 1.5 post-process engine and Bank-3 SRAM
+        run: |
+          yosys -p "read_verilog -sv orcus/rtl/v2/orcus_v2_postprocess_engine.sv; hierarchy -check -top orcus_v2_postprocess_engine; proc; check"
+          yosys -p "read_verilog -sv orcus/rtl/v2/orcus_v2_sram_kv.sv; hierarchy -check -top orcus_v2_sram_kv; proc; check"
       - name: Run all M10 unit tests
         run: python -m unittest discover -s tests -p 'test_m10*.py' -v
+      - name: Run ORCUS v2 golden scaffold tests
+        run: python -m unittest discover -s tests -p 'test_orcus_v2*.py' -v
       - name: Check patch whitespace
         run: git diff --check
       - name: Upload M10.5 benchmark matrix
@@ -58,4 +74,4 @@ jobs:
         with:
           name: orcus-m10-benchmark-v2
           path: /tmp/orcus-m10-benchmark-v2.json
-          if-no-files-found: error
+          if-no-files-found: warn

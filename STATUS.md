@@ -5999,6 +5999,36 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 
 > **Status: DECEMBER 25 STATUS CLEANUP COMPLETE; EARLIER ENGINEERING HISTORY PRESERVED; EGS-0191 CHECKPOINT SYNCHRONIZED ON MAIN AND ORCUS RESEARCH BRANCH.**
 
+> **EGS-0192 — ORCUS PATENT DISCLOSURE, AWS F2 SMALL-SHELL BINDING, AND META TECHNICAL BRIEF (2026-12-25 2:29 PM CST):** Documentation and RTL implementation checkpoint on `research/orcus-m11-e8k-implementation`. This record summarizes the deliverables prepared from the latest `main:STATUS.md` EGS-0191 checkpoint. It does not merge PR #64 or claim patent filing, company formation, AWS AFI deployment, physical hardware operation, or customer validation.
+
+> **1. Patent disclosure revised for counsel review:**
+> - Rewrote `docs/ORCUS_V2_PATENT_DISCLOSURE_DRAFT.md` into three separable proposed claim families: four-bank local memory and independent K/V plane reservation; 320-bit descriptor queue/sequencer; and causal QK score streaming into the Softmax-associated consumer.
+> - Added 18 illustrative claims, a claim-to-RTL support map, prior-art questions, figure plan, inventor interview topics, and a counsel filing checklist.
+> - Corrected unsupported implications: K and V reservations are independent (no asserted joint atomic K/V transaction); the current Softmax consumer stores the streamed scores before normalization (not claimed as fully online Softmax); 8-KiB is a logical map, not proof of physical SRAM implementation.
+> - Patent disclosure commit: `be26238dec16db4dbc23f570d0e6bb41ba6a9d20`. This is a technical draft only. No filing number or patent-pending status is asserted.
+
+> **2. AWS F2 Small Shell source implementation:**
+> - Added `orcus/rtl/v2/cl_orcus_v2.sv` as an AWS Small Shell top targeting the pinned HDK source commit `c0671419010779e0ebcc136987ba2c8fd167b063` / shell version `0x10212415`.
+> - The top provides an OCL BAR0 descriptor/initialization/status aperture; PCIM outbound DMA; disabled-DDR instantiation through the pinned AWS `unused_ddr_template.inc`; interrupt request/acknowledgement; and idle tie-offs for unused interfaces. Default PCIe IDs are copied from the AWS CL_TEMPLATE example and must be replaced with authorized product IDs before AFI registration.
+> - Exposed host-error status through `orcus/rtl/v2/orcus_v2_aws_f2_cl.sv`.
+> - Updated `orcus/rtl/v2/orcus_v2_dma_engine.sv` to split 32-bit sub-bursts at 64-byte PCIM beat boundaries in addition to the existing 4-KiB page boundary.
+> - Updated `orcus/rtl/v2/orcus_v2_pcim_dma_bridge.sv` to fence cross-beat requests, validate PCIM response IDs/status, drain malformed multi-beat read responses through RLAST before presenting DMA data, and reject inconsistent DMA WLAST framing without issuing a partial PCIM write.
+> - Added `tests/rtl/orcus_v2_pcim_dma_bridge_tb.sv` and `scripts/run_f2_pcim_smoke.sh`. The testbench covers 32-to-512-bit lane packing/unpacking, backpressure, byte strobes, invalid beat crossing, response-ID and read framing errors, write WLAST mismatch, and DMA-engine beat splitting.
+> - Static named-port map audit: 43/43 boundary-adapter ports connected; 51/51 bridge ports connected; 59/59 ORCUS-core ports connected.
+> - **Simulation status: NOT RUN.** Neither `iverilog` nor `vvp` is installed in this execution environment. The smoke runner is provided for a local Icarus-enabled checkout. Full top-level elaboration against the pinned AWS HDK, Vivado synthesis/implementation, AFI generation/loading, and live F2 telemetry remain unverified / NOT EXECUTED.
+> - Small Shell top commit: `fed73f2d2e9489c4fcb07b2baa4382b8e125c910`; DMA burst-boundary commit: `51b517f71ce66badfb5c45339f5885dd0509ad02`; final bridge updates: `cc7192af08b047bf3b9798c2b4f51490a93f116f`; latest testbench update: `48a51a2f420d9aedd591cc2b40835ffe45dbdc54`; smoke runner commit: `ef421364c015c259b1d657f2139d6f1c238c6827`.
+
+> **3. Meta Reality Labs strategic buyer brief:**
+> - Added `docs/strategic/ORCUS_META_REALITY_LABS_TECHNICAL_BRIEF.md`, a one-page technical evaluation brief separating ORCUS source/model evidence from unmeasured device behavior.
+> - The requested <100-mW active and <2-mW standby values are stated as EGS-proposed evaluation gates, not published Meta specifications or measured ORCUS results. It also provides placeholders for a counsel-confirmed USPTO filing number and exact AWS F2 AFI / tokens-per-watt / power / thermal receipts, to be populated only after real filing and measurement.
+> - Meta brief commit: `d97f4d2dfc97c65e6785843aa86b18e1024da328`. Public context source: Meta's December 3, 2026 Muse Charm announcement, https://www.meta.com/blog/meet-muse-charm-the-first-device-made-for-your-muse/.
+
+> **4. Evidence and boundary summary:**
+> - No Icarus simulation pass, full Small Shell top elaboration, Vivado result, AFI, AWS F2 live inference, tokens/s, tokens/W, measured power, thermal result, physical SRAM proof, USPTO filing, C-Corp formation, or buyer acceptance is claimed.
+> - No PR merge, force-push, rebase, history rewrite, Actions retry, or paid cloud spend was performed in this checkpoint.
+> - PR #64 remains the branch containing this work; it has not been merged. PR #50, NEM, and Ceres were not accessed or changed in this task.
+>
+> **Status: THREE REQUESTED DELIVERABLES PREPARED; PATENT DRAFT AND BUYER BRIEF AVAILABLE; F2 RTL / TESTBENCH STAGED; SIMULATION AND HARDWARE VALIDATION REMAIN OPEN.**
 
 > **EGS-0193 — MOBILE-FIRST PATH 3 OPERATING LEDGER AND PR #64 READINESS ASSESSMENT (2026-12-25 2:37:23 PM CST):** Identical append-only checkpoint recorded on `main` and `research/orcus-m11-e8k-implementation`. It preserves the branch-specific historical entries that precede this checkpoint. This record captures operating goals and readiness findings; it does not claim that any legal filing, incorporation, AWS deployment, external outreach, or customer transaction has occurred.
 
@@ -6281,7 +6311,6 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 >
 > **Status: ENERGY REPLAY BENCHMARK AND TESTS AUTHORED; ALL REQUESTED TEST COMMANDS AND BENCHMARK EXECUTION REMAIN PENDING_LOCAL_EXECUTION; PR #64 CURRENT-HEAD VALIDATION BLOCKED BY BRANCH-HEAD MISMATCH TO THE REQUESTED HISTORICAL SHA AND MISSING CODESPACE / FPGA TOOLCHAIN. NO UNVERIFIED PASS OR MEASUREMENT CLAIMED.**
 
-
 > **EGS-0203 — SYSTEMVERILOG CLEANUP, TEST PACKAGE MARKERS, AND AUTOMATED GITHUB CI (2026-12-30):** Updated the primary workflow and both active PR branches as requested. Remote file verification confirms the RTL textual corrections, empty test package markers, and identical workflow content. No local RTL test or full software test was executed in this session; GitHub Actions results remain pending.
 >
 > **1. Mainline CI workflow:**
@@ -6427,3 +6456,32 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified. No force-push, rebase, reset, history rewrite, paid cloud activity, or physical hardware operation occurred.
 >
 > **Status: EGS-0206 FROZEN-HEAD VALIDATION SUITES REPORTED ZERO TEST FAILURES; PR #64 M11.5/M11.6 PASSED; PR #77 M5.3–M10 SUPPORTING ORCUS SUITES PASSED. THREE TOP-LEVEL EGS CI RUNS FAILED ONLY DURING POST-SETUP-PYTHON PIP CACHE CLEANUP. WORKFLOW FIX AND STATUS-ONLY PATH FILTER ARE COMMITTED HERE; NEW CI RUNS ON THE UPDATED HEADS ARE THE FINAL VERIFICATION GATE.**
+
+> **EGS-0208 — CURRENT-HEAD CI VERIFICATION AND CONDITIONAL MERGE GATE (2026-12-30):** Starting main HEAD `c340af2f63ad36a74522e67951a8c7c081dcbcb5`; PR #64 head `c545dd0b92383b34f9f4451089e8987400114522`; PR #77 head `7a91e3600e645f51fe560de1945e657cb1236fe8`. Objective: verify all current-head EGS and supporting workflows before the explicitly authorized standard-merge operation.
+
+> **1. Requested EGS CI runs — all three completed successfully:**
+> - **main**: run `52859228616`, job `163636203096`, https://github.com/bio-ctrl/EGS/actions/runs/52859228616 — conclusion `success`; 182 Python tests, `OK (skipped=1)`; all validation and post-job cleanup steps succeeded.
+> - **PR #64**: run `52859286094`, job `163636398955`, https://github.com/bio-ctrl/EGS/actions/runs/52859286094 — exact head `c545dd0b92383b34f9f4451089e8987400114522`; conclusion `success`; 277 Python tests, `OK (skipped=1)`; complete ORCUS local validation reported `PASS: 19`, `FAIL: 0`, `OVERALL: PASS`; all workflow steps including `Post Set up Python` succeeded.
+> - **PR #77**: run `52859320325`, job `163636516538`, https://github.com/bio-ctrl/EGS/actions/runs/52859320325 — exact head `7a91e3600e645f51fe560de1945e657cb1236fe8`; conclusion `success`; 193 Python tests, `OK (skipped=1)`; all workflow steps including post-job cleanup succeeded.
+> - The former setup-python pip-cache cleanup error was not observed in these three new EGS CI runs. One skipped Python test in each suite is recorded as skipped, not passed.
+
+> **2. PR #64 exact-head supporting validation:**
+> - Dedicated push-triggered ORCUS M11 E-8KiB Validation run `52859280208`, job `163636379227`, https://github.com/bio-ctrl/EGS/actions/runs/52859280208 — exact head `c545dd0b92383b34f9f4451089e8987400114522`; workflow conclusion `success`; 90 tests, `OK`; local ORCUS validation reported `19 PASS / 0 FAIL / OVERALL: PASS`.
+> - Three optional board tools (`nextpnr-ecp5`, `ecppack`, `openFPGALoader`) were unavailable in this M11 runner and were skipped by the local validation script. This is not a physical-board receipt.
+> - PR-event M5.3–M10 workflows were reported `skipped` on this branch. The M5.3 and M6 workflow source guards restrict execution to their dedicated head branches; PR #64 is the M11 branch. The applicable current-head M11 push workflow and the complete PR EGS CI suite both passed. Skipped workflows are not represented as test passes.
+
+> **3. PR #77 exact-head supporting validation:**
+> - M5.3 run `52859320366`: Icarus/Python-golden and ECP5 synthesis/P&R jobs both `success`; step logs show the regression and P&R evidence upload completing.
+> - M6 run `52859320349`: M6.1 compiler/runtime/golden job and M6.5 ECP5 packaging/ecppack job both `success`; the package manifest states `board_programmed: false`.
+> - M7 run `52859320311`: attention/golden/Icarus/benchmark job `success`; 4 tests, `OK`.
+> - M8 run `52859320316`: Transformer golden/Icarus/benchmark job `success`; 6 tests, `OK`.
+> - M10 run `52859320301`: unit tests and compileall job `success`; 31 tests, `OK`.
+> - M9 run `52859320319`: ULX3S-85F Yosys, board-constrained nextpnr and ecppack job `success`; archived board-build artifact ID `18284578686`, SHA-256 `643a545a0e6356270406d7aa00de3e8f607cea50f4321d8eac74b0a248648da1`. Reported nextpnr achieved Fmax is 78.003 MHz against a 25 MHz constraint. The job did not program a physical board.
+> - **M9 UART end-to-end job `163636516475` is still `in_progress`** at step `Run UART serial-frame to 2x2 MLP inference`; artifact upload and post-job cleanup are pending. The workflow has a 30-minute job timeout and its test has a 1,800-second simulator timeout. No UART pass/fail result is available yet.
+
+> **4. Merge decision and preservation:**
+> - Both PRs remain OPEN / Draft / unmerged, with GitHub reporting `mergeable=true` at the time of verification. PR #64 head remains `c545dd0b92383b34f9f4451089e8987400114522`; PR #77 head remains `7a91e3600e645f51fe560de1945e657cb1236fe8`; both currently target main at `c340af2f63ad36a74522e67951a8c7c081dcbcb5`.
+> - **Merge gate: BLOCKED / PENDING PR #77 M9 UART job.** Because one supporting exact-head job remains in progress, neither PR was marked ready for review and neither was merged. Merge commit SHAs: none; no merge operation was attempted. Once the M9 UART job completes successfully, re-fetch both PR heads and all current checks, then mark ready and merge using GitHub's standard `merge` method with expected-head SHA guards.
+> - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified. No force-push, rebase, reset, history rewrite, Actions retry, paid cloud activity, or physical-board operation occurred in this checkpoint.
+
+> **Status: THREE REQUESTED EGS CI RUNS GREEN; PR #64 EGS CI + EXACT-HEAD M11 VALIDATION GREEN; PR #77 M5.3/M6/M7/M8/M10 AND M9 BOARD-BUILD JOB GREEN; PR #77 M9 UART END-TO-END JOB STILL RUNNING. NO MERGES UNTIL THE LAST SUPPORTING CHECK IS COMPLETE AND GREEN.**

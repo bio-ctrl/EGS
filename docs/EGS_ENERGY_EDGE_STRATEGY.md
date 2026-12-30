@@ -60,3 +60,23 @@ The file orcus/energy_shadow.py provides only deterministic validation of record
 ## Explicit non-claims
 
 No sub-10-ms performance, real-time deterministic end-to-end response, production readiness, validated drilling prediction, safety certification, autonomous control, customer savings, fleet deployment, patent coverage, customer relationship, signed deal, or revenue is established by this strategy document or prototype.
+
+
+## Offline drilling replay benchmark (EGS-0202)
+
+The software benchmark is implemented in `orcus/energy_benchmark.py` and covered by `tests/test_energy_benchmark.py`. It reads row-oriented CSV/JSON records and WITSML-style `logData` blocks that include a `mnemonicList` and row data. Supported channel mnemonics include timestamp/DateTime, HKLD/hookload, WOB/weight-on-bit, RPM, SPPA/SPP, torque, and ROP. It does not claim full coverage of every WITSML store/API representation.
+
+Input values must already be normalized to these units: hookload and weight-on-bit in kN, rotary speed in rpm, standpipe pressure in MPa, torque in kN.m, and rate of penetration in m/h. The reader does not infer or convert units. Built-in envelopes are illustrative software-sanity bounds, not operational or safety limits; deployments must pass reviewed, rig- and unit-specific envelopes using `--envelopes`.
+
+The deterministic signed-INT4 path calls `orcus.quantized_mlp.run_int4_mlp` with a fixed, transparent reference workload. These weights are not trained on drilling data and do not predict dysfunction, equipment failure, or safe operating actions. Missing or non-numeric features are encoded as zero for the reference kernel and independently surfaced as validation flags. Outputs are benchmark activations only, not alerts or control recommendations.
+
+The receipt identifies `OFFLINE_SOFTWARE_BENCHMARK` and `READ_ONLY_SHADOW_REPLAY`. Per-sample p50/p95/p99 values time the quantized MLP invocation after feature encoding; samples/second is end-to-end for file load, validation, feature encoding, and inference. The input hash covers the exact source bytes. The output hash covers canonical per-row INT4 inputs, outputs, and validation flags, excluding nondeterministic timing fields. Timing results vary by machine and run; the JSON structure and output hash are reproducible for identical inputs and envelopes. No edge hardware, rig-floor, or sub-10-ms result follows from this CPU software benchmark.
+
+Example:
+
+```bash
+python3 -m orcus.energy_benchmark path/to/telemetry.csv --receipt artifacts/energy-replay-receipt.json
+python3 -m unittest tests/test_energy_benchmark.py -v
+```
+
+Tests are authored but remain `PENDING_LOCAL_EXECUTION` until run from a checked-out repository environment. No sample telemetry dataset or benchmark receipt is included in this change.

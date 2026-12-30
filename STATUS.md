@@ -6326,3 +6326,32 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified. No force-push, rebase, reset, history rewrite, paid cloud activity, or physical hardware operation occurred.
 >
 > **Status: EGS-0206 FROZEN-HEAD VALIDATION SUITES REPORTED ZERO TEST FAILURES; PR #64 M11.5/M11.6 PASSED; PR #77 M5.3–M10 SUPPORTING ORCUS SUITES PASSED. THREE TOP-LEVEL EGS CI RUNS FAILED ONLY DURING POST-SETUP-PYTHON PIP CACHE CLEANUP. WORKFLOW FIX AND STATUS-ONLY PATH FILTER ARE COMMITTED HERE; NEW CI RUNS ON THE UPDATED HEADS ARE THE FINAL VERIFICATION GATE.**
+
+> **EGS-0208 — CURRENT-HEAD CI VERIFICATION AND CONDITIONAL MERGE GATE (2026-12-30):** Starting main HEAD `c340af2f63ad36a74522e67951a8c7c081dcbcb5`; PR #64 head `c545dd0b92383b34f9f4451089e8987400114522`; PR #77 head `7a91e3600e645f51fe560de1945e657cb1236fe8`. Objective: verify all current-head EGS and supporting workflows before the explicitly authorized standard-merge operation.
+
+> **1. Requested EGS CI runs — all three completed successfully:**
+> - **main**: run `52859228616`, job `163636203096`, https://github.com/bio-ctrl/EGS/actions/runs/52859228616 — conclusion `success`; 182 Python tests, `OK (skipped=1)`; all validation and post-job cleanup steps succeeded.
+> - **PR #64**: run `52859286094`, job `163636398955`, https://github.com/bio-ctrl/EGS/actions/runs/52859286094 — exact head `c545dd0b92383b34f9f4451089e8987400114522`; conclusion `success`; 277 Python tests, `OK (skipped=1)`; complete ORCUS local validation reported `PASS: 19`, `FAIL: 0`, `OVERALL: PASS`; all workflow steps including `Post Set up Python` succeeded.
+> - **PR #77**: run `52859320325`, job `163636516538`, https://github.com/bio-ctrl/EGS/actions/runs/52859320325 — exact head `7a91e3600e645f51fe560de1945e657cb1236fe8`; conclusion `success`; 193 Python tests, `OK (skipped=1)`; all workflow steps including post-job cleanup succeeded.
+> - The former setup-python pip-cache cleanup error was not observed in these three new EGS CI runs. One skipped Python test in each suite is recorded as skipped, not passed.
+
+> **2. PR #64 exact-head supporting validation:**
+> - Dedicated push-triggered ORCUS M11 E-8KiB Validation run `52859280208`, job `163636379227`, https://github.com/bio-ctrl/EGS/actions/runs/52859280208 — exact head `c545dd0b92383b34f9f4451089e8987400114522`; workflow conclusion `success`; 90 tests, `OK`; local ORCUS validation reported `19 PASS / 0 FAIL / OVERALL: PASS`.
+> - Three optional board tools (`nextpnr-ecp5`, `ecppack`, `openFPGALoader`) were unavailable in this M11 runner and were skipped by the local validation script. This is not a physical-board receipt.
+> - PR-event M5.3–M10 workflows were reported `skipped` on this branch. The M5.3 and M6 workflow source guards restrict execution to their dedicated head branches; PR #64 is the M11 branch. The applicable current-head M11 push workflow and the complete PR EGS CI suite both passed. Skipped workflows are not represented as test passes.
+
+> **3. PR #77 exact-head supporting validation:**
+> - M5.3 run `52859320366`: Icarus/Python-golden and ECP5 synthesis/P&R jobs both `success`; step logs show the regression and P&R evidence upload completing.
+> - M6 run `52859320349`: M6.1 compiler/runtime/golden job and M6.5 ECP5 packaging/ecppack job both `success`; the package manifest states `board_programmed: false`.
+> - M7 run `52859320311`: attention/golden/Icarus/benchmark job `success`; 4 tests, `OK`.
+> - M8 run `52859320316`: Transformer golden/Icarus/benchmark job `success`; 6 tests, `OK`.
+> - M10 run `52859320301`: unit tests and compileall job `success`; 31 tests, `OK`.
+> - M9 run `52859320319`: ULX3S-85F Yosys, board-constrained nextpnr and ecppack job `success`; archived board-build artifact ID `18284578686`, SHA-256 `643a545a0e6356270406d7aa00de3e8f607cea50f4321d8eac74b0a248648da1`. Reported nextpnr achieved Fmax is 78.003 MHz against a 25 MHz constraint. The job did not program a physical board.
+> - **M9 UART end-to-end job `163636516475` is still `in_progress`** at step `Run UART serial-frame to 2x2 MLP inference`; artifact upload and post-job cleanup are pending. The workflow has a 30-minute job timeout and its test has a 1,800-second simulator timeout. No UART pass/fail result is available yet.
+
+> **4. Merge decision and preservation:**
+> - Both PRs remain OPEN / Draft / unmerged, with GitHub reporting `mergeable=true` at the time of verification. PR #64 head remains `c545dd0b92383b34f9f4451089e8987400114522`; PR #77 head remains `7a91e3600e645f51fe560de1945e657cb1236fe8`; both currently target main at `c340af2f63ad36a74522e67951a8c7c081dcbcb5`.
+> - **Merge gate: BLOCKED / PENDING PR #77 M9 UART job.** Because one supporting exact-head job remains in progress, neither PR was marked ready for review and neither was merged. Merge commit SHAs: none; no merge operation was attempted. Once the M9 UART job completes successfully, re-fetch both PR heads and all current checks, then mark ready and merge using GitHub's standard `merge` method with expected-head SHA guards.
+> - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified. No force-push, rebase, reset, history rewrite, Actions retry, paid cloud activity, or physical-board operation occurred in this checkpoint.
+
+> **Status: THREE REQUESTED EGS CI RUNS GREEN; PR #64 EGS CI + EXACT-HEAD M11 VALIDATION GREEN; PR #77 M5.3/M6/M7/M8/M10 AND M9 BOARD-BUILD JOB GREEN; PR #77 M9 UART END-TO-END JOB STILL RUNNING. NO MERGES UNTIL THE LAST SUPPORTING CHECK IS COMPLETE AND GREEN.**

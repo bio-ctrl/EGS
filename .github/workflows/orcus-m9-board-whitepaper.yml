@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   uart-e2e:
+    if: github.event_name != 'pull_request' || github.head_ref == 'research/orcus-m9-board-and-whitepaper'
     name: UART 115200 -> AXI4-Lite -> 2x2 MLP Icarus regression
     runs-on: ubuntu-22.04
     timeout-minutes: 30
@@ -43,6 +44,7 @@ jobs:
           if-no-files-found: warn
 
   board-bitstream:
+    if: github.event_name != 'pull_request' || github.head_ref == 'research/orcus-m9-board-and-whitepaper'
     name: ULX3S-85F Yosys + board-constrained nextpnr + ecppack
     runs-on: ubuntu-24.04
     timeout-minutes: 90

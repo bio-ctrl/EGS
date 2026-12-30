@@ -5999,6 +5999,36 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 
 > **Status: DECEMBER 25 STATUS CLEANUP COMPLETE; EARLIER ENGINEERING HISTORY PRESERVED; EGS-0191 CHECKPOINT SYNCHRONIZED ON MAIN AND ORCUS RESEARCH BRANCH.**
 
+> **EGS-0192 — ORCUS PATENT DISCLOSURE, AWS F2 SMALL-SHELL BINDING, AND META TECHNICAL BRIEF (2026-12-25 2:29 PM CST):** Documentation and RTL implementation checkpoint on `research/orcus-m11-e8k-implementation`. This record summarizes the deliverables prepared from the latest `main:STATUS.md` EGS-0191 checkpoint. It does not merge PR #64 or claim patent filing, company formation, AWS AFI deployment, physical hardware operation, or customer validation.
+
+> **1. Patent disclosure revised for counsel review:**
+> - Rewrote `docs/ORCUS_V2_PATENT_DISCLOSURE_DRAFT.md` into three separable proposed claim families: four-bank local memory and independent K/V plane reservation; 320-bit descriptor queue/sequencer; and causal QK score streaming into the Softmax-associated consumer.
+> - Added 18 illustrative claims, a claim-to-RTL support map, prior-art questions, figure plan, inventor interview topics, and a counsel filing checklist.
+> - Corrected unsupported implications: K and V reservations are independent (no asserted joint atomic K/V transaction); the current Softmax consumer stores the streamed scores before normalization (not claimed as fully online Softmax); 8-KiB is a logical map, not proof of physical SRAM implementation.
+> - Patent disclosure commit: `be26238dec16db4dbc23f570d0e6bb41ba6a9d20`. This is a technical draft only. No filing number or patent-pending status is asserted.
+
+> **2. AWS F2 Small Shell source implementation:**
+> - Added `orcus/rtl/v2/cl_orcus_v2.sv` as an AWS Small Shell top targeting the pinned HDK source commit `c0671419010779e0ebcc136987ba2c8fd167b063` / shell version `0x10212415`.
+> - The top provides an OCL BAR0 descriptor/initialization/status aperture; PCIM outbound DMA; disabled-DDR instantiation through the pinned AWS `unused_ddr_template.inc`; interrupt request/acknowledgement; and idle tie-offs for unused interfaces. Default PCIe IDs are copied from the AWS CL_TEMPLATE example and must be replaced with authorized product IDs before AFI registration.
+> - Exposed host-error status through `orcus/rtl/v2/orcus_v2_aws_f2_cl.sv`.
+> - Updated `orcus/rtl/v2/orcus_v2_dma_engine.sv` to split 32-bit sub-bursts at 64-byte PCIM beat boundaries in addition to the existing 4-KiB page boundary.
+> - Updated `orcus/rtl/v2/orcus_v2_pcim_dma_bridge.sv` to fence cross-beat requests, validate PCIM response IDs/status, drain malformed multi-beat read responses through RLAST before presenting DMA data, and reject inconsistent DMA WLAST framing without issuing a partial PCIM write.
+> - Added `tests/rtl/orcus_v2_pcim_dma_bridge_tb.sv` and `scripts/run_f2_pcim_smoke.sh`. The testbench covers 32-to-512-bit lane packing/unpacking, backpressure, byte strobes, invalid beat crossing, response-ID and read framing errors, write WLAST mismatch, and DMA-engine beat splitting.
+> - Static named-port map audit: 43/43 boundary-adapter ports connected; 51/51 bridge ports connected; 59/59 ORCUS-core ports connected.
+> - **Simulation status: NOT RUN.** Neither `iverilog` nor `vvp` is installed in this execution environment. The smoke runner is provided for a local Icarus-enabled checkout. Full top-level elaboration against the pinned AWS HDK, Vivado synthesis/implementation, AFI generation/loading, and live F2 telemetry remain unverified / NOT EXECUTED.
+> - Small Shell top commit: `fed73f2d2e9489c4fcb07b2baa4382b8e125c910`; DMA burst-boundary commit: `51b517f71ce66badfb5c45339f5885dd0509ad02`; final bridge updates: `cc7192af08b047bf3b9798c2b4f51490a93f116f`; latest testbench update: `48a51a2f420d9aedd591cc2b40835ffe45dbdc54`; smoke runner commit: `ef421364c015c259b1d657f2139d6f1c238c6827`.
+
+> **3. Meta Reality Labs strategic buyer brief:**
+> - Added `docs/strategic/ORCUS_META_REALITY_LABS_TECHNICAL_BRIEF.md`, a one-page technical evaluation brief separating ORCUS source/model evidence from unmeasured device behavior.
+> - The requested <100-mW active and <2-mW standby values are stated as EGS-proposed evaluation gates, not published Meta specifications or measured ORCUS results. It also provides placeholders for a counsel-confirmed USPTO filing number and exact AWS F2 AFI / tokens-per-watt / power / thermal receipts, to be populated only after real filing and measurement.
+> - Meta brief commit: `d97f4d2dfc97c65e6785843aa86b18e1024da328`. Public context source: Meta's December 3, 2026 Muse Charm announcement, https://www.meta.com/blog/meet-muse-charm-the-first-device-made-for-your-muse/.
+
+> **4. Evidence and boundary summary:**
+> - No Icarus simulation pass, full Small Shell top elaboration, Vivado result, AFI, AWS F2 live inference, tokens/s, tokens/W, measured power, thermal result, physical SRAM proof, USPTO filing, C-Corp formation, or buyer acceptance is claimed.
+> - No PR merge, force-push, rebase, history rewrite, Actions retry, or paid cloud spend was performed in this checkpoint.
+> - PR #64 remains the branch containing this work; it has not been merged. PR #50, NEM, and Ceres were not accessed or changed in this task.
+>
+> **Status: THREE REQUESTED DELIVERABLES PREPARED; PATENT DRAFT AND BUYER BRIEF AVAILABLE; F2 RTL / TESTBENCH STAGED; SIMULATION AND HARDWARE VALIDATION REMAIN OPEN.**
 
 > **EGS-0193 — MOBILE-FIRST PATH 3 OPERATING LEDGER AND PR #64 READINESS ASSESSMENT (2026-12-25 2:37:23 PM CST):** Identical append-only checkpoint recorded on `main` and `research/orcus-m11-e8k-implementation`. It preserves the branch-specific historical entries that precede this checkpoint. This record captures operating goals and readiness findings; it does not claim that any legal filing, incorporation, AWS deployment, external outreach, or customer transaction has occurred.
 
@@ -6245,6 +6275,37 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified.
 >
 > **Status: REQUESTED RTL TEXT FIXES, TEST PACKAGE MARKERS, AND AUTOMATED CI WORKFLOW ARE COMMITTED AND REMOTELY VERIFIED. BOTH PRS REMAIN DRAFT / UNMERGED; MERGE READINESS IS NOT ESTABLISHED UNTIL GITHUB ACTIONS REPORTS GREEN CHECKS.**
+
+
+> **EGS-0204 — NON-FORCE MAINLINE SYNCHRONIZATION OF BOTH ACTIVE PR BRANCHES (2026-12-30):** Added ordinary two-parent merge commits to synchronize the latest `main` into each PR source branch while preserving the existing source-branch trees. These are branch-sync commits only; neither PR was merged into main.
+>
+> **1. PR #64 source branch synchronization:**
+> - Branch: `research/orcus-m11-e8k-implementation`.
+> - Merge commit: `98eab375007793fb4012951ef03530e00b701ae3`.
+> - Parent 1 (prior research HEAD): `fdf15a2ee2f72dea945e8e0698a9462a888d4227`.
+> - Parent 2 (main HEAD): `0134f2f701b770264d82ae0f3659b439a024a0c6`.
+> - Merge tree: `a366a8ffd8af1adb604d0bd074df69b49770518f` (identical to prior branch tree; no source content changed by the synchronization).
+> - Git ref advanced with `force=false` and expected-head protection. No rebase, reset, force-push, or PR merge occurred.
+>
+> **2. PR #77 source branch synchronization:**
+> - Branch: `strategy/energy-edge-shadow-mode`.
+> - Merge commit: `32b735bbbafd802de104a6314b9af4a703ab9e75`.
+> - Parent 1 (prior strategy HEAD): `5d820467bf4c66fe5b63bd88fc0c55f2f22fec24`.
+> - Parent 2 (main HEAD): `0134f2f701b770264d82ae0f3659b439a024a0c6`.
+> - Merge tree: `c55a8256b679077be85b47bddeec0455ff63c218` (identical to prior branch tree; no source content changed by the synchronization).
+> - Git ref advanced with `force=false` and expected-head protection. No rebase, reset, force-push, or PR merge occurred.
+>
+> **3. GitHub PR metadata after synchronization:**
+> - PR #64 remained OPEN / Draft / unmerged; GitHub reported `mergeable=true` and `mergeable_state=unstable` immediately after synchronization. This is not a CI pass or merge approval.
+> - PR #77 remained OPEN / Draft / unmerged; GitHub mergeability recalculation was still `unknown` immediately after synchronization. Recheck after GitHub completes its mergeability computation.
+> - Both branches now include main HEAD `0134f2f701b770264d82ae0f3659b439a024a0c6` as the second parent of their synchronization commit.
+>
+> **4. Validation and preservation:**
+> - The earlier EGS-0203 remote source checks and YAML parse remain the only completed checks in this session. No Python tests, Icarus simulation, Yosys validation, or full local CI was run; local toolchain availability is unchanged (Python `3.13.5`, Git `2.47.3`; `iverilog`, `vvp`, `yosys`, OSS CAD Suite, and AWS HDK checkout absent).
+> - GitHub Actions runs were observed queued/pending on the source commits. No successful completion has yet been verified. New branch sync/status commits trigger the configured PR workflow again.
+> - PR #50 remains untouched. PR #64 and PR #77 remain unmerged. NEM remains isolated; Ceres was not accessed, inspected, or modified.
+>
+> **Status: BOTH PR SOURCE BRANCHES SYNCHRONIZED WITH LATEST MAIN VIA NON-FORCE TWO-PARENT COMMITS; PR #64 GITHUB MERGEABILITY TRUE / UNSTABLE; PR #77 MERGEABILITY RECALCULATION PENDING; ALL CI VALIDATION RESULTS STILL PENDING.**
 
 
 > **EGS-0205 — GITHUB ACTIONS QUEUE / MERGE-GATE AUDIT (2026-12-30 3:44 PM CST):** Re-read current main:STATUS.md before auditing the exact GitHub Actions run IDs previously reported for main, PR #64, and PR #77. GitHub still reports all three EGS CI workflow jobs as `queued`; none has started execution, none has step logs, and no pass/fail result can be claimed. This checkpoint is a queue-state observation, not a successful validation receipt.

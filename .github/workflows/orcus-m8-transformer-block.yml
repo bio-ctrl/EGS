@@ -13,6 +13,7 @@ permissions:
 
 jobs:
   transformer:
+    if: github.event_name != 'pull_request' || github.head_ref == 'research/orcus-m8-transformer-block'
     name: M8 tiled multi-head Transformer golden + Icarus runtime + benchmark
     runs-on: ubuntu-22.04
     timeout-minutes: 45

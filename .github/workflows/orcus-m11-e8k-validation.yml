@@ -1,0 +1,47 @@
+# PROPRIETARY AND CONFIDENTIAL — EGS / ORCUS IN-HOUSE IP.
+name: ORCUS M11 E-8KiB Validation
+
+on:
+  push:
+    branches:
+      - research/orcus-m11-e8k-implementation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: orcus-m11-e8k-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  m11-e8k-validation:
+    name: M11.5 closed-loop RTL/formal + M11.6 source checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out exact source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install required simulation and formal tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog yosys
+          iverilog -V
+          yosys -V
+
+      - name: Run complete local ORCUS M11 validation suite
+        run: bash scripts/run_local_ci.sh
+
+      - name: Upload local validation log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcus-m11-e8k-local-validation
+          path: /tmp/egs-orcus-local-ci
+          if-no-files-found: warn

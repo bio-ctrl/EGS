@@ -104,3 +104,19 @@ docs/                  Research plan and experimental protocol
 
 See [docs/RESEARCH_PLAN.md](docs/RESEARCH_PLAN.md) and
 [docs/EXPERIMENT_PROTOCOL.md](docs/EXPERIMENT_PROTOCOL.md).
+
+
+## Energy-edge research direction (shadow-mode only)
+
+EGS is exploring an energy-infrastructure application thesis for ORCUS. The initial prototype is limited to offline telemetry validation and read-only shadow-mode research; it does not connect to PLCs, actuators, well-control systems, or safety instrumented systems. See [docs/EGS_ENERGY_EDGE_STRATEGY.md](docs/EGS_ENERGY_EDGE_STRATEGY.md) and the bounded validator in [orcus/energy_shadow.py](orcus/energy_shadow.py). This is a research direction, not a deployed oilfield product or validated drilling capability.
+
+## Offline drilling telemetry replay benchmark
+
+Run a recorded CSV or JSON export without a rig connection:
+
+```bash
+python3 -m orcus.energy_benchmark path/to/telemetry.csv --receipt artifacts/energy-replay-receipt.json
+python3 -m unittest tests/test_energy_shadow.py tests/test_energy_benchmark.py -v
+```
+
+The reader supports row-oriented CSV/JSON and WITSML-style `logData` exports with mnemonic lists. Values must already be normalized to kN (hookload/WOB), rpm, MPa (standpipe pressure), kN.m (torque), and m/h (ROP); no silent unit conversion is performed. The fixed signed-INT4 MLP is a reference benchmark workload, not a trained drilling model. Inference percentiles time the Python MLP call; throughput covers file loading, validation, quantization, and inference. This is offline software timing, not an edge-device or rig-floor latency measurement. See [docs/EGS_ENERGY_EDGE_STRATEGY.md](docs/EGS_ENERGY_EDGE_STRATEGY.md) for envelope and evidence boundaries.

@@ -140,3 +140,7 @@ No financing, customer LOI, foundry/PDK access, MPW allocation, lease, hire, or 
 - [ ] Build a milestone-linked use-of-proceeds, team, schedule, and budget plan.
 
 **Evidence rule:** classify every item as archived local log, founder-reported receipt, source-level artifact, model result, synthesis result, implementation result, or live-runtime measurement. Do not promote one evidence class into another.
+
+## EGS-0200 energy-infrastructure application thesis (2026-12-30)
+
+EGS is exploring oilfield and broader energy-infrastructure applications as a possible commercial vertical for ORCUS. This is a market thesis, not a change to the validated technical scope described above. The initial software artifact is an offline, read-only telemetry validator; it does not establish an oilfield inference model, drilling-dysfunction prediction, autonomous control, sub-10-ms end-to-end latency, hardware deployment, customer traction, or commercial savings. Any future customer evaluation begins with authorized data access and read-only shadow mode. The ORCUS architecture evidence and the energy application hypothesis must remain separately labelled in technical and investor materials. See `docs/EGS_ENERGY_EDGE_STRATEGY.md` for the full strategy and evidence gates.

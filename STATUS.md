@@ -6241,3 +6241,37 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - NEM remains isolated. Ceres was not accessed, inspected, or modified.
 >
 > **Status: MAINLINE HISTORY RECONCILED INTO THE ORCUS RESEARCH BRANCH WITH A VERIFIED TWO-PARENT COMMIT; EGS-0192 PRESERVED ONCE IN CHRONOLOGICAL ORDER; SEED SUMMARY REFRESHED; PR #64 OPEN / DRAFT / UNMERGED WITH GITHUB `mergeable=true`.**
+
+> **EGS-0203 — SYSTEMVERILOG CLEANUP, TEST PACKAGE MARKERS, AND AUTOMATED GITHUB CI (2026-12-30):** Updated the primary workflow and both active PR branches as requested. Remote file verification confirms the RTL textual corrections, empty test package markers, and identical workflow content. No local RTL test or full software test was executed in this session; GitHub Actions results remain pending.
+>
+> **1. Mainline CI workflow:**
+> - Updated `.github/workflows/ci.yml` directly on `main`; workflow commit: `256a308088b56af3e9f4810702e667955acc492b`; resulting workflow blob: `2edce22e1e3938939c09b6cb14ee560821a997e3`.
+> - Workflow triggers on pushes to `main` and pull requests targeting `main` (opened, synchronized, reopened, or ready for review), with a manual dispatch option.
+> - Uses `ubuntu-latest`, Python 3.11, apt-installed Icarus Verilog / Yosys / Git, `PYTHONPATH=.`, and `AWS_FPGA_HDK_DIR=/tmp/aws-fpga`.
+> - Fetches AWS FPGA HDK commit `c0671419010779e0ebcc136987ba2c8fd167b063` into `/tmp/aws-fpga` and verifies the checked-out SHA.
+> - Runs Python compileall, the Small Shell test when present, `scripts/run_local_ci.sh` when present, and full `python3 -m unittest discover -s tests -v`.
+> - The workflow content/blob is byte-identical on main and both PR branches. Apt-resolved tool versions are not yet known because the workflow has not completed.
+>
+> **2. PR #64 — RTL and branch CI corrections:**
+> - Branch: `research/orcus-m11-e8k-implementation`; branch head after the source edits and before this status append: `6dc1e77e746d51a044c2b95a5ed0b29954280d3a`.
+> - Cloud wrapper newline correction commit: `bb57bac92612f110b8cb87d70607210a590f3989`; file blob: `73db4188416f718332c114913ddd72df6ff15c25`. The literal backslash-n token is absent and the `else` clause now begins on an actual subsequent line.
+> - ULX3S top duplicate-declaration cleanup commit: `a9ad4f2597128eff352e41f432c06393b5fcc22c`; file blob: `2c8a7933ae19c0b5b38e3e28de9ee603c8ca2773`. The duplicate `reg [31:0] dma_r_data_q` and `reg [31:0] uart_r_data_q` declarations were removed; both existing `wire` assignments from `host_rdata_q` remain.
+> - CI workflow update on PR #64 commit: `cb9214c37e2275d43f06c575d35bf19346304c4e`; workflow blob matches main.
+> - Empty `tests/__init__.py` creation commit: `6dc1e77e746d51a044c2b95a5ed0b29954280d3a`; empty-file blob: `e69de29bb2d1d6434b8b29ae775ad8c2e48c5391`.
+>
+> **3. PR #77 — test import and CI consistency:**
+> - Branch: `strategy/energy-edge-shadow-mode`; branch head after source edits and before this status append: `441b09aec61286cbce871ec24702fe405f9e257e`.
+> - Empty `tests/__init__.py` creation commit: `441b09aec61286cbce871ec24702fe405f9e257e`; empty-file blob: `e69de29bb2d1d6434b8b29ae775ad8c2e48c5391`.
+> - CI workflow alignment commit: `1a331a114916676e24b25a06a435cc4badb43ac9`; workflow blob matches main and PR #64.
+>
+> **4. Validation and environment evidence:**
+> - Remote GitHub content verification: PASS for the requested text-level source checks, file presence, empty package markers, and byte-identical workflow blobs. This is repository-content verification, not SystemVerilog compilation or test execution.
+> - Local execution environment: Python `3.13.5`, Git `2.47.3`; `iverilog`, `vvp`, and `yosys` are unavailable; `/opt/oss-cad-suite/bin` and `/tmp/aws-fpga` are absent. No local checkout of EGS is available.
+> - `python3 -m compileall`, direct module tests, Small Shell Icarus simulation, `scripts/run_local_ci.sh`, and full unittest discovery: NOT RUN locally. No PASS/FAIL counts, elapsed runtime, or local log path are claimed.
+> - GitHub Actions is configured to execute these gates automatically from the relevant push / pull-request events. CI pass/fail is PENDING the actual workflow run; do not treat PR mergeability metadata as test evidence.
+>
+> **5. Preservation and PR disposition:**
+> - Main was updated only for the requested CI workflow and this append-only status record. PR #64 and PR #77 remain OPEN / Draft / unmerged. No PR was merged, closed, rebased, reset, or force-pushed.
+> - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified.
+>
+> **Status: REQUESTED RTL TEXT FIXES, TEST PACKAGE MARKERS, AND AUTOMATED CI WORKFLOW ARE COMMITTED AND REMOTELY VERIFIED. BOTH PRS REMAIN DRAFT / UNMERGED; MERGE READINESS IS NOT ESTABLISHED UNTIL GITHUB ACTIONS REPORTS GREEN CHECKS.**

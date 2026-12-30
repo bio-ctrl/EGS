@@ -111,3 +111,8 @@ The proposed corporate path is a Delaware C-Corporation, followed by properly do
 - [ ] Obtain independent architecture/benchmark review and validate customer problem/buyer interest.
 - [ ] Complete patent-counsel, inventorship, ownership and micro-entity review.
 - [ ] Prepare a milestone-linked use-of-proceeds, hiring budget, runway and facility plan.
+
+
+## EGS-0200 energy-infrastructure application thesis (2026-12-30)
+
+EGS is exploring oilfield and broader energy-infrastructure applications as a possible commercial vertical for ORCUS. This is a market thesis, not a change to the validated technical scope described above. The initial software artifact is an offline, read-only telemetry validator; it does not establish an oilfield inference model, drilling-dysfunction prediction, autonomous control, sub-10-ms end-to-end latency, hardware deployment, customer traction, or commercial savings. Any future customer evaluation begins with authorized data access and read-only shadow mode. The ORCUS architecture evidence and the energy application hypothesis must remain separately labelled in technical and investor materials. See `docs/EGS_ENERGY_EDGE_STRATEGY.md` for the full strategy and evidence gates.

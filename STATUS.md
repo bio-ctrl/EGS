@@ -6275,3 +6275,34 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified.
 >
 > **Status: REQUESTED RTL TEXT FIXES, TEST PACKAGE MARKERS, AND AUTOMATED CI WORKFLOW ARE COMMITTED AND REMOTELY VERIFIED. BOTH PRS REMAIN DRAFT / UNMERGED; MERGE READINESS IS NOT ESTABLISHED UNTIL GITHUB ACTIONS REPORTS GREEN CHECKS.**
+
+
+> **EGS-0204 — NON-FORCE MAINLINE SYNCHRONIZATION OF BOTH ACTIVE PR BRANCHES (2026-12-30):** Added ordinary two-parent merge commits to synchronize the latest `main` into each PR source branch while preserving the existing source-branch trees. These are branch-sync commits only; neither PR was merged into main.
+>
+> **1. PR #64 source branch synchronization:**
+> - Branch: `research/orcus-m11-e8k-implementation`.
+> - Merge commit: `98eab375007793fb4012951ef03530e00b701ae3`.
+> - Parent 1 (prior research HEAD): `fdf15a2ee2f72dea945e8e0698a9462a888d4227`.
+> - Parent 2 (main HEAD): `0134f2f701b770264d82ae0f3659b439a024a0c6`.
+> - Merge tree: `a366a8ffd8af1adb604d0bd074df69b49770518f` (identical to prior branch tree; no source content changed by the synchronization).
+> - Git ref advanced with `force=false` and expected-head protection. No rebase, reset, force-push, or PR merge occurred.
+>
+> **2. PR #77 source branch synchronization:**
+> - Branch: `strategy/energy-edge-shadow-mode`.
+> - Merge commit: `32b735bbbafd802de104a6314b9af4a703ab9e75`.
+> - Parent 1 (prior strategy HEAD): `5d820467bf4c66fe5b63bd88fc0c55f2f22fec24`.
+> - Parent 2 (main HEAD): `0134f2f701b770264d82ae0f3659b439a024a0c6`.
+> - Merge tree: `c55a8256b679077be85b47bddeec0455ff63c218` (identical to prior branch tree; no source content changed by the synchronization).
+> - Git ref advanced with `force=false` and expected-head protection. No rebase, reset, force-push, or PR merge occurred.
+>
+> **3. GitHub PR metadata after synchronization:**
+> - PR #64 remained OPEN / Draft / unmerged; GitHub reported `mergeable=true` and `mergeable_state=unstable` immediately after synchronization. This is not a CI pass or merge approval.
+> - PR #77 remained OPEN / Draft / unmerged; GitHub mergeability recalculation was still `unknown` immediately after synchronization. Recheck after GitHub completes its mergeability computation.
+> - Both branches now include main HEAD `0134f2f701b770264d82ae0f3659b439a024a0c6` as the second parent of their synchronization commit.
+>
+> **4. Validation and preservation:**
+> - The earlier EGS-0203 remote source checks and YAML parse remain the only completed checks in this session. No Python tests, Icarus simulation, Yosys validation, or full local CI was run; local toolchain availability is unchanged (Python `3.13.5`, Git `2.47.3`; `iverilog`, `vvp`, `yosys`, OSS CAD Suite, and AWS HDK checkout absent).
+> - GitHub Actions runs were observed queued/pending on the source commits. No successful completion has yet been verified. New branch sync/status commits trigger the configured PR workflow again.
+> - PR #50 remains untouched. PR #64 and PR #77 remain unmerged. NEM remains isolated; Ceres was not accessed, inspected, or modified.
+>
+> **Status: BOTH PR SOURCE BRANCHES SYNCHRONIZED WITH LATEST MAIN VIA NON-FORCE TWO-PARENT COMMITS; PR #64 GITHUB MERGEABILITY TRUE / UNSTABLE; PR #77 MERGEABILITY RECALCULATION PENDING; ALL CI VALIDATION RESULTS STILL PENDING.**

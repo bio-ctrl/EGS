@@ -104,3 +104,8 @@ docs/                  Research plan and experimental protocol
 
 See [docs/RESEARCH_PLAN.md](docs/RESEARCH_PLAN.md) and
 [docs/EXPERIMENT_PROTOCOL.md](docs/EXPERIMENT_PROTOCOL.md).
+
+
+## Energy-edge research direction (shadow-mode only)
+
+EGS is exploring an energy-infrastructure application thesis for ORCUS. The initial prototype is limited to offline telemetry validation and read-only shadow-mode research; it does not connect to PLCs, actuators, well-control systems, or safety instrumented systems. See [docs/EGS_ENERGY_EDGE_STRATEGY.md](docs/EGS_ENERGY_EDGE_STRATEGY.md) and the bounded validator in [orcus/energy_shadow.py](orcus/energy_shadow.py). This is a research direction, not a deployed oilfield product or validated drilling capability.

@@ -6242,3 +6242,41 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > **EGS-0201 — SEED TECHNICAL SUMMARY APPLICATION-THESIS CLARIFICATION (2026-12-30):** Added a short addendum to docs/ORCUS_SEED_TECHNICAL_SUMMARY.md distinguishing the proposed energy/oilfield application vertical from the existing ORCUS technical evidence. The addendum explicitly labels the energy direction as a market thesis and the telemetry validator as offline/read-only, and disclaims drilling prediction, autonomous control, sub-10-ms end-to-end latency, hardware deployment, customer traction, and savings claims. No existing technical evidence or prior history was rewritten. No tests or hardware runs were performed. The change is on strategy/energy-edge-shadow-mode and is included in draft PR #77; main remains unchanged.
 >
 > **Status: SEED TECHNICAL SUMMARY NOW DISTINGUISHES ORCUS ARCHITECTURE EVIDENCE FROM THE PROPOSED ENERGY APPLICATION THESIS; REVIEW AND VALIDATION REMAIN PENDING.**
+
+
+> **EGS-0202 — OFFLINE DRILLING REPLAY BENCHMARK AUTHORED; EXECUTION BLOCKED BY UNAVAILABLE CHECKOUT / TOOLCHAIN (2026-12-30):** Continued on the dedicated strategy branch after reading authoritative main:STATUS.md through EGS-0199. Added the offline replay benchmark and supporting documentation. This checkpoint explicitly records unavailable test execution; it is not a validated software, hardware, or field milestone.
+>
+> **1. Repository and exact source references:**
+> - Main baseline at session start: `de890c3e6b22631f4aa7138b1f2e8cd0fb46c3cb`.
+> - Strategy branch head before EGS-0202 work: `57a90c8068f5d4fd45a2012275bf17c63cbbfbf6`.
+> - Benchmark source commit: `d63169e4d84a9ac9816601353fb93b84c86a4cc5`; file blob: `981365cea531ffa1011384bd11e64c7f0198a0ee`.
+> - Benchmark test commit: `f0a6cef00ed5a4974f3ba7501d8077343073e79a`; file blob: `08fb602258082a986b83d87656fa5176f885e37d`.
+> - README benchmark usage update commit: `410e4f24d788e4d6b208cf11920f663df96cf003`; current README blob: `99dc54dddfe66830b169fe1893d034fc2e294f5f`.
+> - Energy strategy measurement-contract update commit / resulting branch head before this status append: `4b36782fc50f5cd39733d5ec9bbf2cf03736b2ff`; strategy document blob: `643d42e1cd9fa728cbadd6d0df25ec8340301550`.
+> - Reused source blobs: `orcus/energy_shadow.py` = `347f8f12eb907441830ba30be8420eabf13ce792`; `orcus/quantized_mlp.py` = `3a0f9995e6e5fda094b2d7b5445a57c8d54e7cf0`.
+>
+> **2. Task 1 — PR #77 source/test verification: BLOCKED / NOT RUN.**
+> - Live remote branch ref was `strategy/energy-edge-shadow-mode`; the checked remote head after benchmark/document commits was `4b36782fc50f5cd39733d5ec9bbf2cf03736b2ff`. PR #77 remained OPEN / Draft / unmerged.
+> - No local EGS checkout exists in the execution container. Therefore local `git status` and local `git rev-parse HEAD` were NOT RUN; remote branch metadata is not represented as a local working-tree status.
+> - `python3 -m compileall -q orcus tests`: NOT RUN.
+> - `python3 -m unittest tests/test_energy_shadow.py -v`: NOT RUN. Expected five-test result remains PENDING_LOCAL_EXECUTION; no PASS/FAIL output or runtime was produced.
+> - Attempted `git ls-remote https://github.com/bio-ctrl/EGS.git ...`; it failed because the container could not resolve github.com. No authenticated Codespaces terminal/executor is available in this session.
+>
+> **3. Task 2 — offline drilling replay benchmark: AUTHORED / NOT VALIDATED.**
+> - Added `orcus/energy_benchmark.py` and `tests/test_energy_benchmark.py`. The reader accepts row-oriented CSV/JSON and WITSML-style `logData` blocks with mnemonicList/data rows for the documented timestamp, HKLD/hookload, WOB, RPM, SPPA/SPP, torque, and ROP channels. This is a supported export shape, not a claim of complete WITSML API/store coverage.
+> - It composes `orcus.energy_shadow.validate_samples` with `orcus.quantized_mlp.run_int4_mlp`, emits a JSON receipt, hashes exact input bytes and canonical inference/flag outputs, and calculates nearest-rank p50/p95/p99 model-call latency plus end-to-end samples/second.
+> - The INT4 model is a fixed reference workload, not a trained drilling-dysfunction model. Input must already use the documented canonical units. Default envelopes are illustrative software-sanity bounds, not rig operating or safety limits. Missing/bad feature values are zero-filled only for the reference kernel and independently surfaced as quality flags.
+> - Strict boundary: offline, read-only replay; no network, PLC, fieldbus, actuator, rig-control, setpoint, or well-control write interface. Latency measures the Python quantized-MLP call after feature encoding; throughput covers file load, validation, encoding, and inference. Neither represents edge-device, rig-floor, or sub-10-ms latency.
+> - `python3 -m unittest tests/test_energy_benchmark.py -v`: NOT RUN. Tests are PENDING_LOCAL_EXECUTION. No sample telemetry dataset was supplied; therefore no benchmark receipt, sample count, input/output SHA-256 receipt, latency percentile, throughput, or benchmark log exists. These values are NOT MEASURED, not zero.
+>
+> **4. Task 3 — PR #64 current-head test/CI: BLOCKED / NOT RUN.**
+> - Current remote research branch / PR #64 head: `4958bc4cba24144960e36e767dea9464883fc696`. This commit's parent is the requested reconciliation commit `4a95a6cd1fd7308547e77509a8c0bcf995eb81ab`; GitHub comparison confirms exactly one commit ahead, and that later commit only appends EGS-0199 to `STATUS.md`. Thus `4a95a6c...` is the reconciliation ancestor, not the current branch HEAD. No reset or checkout to the older commit was performed.
+> - PR #64 remained OPEN / Draft / unmerged. Small Shell test source blob: `391469051cf4c0d989fed5ec87cd2c3ce508b4b7`; `scripts/run_local_ci.sh` blob: `eae8136579f8ac73e50ffe163e7636b5bd2c8d16`; required AWS HDK pin: `c0671419010779e0ebcc136987ba2c8fd167b063`.
+> - Local runtime: Python `3.13.5`; Git `2.47.3`. `iverilog`, `vvp`, and `yosys` are MISSING; `/opt/oss-cad-suite/bin` is MISSING; `/tmp/aws-fpga` is MISSING. Required HDK environment and toolchain could not be prepared.
+> - `python3 -m unittest tests/test_cl_orcus_v2_shell.py -v`: NOT RUN. `bash scripts/run_local_ci.sh`: NOT RUN. PASS/FAIL counts NOT GENERATED; elapsed time NOT MEASURED; no CI log created. Historical receipts are not substituted for current-head evidence.
+>
+> **5. Preservation / status disposition:**
+> - This EGS-0202 entry is appended to `strategy/energy-edge-shadow-mode:STATUS.md`. Main was not modified. No PR was merged, closed, rebased, reset, or force-pushed. No GitHub Actions run/retry, AWS instance, paid cloud spend, live runtime, physical board, or live-rig activity occurred.
+> - PR #50 remains untouched. PR #64 remains separate and OPEN / Draft / unmerged. PR #77 remains OPEN / Draft / unmerged. NEM remains isolated; Ceres was not accessed, inspected, or modified.
+>
+> **Status: ENERGY REPLAY BENCHMARK AND TESTS AUTHORED; ALL REQUESTED TEST COMMANDS AND BENCHMARK EXECUTION REMAIN PENDING_LOCAL_EXECUTION; PR #64 CURRENT-HEAD VALIDATION BLOCKED BY BRANCH-HEAD MISMATCH TO THE REQUESTED HISTORICAL SHA AND MISSING CODESPACE / FPGA TOOLCHAIN. NO UNVERIFIED PASS OR MEASUREMENT CLAIMED.**

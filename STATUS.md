@@ -6485,3 +6485,23 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified. No force-push, rebase, reset, history rewrite, Actions retry, paid cloud activity, or physical-board operation occurred in this checkpoint.
 
 > **Status: THREE REQUESTED EGS CI RUNS GREEN; PR #64 EGS CI + EXACT-HEAD M11 VALIDATION GREEN; PR #77 M5.3/M6/M7/M8/M10 AND M9 BOARD-BUILD JOB GREEN; PR #77 M9 UART END-TO-END JOB STILL RUNNING. NO MERGES UNTIL THE LAST SUPPORTING CHECK IS COMPLETE AND GREEN.**
+
+> **EGS-0209 — PR #77 MERGE, EXACT-HEAD VALIDATION, AND POST-MERGE STRESS-TEST READINESS (2026-12-30):** Starting mainline after PR #64 merge `60df02e4f8294e871eca5c74312bdbb6e33c4de1`; merged PR #77 from exact head `c40c5df79aa1783fe66c824c62e47db2df29ca17` using GitHub's standard two-parent **merge** method. PR #77 merge commit: `23d3362944552d464bb8b007978987446b6a33d3`. No squash, rebase, force-push, or PR-head write was used.
+
+> **1. Final exact-head validation receipts:**
+> - **PR #77 EGS CI** run `52861968102`, job `163645527328`, exact head `c40c5df79aa1783fe66c824c62e47db2df29ca17`, https://github.com/bio-ctrl/EGS/actions/runs/52861968102 — completed **success**. All setup, compile, AWS F2 conditional, ORCUS local-validation, complete Python-suite, and post-job cleanup steps succeeded. Complete Python suite: **288 tests, OK (skipped=1)**. The skipped test is the dedicated M9 UART test, which ran separately below. Local ORCUS validation reported **19 PASS / 0 FAIL / OVERALL PASS** with the report explicitly limited to simulation/formal/synthesis tests, not physical-board validation. The EGS CI runner reported optional `nextpnr-ecp5` unavailable in that job; do not treat this CI run as a board implementation receipt.
+> - **PR #77 M9 workflow** run `52861419797`, exact head `c40c5df79aa1783fe66c824c62e47db2df29ca17`. Board-implementation job `163643635017` completed success, including the physical-pin-constrained implementation and bitstream-package step and artifact upload. UART end-to-end job `163643635439` completed **success**; step `Run UART serial-frame to 2x2 MLP inference` passed, with **1 test, OK**, in 606.645 seconds; UART evidence upload succeeded. Artifact ID `18286837205`, SHA-256 `1ff98699c0a18d462561a296200f21ec1f1ce61a7c46c2b54827ad44b972d6c9`. Python EGS CI deliberately skips this dedicated UART test (1 skipped) and the dedicated workflow supplies its passing receipt.
+> - PR #64 was already merged into main with standard merge commit `60df02e4f8294e871eca5c74312bdbb6e33c4de1` (verified against GitHub PR metadata). PR #77 is now closed/merged; GitHub reports merge commit `23d3362944552d464bb8b007978987446b6a33d3`.
+> - The merge preserves full commit history and all source changes. The PR #77 head was not modified or pushed during merge.
+
+> **2. Scope, safety, and evidence boundaries:**
+> - Energy Edge Intelligence remains an **offline/read-only** research prototype. Synthetic replay/stress tests do not constitute live ERCOT dispatch validation, grid interconnection evidence, field operation, edge-device deployment, or real-world readiness.
+> - ORCUS simulation/formal/synthesis receipts are distinct from physical hardware. The CI runner's missing optional nextpnr tool is recorded; the dedicated M9 board-build workflow job's successful hosted toolchain/package result is not a physical board-programming or live inference receipt.
+> - Baseline-versus-optimized energy cost, compute cost, latency, efficiency, and ROI may only be reported where the implementation and input assumptions support a reproducible calculation; no commercial deal, energy savings, bill reduction, revenue, or customer ROI is inferred from synthetic workloads.
+> - Proprietary logic / dependency boundary checks must inspect actual imports, dependency declarations, network/control paths, and data flow. A clean result on inspected files does not prove whole-company IP exclusivity or legal defensibility.
+
+> **3. Preservation:**
+> - PR #50 remains untouched. NEM remains isolated and was not accessed or modified. Ceres remains untouched and was not accessed or inspected.
+> - No new commits were pushed to the PR #77 branch. No force-push, rebase, squash merge, paid cloud spend, live energy dispatch, or physical-board programming was performed.
+
+> **Status: PR #77 MERGED INTO MAIN WITH STANDARD MERGE COMMIT `23d3362944552d464bb8b007978987446b6a33d3`. PR #64 MERGE COMMIT `60df02e4f8294e871eca5c74312bdbb6e33c4de1`. EXACT-HEAD EGS CI AND M9 UART WORKFLOW BOTH GREEN. EGS-0209 RECORDS VERIFIED RECEIPTS AND EXPLICIT SYNTHETIC / OFFLINE EVIDENCE LIMITS.

@@ -6245,3 +6245,30 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified.
 >
 > **Status: REQUESTED RTL TEXT FIXES, TEST PACKAGE MARKERS, AND AUTOMATED CI WORKFLOW ARE COMMITTED AND REMOTELY VERIFIED. BOTH PRS REMAIN DRAFT / UNMERGED; MERGE READINESS IS NOT ESTABLISHED UNTIL GITHUB ACTIONS REPORTS GREEN CHECKS.**
+
+
+> **EGS-0205 — GITHUB ACTIONS QUEUE / MERGE-GATE AUDIT (2026-12-30 3:44 PM CST):** Re-read current main:STATUS.md before auditing the exact GitHub Actions run IDs previously reported for main, PR #64, and PR #77. GitHub still reports all three EGS CI workflow jobs as `queued`; none has started execution, none has step logs, and no pass/fail result can be claimed. This checkpoint is a queue-state observation, not a successful validation receipt.
+>
+> **1. The three requested EGS CI runs — exact results:**
+> - **main:** run `52821695993`, job `163508796880`, URL https://github.com/bio-ctrl/EGS/actions/runs/52821695993. Event `push`; HEAD `0134f2f701b770264d82ae0f3659b439a024a0c6`; status `queued`; conclusion `null`. Outcome: PASS 0, FAIL 0, PENDING 1. Job has no step summaries and `logs_url=null`.
+> - **PR #64:** run `52822178969`, job `163510431001`, URL https://github.com/bio-ctrl/EGS/actions/runs/52822178969. Event `pull_request`; HEAD `aaedcfc404dca868b91c92768536c404fa37540c`; status `queued`; conclusion `null`. Outcome: PASS 0, FAIL 0, PENDING 1. Job has no step summaries and `logs_url=null`.
+> - **PR #77:** run `52822193592`, job `163510478897`, URL https://github.com/bio-ctrl/EGS/actions/runs/52822193592. Event `pull_request`; HEAD `6a986e4eac2f81aac6eef3d66a4dba6b0cd9a50c`; status `queued`; conclusion `null`. Outcome: PASS 0, FAIL 0, PENDING 1. Job has no step summaries and `logs_url=null`.
+> - Each queued job was queried through the GitHub Actions job-steps interface; each returned an empty step list. There are no job logs to retrieve while the job remains queued. No failing step is identified because no step has run.
+>
+> **2. Additional check-suite blockers on the exact PR heads:**
+> - **PR #64:** 11 GitHub Actions check-run records were present: nine completed with conclusion `skipped`, one EGS CI job queued (run `52822178969`), and one separate `M11.5 closed-loop RTL/formal + M11.6 source checks` job queued (run `52822168800`, job `163510405150`, URL https://github.com/bio-ctrl/EGS/actions/runs/52822168800). The separate M11 validation queue is an additional outstanding check. Skipped workflows are not passing tests.
+> - **PR #77:** seven GitHub Actions check-run records were present and all were queued or pending: EGS CI `52822193592`; M6.1 `52822193854`; UART/AXI4-Lite `52822193612`; M5.3 `52822193621`; ULX3S Yosys/nextpnr/ecppack `52822193612`; M8 `52822193600`; M7 `52822193588`. No completed PASS or FAIL was present in this check-run set.
+> - Netlify, Netlify Coding, Vercel, and Render check suites were also queued on main and both PR heads. They are deployment/integration checks, not EGS CI test results, but may contribute to the GitHub PR merge gate.
+> - Combined commit status was `pending` for all three inspected SHAs.
+>
+> **3. Current PR metadata and PR #64 unstable state:**
+> - PR #64: OPEN / Draft / unmerged; current head `aaedcfc404dca868b91c92768536c404fa37540c`; base `0134f2f701b770264d82ae0f3659b439a024a0c6`; GitHub `mergeable=true`, `mergeable_state=unstable`. The head has pending EGS CI, pending M11.5 validation, and queued external check suites. The `unstable` state is consistent with outstanding check suites; no failing test step was observed.
+> - PR #77: OPEN / Draft / unmerged; current head `6a986e4eac2f81aac6eef3d66a4dba6b0cd9a50c`; same base `0134f2f701b770264d82ae0f3659b439a024a0c6`; GitHub `mergeable=true`, `mergeable_state=unstable` at the latest read. Its EGS CI, additional ORCUS workflows, and external check suites remain queued/pending.
+> - Main branch protection / required-status-check configuration could not be read by the connected GitHub integration (HTTP 403, resource not accessible by integration). Repository rulesets query returned an empty array. Therefore no claim is made about which external check names are formally required by branch protection.
+>
+> **4. Evidence boundaries and disposition:**
+> - No test process started in any of the three EGS CI jobs; no pass/fail counts, runtime, tool versions from hosted runners, or logs exist. The outcomes above are queue-state counts only.
+> - The remote job step list was empty for all three EGS CI jobs and the separate PR #64 M11.5 queued job. Historical archived logs are not substituted for these current heads.
+> - No workflow retry/dispatch, PR merge, force-push, rebase, or history rewrite was performed. PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified.
+>
+> **Status: ALL THREE REQUESTED EGS CI RUNS REMAIN QUEUED (0 PASS / 0 FAIL / 1 PENDING EACH); PR #64 REMAINS MERGEABLE BUT UNSTABLE WITH AN ADDITIONAL QUEUED M11.5 CHECK; PR #77 IS ALSO UNSTABLE WITH SEVEN PENDING/QUEUED ORCUS CHECKS; NO PR IS CLEARED FOR MERGE.**

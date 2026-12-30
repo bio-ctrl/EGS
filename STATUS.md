@@ -6237,3 +6237,8 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Existing EGS-0199 and earlier append-only history is retained. This checkpoint is recorded on the strategy branch; main has not been modified. PR #64 remains OPEN / Draft / unmerged; PR #50 remains untouched. NEM remains isolated. Ceres was not accessed or inspected.
 >
 > **Status: ENERGY-EDGE STRATEGY AND READ-ONLY OFFLINE TELEMETRY VALIDATOR ADDED ON A DEDICATED BRANCH; TESTS NOT RUN; CUSTOMER, SAFETY, PERFORMANCE, HARDWARE, LEGAL, AND COMMERCIAL VALIDATION REMAIN PENDING.**
+
+
+> **EGS-0201 — SEED TECHNICAL SUMMARY APPLICATION-THESIS CLARIFICATION (2026-12-30):** Added a short addendum to docs/ORCUS_SEED_TECHNICAL_SUMMARY.md distinguishing the proposed energy/oilfield application vertical from the existing ORCUS technical evidence. The addendum explicitly labels the energy direction as a market thesis and the telemetry validator as offline/read-only, and disclaims drilling prediction, autonomous control, sub-10-ms end-to-end latency, hardware deployment, customer traction, and savings claims. No existing technical evidence or prior history was rewritten. No tests or hardware runs were performed. The change is on strategy/energy-edge-shadow-mode and is included in draft PR #77; main remains unchanged.
+>
+> **Status: SEED TECHNICAL SUMMARY NOW DISTINGUISHES ORCUS ARCHITECTURE EVIDENCE FROM THE PROPOSED ENERGY APPLICATION THESIS; REVIEW AND VALIDATION REMAIN PENDING.**

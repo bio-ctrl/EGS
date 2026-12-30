@@ -76,7 +76,6 @@ module orcus_v2_ulx3s85f_top (
     (* ram_style = "block" *) reg [31:0] host_mem [0:16383];
     reg rd_active;
     reg rd_data_valid_q;
-    reg [31:0] dma_r_data_q;
     reg [61:0] rd_addr_q;
     reg [5:0] rd_remaining;
     reg rd_error_q;
@@ -85,7 +84,6 @@ module orcus_v2_ulx3s85f_top (
     reg [5:0] wr_remaining;
     reg wr_error_q;
     reg b_valid_q;
-    reg [31:0] uart_r_data_q;
     reg mem_read_wait_q;
 
     function [14:0] map_host_address;

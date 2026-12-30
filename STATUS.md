@@ -6211,3 +6211,29 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - NEM remains isolated. Ceres was not accessed, inspected, or modified.
 >
 > **Status: MAINLINE HISTORY RECONCILED INTO THE ORCUS RESEARCH BRANCH WITH A VERIFIED TWO-PARENT COMMIT; EGS-0192 PRESERVED ONCE IN CHRONOLOGICAL ORDER; SEED SUMMARY REFRESHED; PR #64 OPEN / DRAFT / UNMERGED WITH GITHUB `mergeable=true`.**
+
+> **EGS-0200 — ENERGY EDGE INTELLIGENCE STRATEGY + OFFLINE TELEMETRY VALIDATOR (2026-12-30):** Started a dedicated strategy branch from main at `de890c3e6b22631f4aa7138b1f2e8cd0fb46c3cb` after reading the current main STATUS.md through EGS-0199. This checkpoint records a new energy/oilfield market thesis and a deliberately bounded software prototype; it does not replace the existing ORCUS architecture or claim production oilfield capability.
+>
+> **1. Strategic direction (hypothesis, not current product capability):**
+> - EGS's proposed parent-company strategy now includes energy infrastructure, oilfield telemetry, drilling-contractor/operator/OEM discovery, geothermal, and power infrastructure. The proposed vertical product is ORCUS Rig-Floor Edge Intelligence, initially as offline replay and read-only shadow-mode analytics.
+> - DFW / Allen-Fairview and the Permian Basin are proposed headquarters and customer-discovery geographies. Delaware C-Corp formation and dual-class founder-control structure remain subject to qualified legal, tax, securities, and any required adult/guardian governance review. No incorporation or capitalization is claimed.
+> - The sub-10-ms objective, air-gapped deployment fit, fleet license pricing, enterprise deal ranges, and $500k–$2M/day avoided-downtime figure are unverified engineering or commercial hypotheses. No benchmark, customer validation, customer relationship, savings, contract, LOI, or revenue is claimed.
+> - Cloud models are not categorically or legally disqualified across the energy market. EGS must establish customer-specific OT requirements and compete on measured deployment fit, reliability, security, and validated outcomes.
+>
+> **2. Safety and product boundary:**
+> - The first implementation is offline / read-only. It may validate recorded telemetry and surface data-quality or configured-envelope findings for qualified human review.
+> - It has no PLC, fieldbus, actuator, setpoint, rig-control, wellhead-control, or safety-instrumented-system write interface. No autonomous drilling, ROP tuning, kick/blowout prevention, or mitigation behavior is implemented or claimed.
+> - Any future safety-related use requires separate hazard analysis, independent safety engineering, applicable standards assessment, operator/vendor approval, and qualified human governance. No live-rig test is authorized or claimed.
+>
+> **3. Repository artifacts added on `strategy/energy-edge-shadow-mode`:**
+> - `docs/EGS_ENERGY_EDGE_STRATEGY.md`: company/product thesis, evidence boundaries, commercial hypotheses, customer discovery gates, and explicit non-claims.
+> - `orcus/energy_shadow.py`: deterministic offline validation of ISO-8601 timestamps, required channels, numeric validity, timestamp ordering, and caller-supplied channel envelopes. It does not diagnose drilling dysfunction, predict failures, or recommend control actions.
+> - `tests/test_energy_shadow.py`: five unit tests covering valid samples, missing/out-of-envelope values, invalid timestamps/non-finite values, ordering, and invalid envelope configuration.
+> - `README.md`: links the strategy and validator and explicitly labels the work as a research direction.
+>
+> **4. Validation and evidence:**
+> - The new tests were authored but NOT RUN in this GitHub-only session. No test pass, benchmark, latency, hardware fit, FPGA implementation, rig integration, or production readiness is claimed.
+> - No RTL, existing ORCUS inference behavior, F2 adapter, hardware control interface, or existing benchmark was changed. No external contact, data acquisition, cloud spend, or customer engagement occurred.
+> - Existing EGS-0199 and earlier append-only history is retained. This checkpoint is recorded on the strategy branch; main has not been modified. PR #64 remains OPEN / Draft / unmerged; PR #50 remains untouched. NEM remains isolated. Ceres was not accessed or inspected.
+>
+> **Status: ENERGY-EDGE STRATEGY AND READ-ONLY OFFLINE TELEMETRY VALIDATOR ADDED ON A DEDICATED BRANCH; TESTS NOT RUN; CUSTOMER, SAFETY, PERFORMANCE, HARDWARE, LEGAL, AND COMMERCIAL VALIDATION REMAIN PENDING.**

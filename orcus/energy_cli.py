@@ -4,20 +4,21 @@ import argparse, hashlib, json, sys
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 from orcus.energy_benchmark import DEFAULT_ENVELOPES, run_benchmark
-from orcus.energy_shadow import ChannelAnomalyPolicy, ChannelEnvelope, EnergyAdvisoryPolicy
+from orcus.energy_shadow import ChannelAnomalyPolicy, ChannelEnvelope, EnergyAdvisoryPolicy, PacketContinuityPolicy
 
 def _canonical_bytes(value: Any) -> bytes:
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
 
 def _load_config(path: str | Path | None):
     if path is None:
-        return dict(DEFAULT_ENVELOPES), {}, None
+        return dict(DEFAULT_ENVELOPES), {}, None, None
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, Mapping):
         raise ValueError("configuration root must be a JSON object")
     envelope_payload = payload.get("envelopes", {})
     anomaly_payload = payload.get("anomaly_policies", {})
     energy_payload = payload.get("energy_advisory_policy")
+    packet_payload = payload.get("packet_continuity_policy")
     if not all(isinstance(item, Mapping) for item in (envelope_payload, anomaly_payload)):
         raise ValueError("envelopes and anomaly_policies must be JSON objects")
     envelopes = dict(DEFAULT_ENVELOPES)
@@ -38,7 +39,10 @@ def _load_config(path: str | Path | None):
     if energy_payload is not None and not isinstance(energy_payload, Mapping):
         raise ValueError("energy_advisory_policy must be a JSON object")
     energy_policy = EnergyAdvisoryPolicy(**dict(energy_payload)) if energy_payload is not None else None
-    return envelopes, anomaly_policies, energy_policy
+    if packet_payload is not None and not isinstance(packet_payload, Mapping):
+        raise ValueError("packet_continuity_policy must be a JSON object")
+    packet_policy = PacketContinuityPolicy(**dict(packet_payload)) if packet_payload is not None else None
+    return envelopes, anomaly_policies, energy_policy, packet_policy
 
 def render_markdown(receipt: Mapping[str, Any], receipt_sha256: str) -> str:
     lines = [
@@ -49,6 +53,7 @@ def render_markdown(receipt: Mapping[str, Any], receipt_sha256: str) -> str:
         f"- Anomaly flags: **{receipt['anomaly_flags']:,}**",
         f"- Quality flags: **{receipt['quality_flags']:,}**",
         f"- Advisory flags: **{receipt['advisory_flags']:,}**",
+        f"- Packet-continuity flags: **{receipt['continuity_flags']:,}**",
         f"- Throughput: **{receipt['throughput_samples_per_second']:,.3f} samples/s**",
         f"- MLP latency p50 / p95 / p99: **{receipt['latency_ms']['p50']:.6f} / {receipt['latency_ms']['p95']:.6f} / {receipt['latency_ms']['p99']:.6f} ms**",
         "", "## Advisory and anomaly counts", "", "| Code | Count |", "|---|---:|",
@@ -69,9 +74,10 @@ def render_markdown(receipt: Mapping[str, Any], receipt_sha256: str) -> str:
     return "\n".join(lines)
 
 def build_reports(input_path: str | Path, *, config_path: str | Path | None = None):
-    envelopes, anomaly_policies, energy_policy = _load_config(config_path)
+    envelopes, anomaly_policies, energy_policy, packet_policy = _load_config(config_path)
     receipt = run_benchmark(input_path, envelopes=envelopes,
-                            anomaly_policies=anomaly_policies, energy_policy=energy_policy)
+                            anomaly_policies=anomaly_policies, energy_policy=energy_policy,
+                            packet_policy=packet_policy)
     stable_receipt = {key: value for key, value in receipt.items()
                       if key not in {"latency_ms", "throughput_samples_per_second", "benchmark_elapsed_ms"}}
     receipt_sha256 = hashlib.sha256(_canonical_bytes(stable_receipt)).hexdigest()

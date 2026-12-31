@@ -25,7 +25,7 @@ from typing import Any, Mapping, Sequence
 
 from orcus.energy_shadow import (
     ChannelAnomalyPolicy, ChannelEnvelope, EnergyAdvisoryPolicy,
-    TelemetrySample, validate_samples,
+    PacketContinuityPolicy, TelemetrySample, validate_samples,
 )
 from orcus.quantized_mlp import run_int4_mlp_outputs
 
@@ -43,6 +43,7 @@ ENERGY_CHANNELS = (
     "grid_price_usd_per_mwh", "grid_load_mw", "site_power_demand_kw",
     "site_power_available_kw", "backup_power_available_kw", "grid_available",
 )
+PACKET_CHANNELS = ("packet_sequence",)
 
 # Illustrative software-sanity envelopes in the canonical units documented
 # above. They are NOT operational limits, drilling recommendations, or safety
@@ -94,6 +95,7 @@ ALIASES = {
     "site_power_available_kw": ("sitepoweravailablekw", "availablekw", "availablepowerkw"),
     "backup_power_available_kw": ("backuppoweravailablekw", "backupavailablekw", "backupkw"),
     "grid_available": ("gridavailable", "gridsupplyavailable", "gridup"),
+    "packet_sequence": ("packetsequence", "sequencenumber", "sequence", "packetseq", "seqno"),
 }
 
 ALIAS_LOOKUP = {
@@ -165,6 +167,8 @@ def _record_from_mapping(row: Mapping[str, Any]) -> dict[str, Any]:
     for channel in ENERGY_CHANNELS:
         value = selected.get(channel)
         result[channel] = _parse_grid_bool(value) if channel == "grid_available" else _parse_numeric(value)
+    for channel in PACKET_CHANNELS:
+        result[channel] = _parse_numeric(selected.get(channel))
     return result
 
 
@@ -322,6 +326,7 @@ def run_benchmark(
     envelopes: Mapping[str, ChannelEnvelope] | None = None,
     anomaly_policies: Mapping[str, ChannelAnomalyPolicy] | None = None,
     energy_policy: EnergyAdvisoryPolicy | None = None,
+    packet_policy: PacketContinuityPolicy | None = None,
 ) -> dict[str, Any]:
     """Replay telemetry; timings are CPU software metrics, never energy metrics."""
     run_start_ns = time.perf_counter_ns()
@@ -330,7 +335,7 @@ def run_benchmark(
     samples = [
         TelemetrySample(
             timestamp=row["timestamp"],
-            values={channel: row.get(channel) for channel in CHANNELS + ENERGY_CHANNELS},
+            values={channel: row.get(channel) for channel in CHANNELS + ENERGY_CHANNELS + PACKET_CHANNELS},
         )
         for row in rows
     ]
@@ -341,6 +346,7 @@ def run_benchmark(
         required_channels=REQUIRED_CHANNELS,
         anomaly_policies=anomaly_policies,
         energy_policy=energy_policy,
+        packet_policy=packet_policy,
     )
     findings_by_row: dict[int, list[dict[str, str]]] = {}
     flag_counts: dict[str, int] = {}
@@ -367,6 +373,7 @@ def run_benchmark(
         stable_outputs.append({
             "row": index,
             "timestamp": row["timestamp"],
+            "packet_sequence": row.get("packet_sequence"),
             "input_int4": list(quantized_inputs),
             "output_int4": list(model_outputs),
             "flags": findings_by_row.get(index, []),
@@ -382,9 +389,15 @@ def run_benchmark(
         "GRID_PRICE_SPIKE", "GRID_LOAD_SPIKE", "COMPUTE_THROTTLE_ADVISORY",
         "POWER_FAILOVER_ADVISORY", "POWER_SUPPLY_AT_RISK",
     }
+    continuity_codes = {
+        "PACKET_TIME_GAP", "TELEMETRY_INTERVAL_DEVIATION", "PACKET_SEQUENCE_MISSING",
+        "PACKET_SEQUENCE_INVALID", "DROPPED_PACKETS", "DUPLICATE_PACKET_SEQUENCE",
+        "OUT_OF_ORDER_PACKET_SEQUENCE", "DUPLICATE_TIMESTAMP",
+    }
     anomaly_flags = sum(count for code, count in flag_counts.items() if code in anomaly_codes)
     advisory_flags = sum(count for code, count in flag_counts.items() if code in advisory_codes)
-    quality_flags = len(findings) - anomaly_flags - advisory_flags
+    continuity_flags = sum(count for code, count in flag_counts.items() if code in continuity_codes)
+    quality_flags = len(findings) - anomaly_flags - advisory_flags - continuity_flags
     ordered_durations = sorted(inference_durations_ns)
 
     def percentile_ms(percentile: int) -> float:
@@ -395,7 +408,7 @@ def run_benchmark(
 
     total = len(rows)
     return {
-        "schema_version": "egs.energy.replay.v2",
+        "schema_version": "egs.energy.replay.v3",
         "evidence_class": "OFFLINE_SOFTWARE_BENCHMARK",
         "mode": "READ_ONLY_SHADOW_REPLAY",
         "control_interfaces": [],
@@ -403,6 +416,7 @@ def run_benchmark(
         "anomaly_flags": anomaly_flags,
         "quality_flags": quality_flags,
         "advisory_flags": advisory_flags,
+        "continuity_flags": continuity_flags,
         "total_flags": len(findings),
         "flag_counts": dict(sorted(flag_counts.items())),
         "latency_ms": {
@@ -422,6 +436,16 @@ def run_benchmark(
             "feature_scales": {key: str(value) for key, value in FEATURE_SCALES.items()},
         },
         "energy_schema": list(ENERGY_CHANNELS),
+        "packet_schema": list(PACKET_CHANNELS),
+        "packet_continuity_policy": (
+            None if packet_policy is None else {
+                "expected_interval_seconds": packet_policy.expected_interval_seconds,
+                "interval_tolerance_seconds": packet_policy.interval_tolerance_seconds,
+                "max_missing_packets": packet_policy.max_missing_packets,
+                "sequence_channel": packet_policy.sequence_channel,
+                "require_sequence": packet_policy.require_sequence,
+            }
+        ),
         "envelopes": {
             key: {"minimum": value.minimum, "maximum": value.maximum}
             for key, value in sorted(active_envelopes.items())

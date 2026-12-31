@@ -10,12 +10,15 @@ on:
       - 'pyproject.toml'
       - 'docs/EGS_ENERGY_EDGE_STRATEGY.md'
       - 'orcus/energy_shadow.py'
+      - 'orcus/energy_stress.py'
       - 'orcus/energy_benchmark.py'
       - 'orcus/energy_cli.py'
       - 'orcus/quantized_mlp.py'
       - 'benchmarks/energy_int4_microbenchmark.py'
+      - 'benchmarks/energy_regime_stress.py'
       - 'tests/test_energy*.py'
       - 'tests/test_quantized_mlp_fast_path.py'
+      - 'tests/test_energy_packet_continuity.py'
 
 permissions:
   contents: read
@@ -49,3 +52,6 @@ jobs:
 
       - name: Run deterministic scalar-vs-optimized INT4 microbenchmark
         run: python3 benchmarks/energy_int4_microbenchmark.py --sizes 256,4096,16384 --repeats 9
+
+      - name: Run deterministic multi-regime telemetry stress suite
+        run: python3 benchmarks/energy_regime_stress.py --sizes 256,4096,16384 --receipt artifacts/energy-regime-stress.json

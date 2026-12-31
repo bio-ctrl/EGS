@@ -135,3 +135,17 @@ python3 -m orcus.energy_cli path/to/telemetry.csv \
 ```
 
 The CLI has no third-party runtime dependencies. It creates a JSON receipt, a Markdown audit report, and a SHA-256 integrity manifest. Threshold policies are read-only advisories; there is no PLC, fieldbus, actuator, rig-control, or grid-control write path. The INT4 workload is a fixed reference model, not a trained oilfield predictor. All latency and throughput values are CPU software timings unless a separate hardware measurement explicitly says otherwise.
+
+
+### Packet continuity and regime stress validation
+
+The offline validator accepts an optional `packet_continuity_policy` in the CLI JSON configuration. Use `expected_interval_seconds` for timestamp cadence checks and/or `require_sequence: true` for monotonic packet sequence checks. It reports packet gaps, missing/invalid sequence values, duplicate packets, and out-of-order packet/timestamp values. A detected discontinuity resets per-channel freeze, jitter, and rate-of-change windows so those detectors do not bridge unknown telemetry intervals.
+
+Run the deterministic synthetic regime suite:
+
+```bash
+python3 benchmarks/energy_regime_stress.py --sizes 256,4096,16384 \
+  --receipt artifacts/energy-regime-stress.json
+```
+
+It covers nominal traffic, packet loss, duplicates, out-of-order packets, in-envelope jitter, freeze-window reset, persistent freeze, rate spikes, grid/power advisories, and 256/4,096/16,384-sample bursts. All output is synthetic offline software evidence.

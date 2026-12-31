@@ -118,3 +118,31 @@ Example policy JSON:
 Generate SHA-256-bound JSON and Markdown reports using `python -m orcus.energy_cli INPUT --config POLICY.json`. The receipt's stable digest deliberately excludes nondeterministic timing fields; the integrity manifest hashes the exact emitted JSON and Markdown bytes. Timing is included for analysis but must not be interpreted as a deterministic latency guarantee.
 
 The fixed 6-4-2 signed-INT4 reference workload has an optimized output-only kernel and a cached validated-model API. `python benchmarks/energy_int4_microbenchmark.py` compares it with a transparent scalar Python reference at 256, 4,096, and 16,384 samples, verifies bit-exact output parity, and reports host-only speed ratios. This benchmark does not measure watts, joules, edge hardware, or field performance.
+
+
+## Packet continuity and temporal-state hardening (software milestone)
+
+`PacketContinuityPolicy` enables deterministic continuity checks for offline replay:
+
+- `expected_interval_seconds` plus `interval_tolerance_seconds` detects timestamp cadence gaps and irregular intervals.
+- `require_sequence` plus `sequence_channel` (default `packet_sequence`) detects missing, invalid, duplicate, and out-of-order packet sequence values.
+- `max_missing_packets` sets an allowed-loss threshold before emitting a loss finding; any detected cadence/sequence discontinuity still resets temporal anomaly windows.
+- Missing or invalid channel values independently reset that channel's freeze, jitter, and rate-of-change history.
+
+Findings include `PACKET_TIME_GAP`, `TELEMETRY_INTERVAL_DEVIATION`, `PACKET_SEQUENCE_MISSING`, `PACKET_SEQUENCE_INVALID`, `DROPPED_PACKETS`, `DUPLICATE_PACKET_SEQUENCE`, `OUT_OF_ORDER_PACKET_SEQUENCE`, and `DUPLICATE_TIMESTAMP`. These are data-integrity findings only; they do not infer physical causes or issue control instructions.
+
+Example CLI policy:
+
+```json
+{
+  "packet_continuity_policy": {
+    "expected_interval_seconds": 1.0,
+    "interval_tolerance_seconds": 0.01,
+    "max_missing_packets": 0,
+    "require_sequence": true,
+    "sequence_channel": "packet_sequence"
+  }
+}
+```
+
+The stress harness `benchmarks/energy_regime_stress.py` uses a fixed UTC origin and synthetic packet sequences to test nominal traffic, missing packets, duplicates, reordering, jitter, freeze reset across a gap, sustained freezes, rate spikes, grid/power advisory flags, and throughput bursts through 16,384 samples. The receipt hash excludes nondeterministic elapsed-time/throughput fields; each case has its own deterministic findings digest.

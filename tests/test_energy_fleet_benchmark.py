@@ -137,6 +137,7 @@ class EnergyFleetBenchmarkTests(unittest.TestCase):
         self.assertGreaterEqual(latency["p99"], latency["p95"])
         self.assertEqual(first["control_interfaces"], [])
         self.assertEqual(first["evidence_class"], "OFFLINE_SOFTWARE_FLEET_BENCHMARK")
+        print(f"fleet_provenance_sha256={first['provenance_manifest_sha256']}")
 
     def test_mixed_unit_las_csv_and_non_monotonic_index_are_not_misread_as_time(self):
         with tempfile.TemporaryDirectory() as directory:

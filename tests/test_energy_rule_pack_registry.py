@@ -65,6 +65,8 @@ class RulePackRegistryTests(unittest.TestCase):
             loaded = load_rule_pack(path)
         self.assertEqual(written["manifest_sha256"], loaded["manifest_sha256"])
         self.assertEqual(loaded["pack_id"], "sample-permian-pack")
+        print(f"rule_pack_content_sha256={written['content_sha256']}")
+        print(f"rule_pack_manifest_sha256={written['manifest_sha256']}")
 
     def test_tampered_rule_content_is_rejected(self):
         manifest = build_rule_pack_manifest(DEFINITION)

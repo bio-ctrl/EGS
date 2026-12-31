@@ -20,6 +20,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
+# Running this file directly sets sys.path[0] to benchmarks/, not the repository root.
+# Add the root explicitly while preserving ordinary package imports under unittest.
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 from orcus.energy_batch import run_batch
 from orcus.energy_benchmark import (
     CHANNELS,

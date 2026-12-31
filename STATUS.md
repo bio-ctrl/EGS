@@ -6795,3 +6795,13 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No outreach, billing launch, code disclosure, external operator data ingestion, or customer contact authorized. PR #50 untouched; NEM isolated; Ceres not accessed.
 >
 > **Status: PR #81 TWO-PARENT SYNCHRONIZATION COMMITTED; REFRESHED EXACT-HEAD CI / NO-FAILURE CHECK IS PENDING.**
+
+
+> **EGS-0230 — PR #81 CAUGHT UP TO LATEST MAIN LEDGER (2026-12-31 CT):**
+>
+> - After EGS-0229, `main` advanced to `aa76a06a514c81f91aff1fdaaf4909cf63c59dd2`. PR #81 branch `docs/energy-edge-enterprise-shadow-pilot` was synchronized again with a non-force, two-parent merge commit: first parent latest main `aa76a06a514c81f91aff1fdaaf4909cf63c59dd2`; second parent previous PR head `3e993d0694765befac13c71e3a369a72d884c436`.
+> - New synchronization commit: `a52cbf1429cf107e295ae18eadb710ee90c3ba6b`; branch ref updated successfully with expected-old-head guard. Counsel-review / pilot / account documents were carried forward unchanged.
+> - PR #81 remains Ready for Review / open / unmerged. Refreshed-head CI and GitHub mergeability must be re-read before standard merge.
+> - PR #80 is merged via `5ed99c4660646fc2106420432af0dad306f21cb9`. PR #50 untouched; NEM isolated; Ceres not accessed; no outreach, billing launch, customer data, or live/physical deployment.
+>
+> **Status: PR #81 SYNCHRONIZED WITH CURRENT MAIN; EXACT-HEAD CHECK VERIFICATION PENDING.**

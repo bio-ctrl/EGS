@@ -80,3 +80,41 @@ python3 -m unittest tests/test_energy_benchmark.py -v
 ```
 
 Tests are authored but remain `PENDING_LOCAL_EXECUTION` until run from a checked-out repository environment. No sample telemetry dataset or benchmark receipt is included in this change.
+
+
+## Configurable telemetry anomalies and grid/power advisories (software milestone)
+
+The offline validator now accepts optional per-channel policies for:
+
+- **In-envelope jitter:** sliding-window peak-to-peak amplitude plus a configurable minimum number of direction reversals.
+- **Sensor freeze:** a configurable number of consecutive samples within an epsilon.
+- **Rate of change:** maximum absolute channel-units per second.
+- **Grid and site-power context:** optional user-supplied channels for grid price (USD/MWh), grid load (MW), site demand/available power (kW), backup available power (kW), and a grid-availability boolean.
+
+Threshold outcomes are findings such as `GRID_PRICE_SPIKE`, `GRID_LOAD_SPIKE`, `COMPUTE_THROTTLE_ADVISORY`, `POWER_FAILOVER_ADVISORY`, and `POWER_SUPPLY_AT_RISK`. These are deterministic, read-only advisory flags only. The software does not optimize dispatch, issue grid commands, throttle equipment, switch power supplies, or make protection decisions. No ERCOT feed or market adapter is included; values must be supplied from an authorized recorded dataset, and units / timestamps must be normalized under the documented input contract.
+
+Example policy JSON:
+
+```json
+{
+  "anomaly_policies": {
+    "rotary_rpm": {
+      "jitter_window": 8,
+      "jitter_min_peak_to_peak": 1.5,
+      "jitter_min_direction_changes": 4,
+      "freeze_min_samples": 12,
+      "freeze_epsilon": 0.0,
+      "max_rate_per_second": 20.0
+    }
+  },
+  "energy_advisory_policy": {
+    "price_spike_threshold_usd_per_mwh": 1000,
+    "grid_load_spike_threshold_mw": 90000,
+    "minimum_power_margin_kw": 50
+  }
+}
+```
+
+Generate SHA-256-bound JSON and Markdown reports using `python -m orcus.energy_cli INPUT --config POLICY.json`. The receipt's stable digest deliberately excludes nondeterministic timing fields; the integrity manifest hashes the exact emitted JSON and Markdown bytes. Timing is included for analysis but must not be interpreted as a deterministic latency guarantee.
+
+The fixed 6-4-2 signed-INT4 reference workload has an optimized output-only kernel and a cached validated-model API. `python benchmarks/energy_int4_microbenchmark.py` compares it with a transparent scalar Python reference at 256, 4,096, and 16,384 samples, verifies bit-exact output parity, and reports host-only speed ratios. This benchmark does not measure watts, joules, edge hardware, or field performance.

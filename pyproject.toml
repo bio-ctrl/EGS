@@ -20,7 +20,7 @@ classifiers = [
 ]
 
 [project.scripts]
-orcus = "orcus.cli:main"
+orcus = "orcus.cli:main"\negs-energy-audit = "orcus.energy_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["."]

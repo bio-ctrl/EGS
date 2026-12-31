@@ -6863,3 +6863,15 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 untouched; NEM isolated; Ceres not accessed. No live rig, hardware deployment, customer traction, revenue, energy-savings, or patent-pending claim.
 >
 > **Status: PR #82 OPEN / DRAFT / UNMERGED; EXACT-HEAD ENERGY EDGE CI AND TEST / RECEIPT RECORDING PENDING.**
+
+
+> **EGS-0236 — PR #82 FIRST EXACT-HEAD CI FAILURE DIAGNOSED (2026-12-31 CT):**
+>
+> - Exact tested PR head: `903aa7f7a1c32177b5cacc16eaf75f67bc27cafd`. Energy Edge Software CI run `53022778473`, job `164179806946`, completed **failure**.
+> - Compile step passed. Energy Edge validator / parser / replay / CLI test discovery completed **55 tests passed / 0 failed** in `0.885s`; this includes the new mixed-format fleet benchmark and rule-pack registry tests.
+> - Failure was isolated to the new direct-script CLI smoke command `python3 benchmarks/energy_fleet_benchmark.py --help`: Python could not resolve the repository-root `orcus` package when the script was executed by path (`ModuleNotFoundError: No module named 'orcus'`). The following INT4 and deterministic stress steps were skipped because this command failed.
+> - No fleet/CLI runtime benchmark receipt was produced by this attempt. Existing Energy Edge CLI smoke receipt from the test step was `1418a295a4d2bc3c3336bc7cd23c78477c7ee8d05f64906649e442c8f720ff63`; it is an existing replay CLI receipt, not the new fleet benchmark receipt.
+> - Corrective action: make the benchmark entrypoint resolve the repository root when invoked directly, add explicit printed deterministic fleet / rule-pack hashes to the success tests, then rerun the exact PR head. Do not count this workflow attempt as passing.
+> - PR #82 remains OPEN / DRAFT / UNMERGED. No live rig, network WITSML, control interfaces, external data, hardware, customer, revenue, or patent-pending evidence. PR #50 untouched; NEM isolated; Ceres not accessed.
+>
+> **Status: 55/55 ENERGY EDGE TEST ASSERTIONS PASSED; CI ACCEPTANCE BLOCKED BY THE DIRECT-SCRIPT IMPORT-PATH SMOKE CHECK. FIX AND EXACT-HEAD RE-RUN PENDING.**

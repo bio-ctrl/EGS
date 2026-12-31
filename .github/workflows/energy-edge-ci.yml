@@ -16,6 +16,8 @@ on:
       - 'orcus/energy_cli.py'
       - 'orcus/energy_rules.py'
       - 'orcus/energy_batch.py'
+      - 'orcus/rule_pack_registry.py'
+      - 'benchmarks/energy_fleet_benchmark.py'
       - 'orcus/quantized_mlp.py'
       - 'benchmarks/energy_int4_microbenchmark.py'
       - 'benchmarks/energy_regime_stress.py'
@@ -25,6 +27,8 @@ on:
       - 'tests/test_energy_las.py'
       - 'tests/test_energy_rules.py'
       - 'tests/test_energy_batch.py'
+      - 'tests/test_energy_fleet_benchmark.py'
+      - 'tests/test_energy_rule_pack_registry.py'
 
 permissions:
   contents: read
@@ -48,10 +52,13 @@ jobs:
           python-version: "3.11"
 
       - name: Compile Energy Edge Python sources
-        run: python3 -m compileall -q orcus tests benchmarks/energy_int4_microbenchmark.py
+        run: python3 -m compileall -q orcus tests benchmarks/energy_int4_microbenchmark.py benchmarks/energy_fleet_benchmark.py
 
       - name: Run Energy Edge validator, benchmark, and CLI tests
         run: python3 -m unittest discover -s tests -p 'test_energy*.py' -v
+
+      - name: Verify fleet benchmark command entry
+        run: python3 benchmarks/energy_fleet_benchmark.py --help >/dev/null
 
       - name: Run bit-exact INT4 fast-path tests
         run: python3 -m unittest discover -s tests -p 'test_quantized_mlp_fast_path.py' -v

@@ -1,8 +1,13 @@
 #!/usr/bin/env python3
 """Deterministic CPU microbenchmark: scalar INT4 reference vs optimized inference."""
 from __future__ import annotations
-import argparse, json, random, statistics, time
+import argparse, json, random, statistics, sys, time
+from pathlib import Path
 from typing import Sequence
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 from orcus.quantized_mlp import ENERGY_REFERENCE_LAYERS, ENERGY_REFERENCE_QUANTIZATION, run_int4_mlp_outputs
 
 def scalar_reference(inputs: Sequence[int]) -> tuple[int, ...]:

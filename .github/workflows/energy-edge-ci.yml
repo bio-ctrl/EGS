@@ -16,21 +16,6 @@ on:
       - 'benchmarks/energy_int4_microbenchmark.py'
       - 'tests/test_energy*.py'
       - 'tests/test_quantized_mlp_fast_path.py'
-  push:
-    branches:
-      - 'feat/energy-edge-*'
-    paths:
-      - '.github/workflows/energy-edge-ci.yml'
-      - 'README.md'
-      - 'pyproject.toml'
-      - 'docs/EGS_ENERGY_EDGE_STRATEGY.md'
-      - 'orcus/energy_shadow.py'
-      - 'orcus/energy_benchmark.py'
-      - 'orcus/energy_cli.py'
-      - 'orcus/quantized_mlp.py'
-      - 'benchmarks/energy_int4_microbenchmark.py'
-      - 'tests/test_energy*.py'
-      - 'tests/test_quantized_mlp_fast_path.py'
 
 permissions:
   contents: read

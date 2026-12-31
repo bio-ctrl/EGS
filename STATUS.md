@@ -6724,3 +6724,13 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - This change is static-review hardening. No test/CI success claim; validation remains pending.
 >
 > **Status: LAS DELIMITER AND ENVELOPE DEFAULTS HARDENED; TESTS AND EXACT-HEAD CI PENDING.**
+
+
+> **EGS-0224 — PR #80 FIRST CI FINDINGS AND TEST FIXES (2026-12-30 CT):**
+>
+> - Exact-head PR #80 workflow `52908201437`, job `163799024182`, compiled successfully; the Energy Edge suite executed 44 tests with **42 passing and 2 failing assertions**. Later INT4 and stress steps were skipped because the test step failed.
+> - Failure analysis from the job log: (1) the intended negative comparison fixture changed only the first row, leaving later samples above the configured high-torque/low-ROP pattern; the rule engine correctly emitted a candidate. The fixture now changes every row so it is genuinely negative. (2) the LAS integration fixture contains an intentional `NULL` hookload; the validator correctly emits one `MISSING_VALUE` quality flag. The test now expects that one flag and verifies there is no fabricated `INVALID_TIMESTAMP`.
+> - Test correction commit: `6816336bf54db1a0463d2e520c4d16526dc35359` on `feat/energy-edge-fleet-las-rules`.
+> - These were test expectation/fixture corrections; they are not counted as a passing run. New exact-head CI is pending.
+>
+> **Status: FIRST CI FAILURE DIAGNOSED; EXPECTATIONS CORRECTED; REVALIDATION PENDING.**

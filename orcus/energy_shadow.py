@@ -74,6 +74,30 @@ class ChannelAnomalyPolicy:
 
 
 @dataclass(frozen=True, slots=True)
+class PacketContinuityPolicy:
+    """Optional deterministic packet-sequence and sampling-cadence checks."""
+
+    expected_interval_seconds: float | None = None
+    interval_tolerance_seconds: float = 0.0
+    max_missing_packets: int = 0
+    sequence_channel: str = "packet_sequence"
+    require_sequence: bool = False
+
+    def __post_init__(self) -> None:
+        interval = self.expected_interval_seconds
+        if interval is not None and (not isfinite(interval) or interval <= 0):
+            raise ValueError("expected_interval_seconds must be finite and positive")
+        if not isfinite(self.interval_tolerance_seconds) or self.interval_tolerance_seconds < 0:
+            raise ValueError("interval_tolerance_seconds must be finite and nonnegative")
+        if type(self.max_missing_packets) is not int or self.max_missing_packets < 0:
+            raise ValueError("max_missing_packets must be a nonnegative integer")
+        if not self.sequence_channel or not self.sequence_channel.strip():
+            raise ValueError("sequence_channel must be a non-empty string")
+        if interval is None and not self.require_sequence:
+            raise ValueError("enable timestamp cadence or require_sequence for packet continuity checks")
+
+
+@dataclass(frozen=True, slots=True)
 class EnergyAdvisoryPolicy:
     """Read-only price/load/power thresholds. Never dispatches or controls equipment."""
 
@@ -217,33 +241,132 @@ def validate_samples(
     required_channels: Iterable[str] = (),
     anomaly_policies: Mapping[str, ChannelAnomalyPolicy] | None = None,
     energy_policy: EnergyAdvisoryPolicy | None = None,
+    packet_policy: PacketContinuityPolicy | None = None,
 ) -> list[Finding]:
-    """Return stable data-quality and read-only advisory findings."""
+    """Return stable quality, continuity, anomaly, and read-only advisory findings.
+
+    Missing/invalid samples and detected stream discontinuities reset temporal
+    anomaly windows. Freeze, jitter, and rate-of-change state therefore never
+    bridges an unknown telemetry interval.
+    """
     required = tuple(required_channels)
     policies = dict(anomaly_policies or {})
     findings: list[Finding] = []
     previous_timestamp: datetime | None = None
+    previous_sequence: int | None = None
     previous_values: dict[str, Any] = {}
     history: dict[str, deque[float]] = {}
 
     for row, sample in enumerate(samples, start=1):
         current = _parse_timestamp(sample.timestamp)
+        discontinuity = False
+
         if current is None:
             findings.append(Finding(row, "timestamp", "INVALID_TIMESTAMP",
                                     "timestamp is not valid ISO-8601"))
-        elif previous_timestamp is not None and current < previous_timestamp:
-            findings.append(Finding(row, "timestamp", "OUT_OF_ORDER",
-                                    "timestamp precedes the prior valid timestamp"))
-        if current is not None:
+            discontinuity = True
+        elif previous_timestamp is not None:
+            if current < previous_timestamp:
+                findings.append(Finding(row, "timestamp", "OUT_OF_ORDER",
+                                        "timestamp precedes the prior valid timestamp"))
+                discontinuity = True
+            elif current == previous_timestamp:
+                findings.append(Finding(row, "timestamp", "DUPLICATE_TIMESTAMP",
+                                        "timestamp duplicates the prior valid timestamp"))
+                discontinuity = True
+            else:
+                elapsed = (current - previous_timestamp).total_seconds()
+                if packet_policy is not None and packet_policy.expected_interval_seconds is not None:
+                    interval = packet_policy.expected_interval_seconds
+                    tolerance = packet_policy.interval_tolerance_seconds
+                    if elapsed > interval + tolerance:
+                        steps = max(1, int(round(elapsed / interval)))
+                        aligned = abs(elapsed - steps * interval) <= tolerance
+                        estimated_missing = max(0, steps - 1)
+                        discontinuity = True
+                        if aligned and estimated_missing > packet_policy.max_missing_packets:
+                            findings.append(Finding(
+                                row, "timestamp", "PACKET_TIME_GAP",
+                                f"approximately {estimated_missing} sample interval(s) are missing "
+                                f"across {elapsed:.6f}s; cadence is {interval:.6f}s",
+                            ))
+                        elif not aligned:
+                            findings.append(Finding(
+                                row, "timestamp", "TELEMETRY_INTERVAL_DEVIATION",
+                                f"elapsed time {elapsed:.6f}s does not align with the configured "
+                                f"{interval:.6f}s cadence within {tolerance:.6f}s",
+                            ))
+        if current is not None and (previous_timestamp is None or current > previous_timestamp):
             previous_timestamp = current
+
+        if packet_policy is not None:
+            raw_sequence = sample.values.get(packet_policy.sequence_channel)
+            sequence_value = _finite_number(raw_sequence)
+            if raw_sequence is None:
+                if packet_policy.require_sequence:
+                    findings.append(Finding(
+                        row, packet_policy.sequence_channel, "PACKET_SEQUENCE_MISSING",
+                        "packet sequence is required but absent or null",
+                    ))
+                    discontinuity = True
+            elif sequence_value is None or not sequence_value.is_integer():
+                findings.append(Finding(
+                    row, packet_policy.sequence_channel, "PACKET_SEQUENCE_INVALID",
+                    "packet sequence must be a finite integer",
+                ))
+                discontinuity = True
+            else:
+                sequence = int(sequence_value)
+                if previous_sequence is not None:
+                    if sequence == previous_sequence:
+                        findings.append(Finding(
+                            row, packet_policy.sequence_channel, "DUPLICATE_PACKET_SEQUENCE",
+                            f"sequence {sequence} duplicates the previous accepted packet",
+                        ))
+                        discontinuity = True
+                    elif sequence < previous_sequence:
+                        findings.append(Finding(
+                            row, packet_policy.sequence_channel, "OUT_OF_ORDER_PACKET_SEQUENCE",
+                            f"sequence {sequence} precedes the previous accepted sequence {previous_sequence}",
+                        ))
+                        discontinuity = True
+                    elif sequence > previous_sequence + 1:
+                        missing = sequence - previous_sequence - 1
+                        discontinuity = True
+                        if missing > packet_policy.max_missing_packets:
+                            findings.append(Finding(
+                                row, packet_policy.sequence_channel, "DROPPED_PACKETS",
+                                f"{missing} packet sequence value(s) missing between "
+                                f"{previous_sequence} and {sequence}",
+                            ))
+                if previous_sequence is None or sequence > previous_sequence:
+                    previous_sequence = sequence
+
+        if discontinuity:
+            previous_values.clear()
+            history.clear()
 
         for channel in required:
             if channel not in sample.values or sample.values[channel] is None:
                 findings.append(Finding(row, channel, "MISSING_VALUE",
                                         "required channel is absent or null"))
+                previous_values.pop(channel, None)
+                history.pop(channel, None)
+
+        for channel in policies:
+            if channel not in sample.values or sample.values[channel] is None:
+                if channel not in required:
+                    findings.append(Finding(
+                        row, channel, "MISSING_VALUE",
+                        "channel with an active anomaly policy is absent or null",
+                    ))
+                previous_values.pop(channel, None)
+                history.pop(channel, None)
 
         for channel, value in sample.values.items():
             if value is None:
+                previous_values.pop(channel, None)
+                history.pop(channel, None)
                 continue
             numeric = _finite_number(value)
             if numeric is None:
@@ -253,6 +376,8 @@ def validate_samples(
                         or isinstance(value, bool) else "NON_FINITE")
                 findings.append(Finding(row, channel, code,
                                         "channel value must be a finite numeric value"))
+                previous_values.pop(channel, None)
+                history.pop(channel, None)
                 continue
             envelope = envelopes.get(channel)
             if envelope is not None and not envelope.minimum <= numeric <= envelope.maximum:

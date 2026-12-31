@@ -6827,3 +6827,17 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Project boundaries: PR #50 untouched; NEM isolated; Ceres not accessed.
 >
 > **Status: CLEAN ISOLATED PRODUCT-ENGINEERING BRANCH CREATED FROM UPDATED MAIN; IMPLEMENTATION / TESTING / COUNSEL PACKET PENDING.**
+
+
+> **EGS-0233 — FLEET BENCHMARK / RULE-PACK REGISTRY / GATE 0 PACKET IMPLEMENTED ON ISOLATED BRANCH (2026-12-31 CT):**
+>
+> - Branch: `feat/energy-edge-fleet-benchmark-rule-packs`; implementation commit: `e99775f1e1bf3cd612404d77e00babe44ae9e3cb`; starting main: `c56cf86716f836f60c8ef0c04e95c9e03f0355ee`.
+> - Added `benchmarks/energy_fleet_benchmark.py`: wraps the shared local batch/parsing pipeline for CSV, JSON, WITSML-style logData JSON, and LAS 2.0/3.0; emits per-run / per-well / fleet anomaly, continuity, and quality counts; measures per-sample host CPU latency p50/p95/p99 on the existing Python signed-INT4 reference path; and produces deterministic provenance SHA-256 manifests. Volatile timing fields are excluded from deterministic hashes.
+> - Added `orcus/rule_pack_registry.py`: declarative JSON-only pack manifest with semantic-version / engine-compatibility metadata, author and publisher attribution, explicit canonical channel units, existing engine-rule validation, deterministic content / manifest hashes, duplicate-key rejection, file load/write, and offline verification. No executable callbacks, network lookups, or control actions are accepted. SHA-256 is an integrity check, not proof of publisher identity.
+> - Added tests for five mixed-format runs across three synthetic wells, canonical CSV versus PSI-declared LAS handling, non-monotonic LAS index without fabricated time / continuity flags, deterministic fleet provenance, malformed manifest and network-path rejection, rule-pack round-trip, canonical-unit checks, duplicate IDs / unsupported fields, and tampered content / metadata rejection.
+> - Updated `.github/workflows/energy-edge-ci.yml` to include the new registry and benchmark in path filters / compile and the benchmark command-entry check; the existing test discovery pattern includes the new suites. Legacy ORCUS workflows and their path filters were not changed.
+> - Added `docs/GATE_0_COUNSEL_MEETING_PACKET.md`, marked **CONFIDENTIAL — FOR QUALIFIED LEGAL COUNSEL REVIEW ONLY**, covering Delaware C-Corp / Texas qualification / EIN-banking-payment readiness / dual-class and signatory governance; contributor IP chain of title / SBOM / ORCUS v2 and Energy Edge provisional-patent strategy; mutual NDA / historical-file-only shadow-pilot / self-serve platform and rule-pack terms; and a written Gate 0 clearance checklist.
+> - Initial implementation is committed; exact-head tests / CI have not yet been run at this checkpoint. The sprint PR must remain Draft / unmerged pending exact-head validation and founder review.
+> - Boundaries: offline/read-only synthetic / local-file software only; no live rig, control systems, customer data, hardware deployment, customer traction, revenue, or patent-pending claims. PR #50 untouched; NEM isolated; Ceres not accessed.
+>
+> **Status: INITIAL PRODUCT-ENGINEERING IMPLEMENTATION COMMITTED; STATIC REVIEW / TEST EXECUTION / EXACT-HEAD ENERGY EDGE CI PENDING; GATE 0 PACKET PREPARED FOR COUNSEL REVIEW ONLY.**

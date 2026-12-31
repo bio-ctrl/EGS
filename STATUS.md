@@ -6691,3 +6691,15 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - This checkpoint supersedes prior EGS-0217 through EGS-0219 statements that PR #79 remained draft/open/unmerged. PR #50 remains untouched; NEM remains isolated; Ceres was not accessed, inspected, or modified.
 >
 > **Status: PR #79 MERGED INTO MAIN VIA STANDARD MERGE COMMIT; EXACT-HEAD DEDICATED CI SUCCESS; MERGE RECEIPT RECORDED. NEXT: START A CLEAN ENERGY EDGE PRODUCT-ENGINEERING BRANCH FROM THIS UPDATED MAIN.**
+
+
+> **EGS-0221 — ENERGY EDGE FLEET / LAS / RULE ENGINE SPRINT STARTED (2026-12-30 CT):**
+>
+> - Clean feature branch `feat/energy-edge-fleet-las-rules` was created from updated `main` at `72bae3fd65607b6bd502e1018781f16f8c384e9b` (after EGS-0220 / PR #79 standard merge).
+> - Initial implementation commits: LAS adapter `e72e29a3078465f238f94979e6f912d54bf1bd72`; batch/fleet and configurable-rule implementation `7dc08f815e57ac5724729306553cbe35f94facbe`.
+> - Added offline LAS 2.0 Version/Well/Curve/ASCII parsing (wrapped and unwrapped) and LAS 3.0 Log_Definition/Log_Data parsing; metadata includes version, well/UWI, index curve, curve units, and format limitations. LAS depth/index is not fabricated into wall-clock time. Default envelopes apply only where LAS curve units match the documented canonical units; no silent unit conversion.
+> - Added configurable multi-channel drilling-pattern candidate rules and rolling wall-clock sensor-drift candidate rules; time-based drift reports are explicitly skipped on index-only LAS streams. Added local-manifest multi-well/multi-run replay, per-well/fleet aggregation, source-byte hashes, per-run SHA-256 receipts, and deterministic fleet receipt hashing.
+> - New tests authored for LAS 2.0 wrapped/unwrapped and LAS 3.0 parsing, null handling, ingestion, configurable rule transitions, drift gating, batch aggregation, duplicate run IDs, and local-path-only inputs. **Validation is pending**; no green CI or test-pass claim is made at this checkpoint.
+> - No live rig, customer dataset, WITSML network store, physical/virtual FPGA, external energy feed, or control-system interface was accessed. Offline/read-only boundary remains unchanged. PR #50 untouched; NEM isolated; Ceres not accessed.
+>
+> **Status: ENGINEERING SPRINT IN PROGRESS; IMPLEMENTATION COMMITTED TO ISOLATED FEATURE BRANCH; TARGETED TESTS AND EXACT-HEAD CI PENDING.**

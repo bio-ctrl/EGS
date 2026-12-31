@@ -6817,3 +6817,13 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - This completes the expressly authorized PR #80 / PR #81 merges. PR #50 untouched; NEM isolated; Ceres not accessed. No external outreach, billing, customer data, live rigs, hardware deployment, revenue, or patent-pending claims.
 >
 > **Status: PR #80 AND PR #81 BOTH MERGED INTO MAIN BY STANDARD MERGE COMMITS; PR #81 HAD NO FAILING CHECKS, WITH BROAD EGS CI STILL IN PROGRESS AT MERGE TIME. NEXT: CREATE A CLEAN PRODUCT-ENGINEERING BRANCH FROM THIS UPDATED MAIN.**
+
+
+> **EGS-0232 — CLEAN FLEET BENCHMARK / RULE-PACK SPRINT BRANCH CREATED (2026-12-31 CT):**
+>
+> - Created isolated branch `feat/energy-edge-fleet-benchmark-rule-packs` from the post-merge, post-ledger main commit `c56cf86716f836f60c8ef0c04e95c9e03f0355ee`.
+> - This branch starts after both PR #80 and #81 standard merges. Scope: fleet mixed-format benchmark + per-well/fleet anomaly/continuity reports + host CPU latency percentiles + deterministic SHA-256 provenance; declarative offline rule-pack manifest/verification schema; mixed-unit/index-order/tamper regression tests; Energy Edge CI integration; confidential Gate 0 counsel packet.
+> - PR for this sprint must remain Draft / open / unmerged pending founder review and exact-head Energy Edge CI. No external data, network WITSML, live rig, control interface, hardware deployment or customer system is authorized.
+> - Project boundaries: PR #50 untouched; NEM isolated; Ceres not accessed.
+>
+> **Status: CLEAN ISOLATED PRODUCT-ENGINEERING BRANCH CREATED FROM UPDATED MAIN; IMPLEMENTATION / TESTING / COUNSEL PACKET PENDING.**

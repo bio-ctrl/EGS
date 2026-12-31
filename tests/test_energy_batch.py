@@ -19,7 +19,10 @@ class EnergyBatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "a.csv").write_text(CSV, encoding="utf-8")
-            (root / "b.csv").write_text(CSV.replace("40,4", "20,10"), encoding="utf-8")
+            (root / "b.csv").write_text(
+                CSV.replace("40,4", "20,10").replace("41,3", "21,9").replace("42,2", "22,8"),
+                encoding="utf-8",
+            )
             manifest = {
                 "schema_version": "egs.energy.batch.v1",
                 "policy": {

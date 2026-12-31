@@ -149,7 +149,9 @@ class LasAdapterTests(unittest.TestCase):
         self.assertEqual(receipt["total_samples_processed"], 3)
         self.assertEqual(receipt["source_metadata"]["format"], "LAS")
         self.assertEqual(receipt["source_metadata"]["timestamp_basis"], "index_only")
-        self.assertEqual(receipt["quality_flags"], 0)
+        self.assertEqual(receipt["quality_flags"], 1)  # The intentional LAS NULL hookload is reported.
+        self.assertIn("MISSING_VALUE", receipt["flag_counts"])
+        self.assertNotIn("INVALID_TIMESTAMP", receipt["flag_counts"])
         self.assertEqual(receipt["control_interfaces"], [])
 
 

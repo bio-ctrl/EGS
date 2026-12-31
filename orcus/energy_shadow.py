@@ -355,6 +355,11 @@ def validate_samples(
 
         for channel in policies:
             if channel not in sample.values or sample.values[channel] is None:
+                if channel not in required:
+                    findings.append(Finding(
+                        row, channel, "MISSING_VALUE",
+                        "channel with an active anomaly policy is absent or null",
+                    ))
                 previous_values.pop(channel, None)
                 history.pop(channel, None)
 

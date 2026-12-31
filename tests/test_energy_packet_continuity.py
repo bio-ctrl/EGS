@@ -52,7 +52,7 @@ class PacketContinuityTests(unittest.TestCase):
         self.assertIn("PACKET_SEQUENCE_MISSING", codes)
         self.assertIn("PACKET_SEQUENCE_INVALID", codes)
 
-    def test_missing_channel_resets_freeze_and_jitter_windows(self):
+    def test_missing_channel_is_reported_and_resets_freeze_window(self):
         samples = [
             TelemetrySample(f"2026-12-30T00:00:0{i}Z", {"rpm": value})
             for i, value in enumerate((50, 50, 50))
@@ -66,7 +66,46 @@ class PacketContinuityTests(unittest.TestCase):
             samples, {"rpm": ChannelEnvelope(0, 100)},
             anomaly_policies={"rpm": ChannelAnomalyPolicy(freeze_min_samples=4)},
         )
-        self.assertNotIn("SENSOR_FREEZE", {item.code for item in findings})
+        codes = {item.code for item in findings}
+        self.assertIn("MISSING_VALUE", codes)
+        self.assertNotIn("SENSOR_FREEZE", codes)
+
+    def test_missing_channel_resets_jitter_history(self):
+        samples = [
+            TelemetrySample(f"2026-12-30T00:00:0{i}Z", {"rpm": value})
+            for i, value in enumerate((100, 103, None, 100, 103))
+        ]
+        findings = validate_samples(
+            samples, {"rpm": ChannelEnvelope(0, 110)},
+            anomaly_policies={"rpm": ChannelAnomalyPolicy(
+                jitter_window=4, jitter_min_peak_to_peak=2.0,
+                jitter_min_direction_changes=2, jitter_min_step=0.5,
+            )},
+        )
+        codes = {item.code for item in findings}
+        self.assertIn("MISSING_VALUE", codes)
+        self.assertNotIn("IN_ENVELOPE_JITTER", codes)
+
+    def test_dropped_packet_gap_resets_jitter_history(self):
+        samples = [
+            TelemetrySample(f"2026-12-30T00:00:0{i}Z", {"rpm": value, "packet_sequence": sequence})
+            for i, (value, sequence) in enumerate(((100, 1), (103, 2), (100, 5), (103, 6)))
+        ]
+        samples[2] = TelemetrySample("2026-12-30T00:00:04Z", samples[2].values)
+        samples[3] = TelemetrySample("2026-12-30T00:00:05Z", samples[3].values)
+        findings = validate_samples(
+            samples, {"rpm": ChannelEnvelope(0, 110)},
+            anomaly_policies={"rpm": ChannelAnomalyPolicy(
+                jitter_window=4, jitter_min_peak_to_peak=2.0,
+                jitter_min_direction_changes=2, jitter_min_step=0.5,
+            )},
+            packet_policy=PacketContinuityPolicy(
+                expected_interval_seconds=1.0, require_sequence=True,
+            ),
+        )
+        codes = {item.code for item in findings}
+        self.assertIn("DROPPED_PACKETS", codes)
+        self.assertNotIn("IN_ENVELOPE_JITTER", codes)
 
     def test_dropped_packet_resets_rate_of_change_baseline(self):
         samples = [

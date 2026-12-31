@@ -311,7 +311,8 @@ def _canonical_json_bytes(value: Any) -> bytes:
 
 def _load_envelopes(path: str | Path | None) -> dict[str, ChannelEnvelope]:
     if path is None:
-        return dict(DEFAULT_ENVELOPES)
+        # run_benchmark supplies defaults and applies LAS source-unit guards.
+        return {}
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, Mapping):
         raise ValueError("Envelope configuration must be a JSON object")

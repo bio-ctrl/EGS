@@ -227,7 +227,8 @@ def parse_las_bytes(raw: bytes) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     except ValueError as exc:
         raise ValueError(f"LAS NULL value is not numeric: {null_text!r}") from exc
     version_wrap = version_entries.get("WRAP", ("", "NO"))[1].upper() == "YES"
-    delimiter_token = _canonical(well_entries.get("DLM", ("", "SPACE"))[1])
+    delimiter_entry = well_entries.get("DLM", ("", "SPACE"))
+    delimiter_token = _canonical(delimiter_entry[0] or delimiter_entry[1] or "SPACE")
     delimiter_aliases = {
         "space": "SPACE", "blank": "SPACE", "comma": "COMMA", "tab": "TAB",
     }
@@ -306,6 +307,7 @@ def parse_las_bytes(raw: bytes) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         "index_curve": selected_index,
         "index_unit": selected_index_unit,
         "data_section": selected_section,
+        "data_delimiter": data_delimiter,
         "curve_units": dict(sorted(selected_units.items())),
         "timestamp_basis": "wall_clock" if any(row["timestamp"] for row in parsed) else "index_only",
         "unit_warnings": canonical_unit_warnings,

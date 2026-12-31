@@ -6657,3 +6657,16 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified.
 >
 > **Status: FINAL ENERGY EDGE CONTINUITY SPRINT GREEN — 33/33 TARGETED TESTS, 9 SYNTHETIC REGIMES, 3 BURST SIZES THROUGH 16,384 SAMPLES, SHA-256 RECEIPT VERIFIED IN CI. PR #79 AWAITS FOUNDER REVIEW; NO MERGE IS PRE-AUTHORIZED.**
+
+> **EGS-0218 — SUPERSEDED BROAD-CI FAILURE CLOSED; STATUS-SYNCED FINAL HEAD REVALIDATED (2026-12-31):** Final CI reconciliation after EGS-0217.
+>
+> - The earlier broad EGS CI run `52903545927`, job `163783810865`, on initial sprint commit `ee07aed6f950c1b99caadc0f0a53978a7c91ea0f`, completed **failure**. The run compiled the project and completed its ORCUS local validation stage, then ran **308 Python tests** and reported **2 errors / 1 skipped**.
+> - Both errors were confined to the two new packet-continuity CSV ingestion tests. Their initial fixtures wrote literal backslash-n sequences instead of line breaks, so CSV parsing found no samples and raised `ValueError: Telemetry input contains no samples`. No failure was reported in the packet-state reset, stress-regime, INT4, or existing test assertions in that run.
+> - Corrected the fixture line endings in commit `0f46aabff4f46cc10a44be69f15a2cc43d337b8a`; added explicit `paths-ignore` entries for the Energy Edge stress files to prevent subsequent Energy Edge-only changes from invoking the legacy broad workflow.
+> - The corrected final source head passed Energy Edge Software CI run `52904000786` with **30 Energy Edge tests + 3 INT4 tests**. The subsequent status-synced PR head `45973c5af051692dac1ae8e27746bda7b5c7d911` was independently revalidated by run `52904166713`, job `163785865651`: **completed / success**, with **30 tests passed** in `0.868s`, **3 INT4 tests passed** in `0.028s`, and all compile, benchmark, and stress-suite steps successful.
+> - Status-synced rerun's INT4 fixed-workload CPU speedups were bit-exact and measured **2.2985x** (256), **2.1151x** (4,096), and **2.1520x** (16,384). Host Python only; not edge-device or energy-consumption evidence.
+> - Status-synced rerun reproduced the final deterministic synthetic stress receipt SHA-256 `e265432b68fffb9998e3b471ad896a349a752e893157333f357fdfabeb70bcc1`, covering 9 scenarios and 3 burst sizes through 16,384 samples.
+> - The failed broad run was triggered on the pre-fix head and is superseded by the successful exact-head dedicated Energy Edge validation. The legacy workflow path exclusions are now corrected. On the status-synced PR head, M5.3/M6/M7/M8/M9/M10 legacy ORCUS workflows were skipped; no board build, physical FPGA, cloud hardware, or live system validation was performed.
+> - PR #79 remains **OPEN / DRAFT / UNMERGED**. No merge, ready-for-review transition, force-push, rebase, or history rewrite performed. PR #50 remains untouched; NEM remains isolated; Ceres was not accessed, inspected, or modified.
+>
+> **Status: FINAL STATUS-SYNCED PR HEAD CI GREEN (33/33 TARGETED TESTS; 9 REGIMES + 3 BURSTS; DETERMINISTIC RECEIPT). THE 308-TEST LEGACY WORKFLOW FAILURE IS A SUPERSEDED FIXTURE-ONLY FAILURE ON PRE-FIX COMMIT `ee07aed...`; CURRENT ENERGY EDGE ACCEPTANCE IS GREEN.**

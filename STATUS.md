@@ -6886,3 +6886,20 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #82 remains OPEN / DRAFT / UNMERGED. No merge is authorized. Project boundaries unchanged: offline/read-only only; no live rig, external data, hardware, customer, revenue, or patent-pending claim; PR #50 untouched; NEM isolated; Ceres not accessed.
 >
 > **Status: DIRECT-CLI IMPORT-PATH DEFECT CORRECTED; DETERMINISTIC HASH RECEIPTS WIRED INTO TEST LOGS; EXACT-HEAD REVALIDATION PENDING.**
+
+
+> **EGS-0238 — PR #82 EXACT-HEAD ENERGY EDGE CI GREEN; FLEET / RULE-PACK RECEIPTS RECORDED (2026-12-31 CT):**
+>
+> - Exact tested PR #82 head: `9df6db77684dffc73acae6e681689f510bf37771`. Energy Edge Software CI run `53022929357`, job `164180311171`, https://github.com/bio-ctrl/EGS/actions/runs/53022929357 — **completed / success** on that exact head.
+> - Energy Edge Python / validator / replay / CLI suite: **55 passed / 0 failed** in `1.456s`. INT4 fast-path suite: **3 passed / 0 failed** in `0.049s`. Dedicated total: **58 passed / 0 failed**.
+> - Compileall: success. Direct fleet benchmark CLI entrypoint smoke: success. Deterministic scalar-vs-optimized INT4 CPU microbenchmark: success. Deterministic multi-regime telemetry stress suite: success. All job cleanup steps: success.
+> - New synthetic mixed-format fleet benchmark receipt SHA-256: `e376e40e09125891537f3df4bfde74608eab962715eb332a57043abde35d7f19`. It covers 5 runs / 3 synthetic wells across CSV, JSON, WITSML-style logData JSON, LAS 2.0 and LAS 3.0; the deterministic hash excludes volatile host CPU timing.
+> - Offline rule-pack test receipts: content SHA-256 `d8e8216b26b72d8d488d1ffc2daee80364a0dccbd068aafe9ee26f6348158329`; full manifest SHA-256 `f9d38cec3f940929ffb2bf25080fada50f2387754de5fef80ea5034117e6a189`.
+> - Existing deterministic multi-regime stress receipt reproduced: `e265432b68fffb9998e3b471ad896a349a752e893157333f357fdfabeb70bcc1`. Existing CLI audit smoke receipt: `1418a295a4d2bc3c3336bc7cd23c78477c7ee8d05f64906649e442c8f720ff63`.
+> - The first attempt `53022778473` failed only at the direct-script import-path smoke after all 55 Energy Edge tests had passed. Corrective commit `9df6db7...` added the repository-root path for direct invocation and printed deterministic hashes; the latest exact-head run above supersedes that failure.
+> - Separate broad EGS CI run `53022929200` on the same head remained **in progress** at this checkpoint; do not represent it as complete. Path-specific ORCUS M5.3/M6/M7/M8/M9/M10 and ULX3S checks were skipped, not failed and not evidence of hardware validation.
+> - PR #82 remains **OPEN / DRAFT / UNMERGED** and requires founder review; do not merge. Gate 0 counsel packet remains confidential / counsel-review-only. No outreach, billing, marketplace launch, customer data, live-rig, hardware deployment, customer traction, revenue, energy-savings, filed-patent, or patent-pending claim.
+> - Founder-stated long-range north star: an ethical, vertically integrated energy and AI infrastructure company combining fast self-serve software / marketplace velocity, enterprise fleet licensing, and EGS's custom ORCUS signed-INT4 compute architecture. This is a strategic ambition—not a present valuation, revenue, traction, or validated technical advantage. Preserve the existing founder mottos verbatim above.
+> - PR #50 untouched; NEM isolated; Ceres not accessed.
+>
+> **Status: PR #82 EXACT-HEAD ENERGY EDGE ACCEPTANCE GREEN — 58/58 TARGETED TESTS, FLEET + RULE-PACK SHA-256 RECEIPTS RECORDED, DETERMINISTIC STRESS RECEIPT REPRODUCED. PR REMAINS DRAFT / UNMERGED PENDING FOUNDER REVIEW.**

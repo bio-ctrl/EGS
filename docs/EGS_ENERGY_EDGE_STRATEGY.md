@@ -146,3 +146,10 @@ Example CLI policy:
 ```
 
 The stress harness `benchmarks/energy_regime_stress.py` uses a fixed UTC origin and synthetic packet sequences to test nominal traffic, missing packets, duplicates, reordering, jitter, freeze reset across a gap, sustained freezes, rate spikes, grid/power advisory flags, and throughput bursts through 16,384 samples. The receipt hash excludes nondeterministic elapsed-time/throughput fields; each case has its own deterministic findings digest.
+
+
+## LAS 2.0 / LAS 3.0 recorded-log adapter (EGS-0221 workstream)
+
+The offline reader supports local LAS 2.0 `~Version`, `~Well`, `~Curve`, and `~ASCII` log sections, including wrapped and unwrapped numeric data, and the LAS 3.0 `~Log_Definition[n]` / `~Log_Data[n]` form. It preserves null values, curve units, well/UWI metadata, index-curve identity, and the exact input byte hash. It selects one recognized drilling log dataset per file and ignores non-log LAS 3.0 dataset sections. It is not a full LAS certification implementation.
+
+A LAS depth or numeric index is not a timestamp. With index-only LAS data, wall-clock-dependent rate/drift checks are not evaluated; sample-window rules remain available. No automatic conversion is performed. Built-in envelopes are applied only to LAS curves with the expected canonical unit; callers must supply reviewed envelopes when source units differ. No external operator dataset was used.

@@ -245,10 +245,11 @@ def _extract_json_rows(payload: Any) -> list[dict[str, Any]]:
     raise ValueError("Could not locate row-oriented telemetry records in JSON input")
 
 
-def load_telemetry(path: str | Path) -> tuple[bytes, list[dict[str, Any]]]:
+def load_telemetry_with_metadata(path: str | Path) -> tuple[bytes, list[dict[str, Any]], dict[str, Any]]:
     source = Path(path)
     raw = source.read_bytes()
     suffix = source.suffix.lower()
+    metadata: dict[str, Any] = {"format": suffix.lstrip(".").upper()}
     if suffix == ".csv":
         try:
             text = raw.decode("utf-8-sig")
@@ -264,11 +265,20 @@ def load_telemetry(path: str | Path) -> tuple[bytes, list[dict[str, Any]]]:
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError(f"Invalid UTF-8 JSON input: {exc}") from exc
         rows = _extract_json_rows(payload)
+    elif suffix == ".las":
+        from orcus.energy_las import parse_las_bytes
+        rows, metadata = parse_las_bytes(raw)
     else:
-        raise ValueError("Input extension must be .csv or .json")
+        raise ValueError("Input extension must be .csv, .json, or .las")
 
     if not rows:
         raise ValueError("Telemetry input contains no samples")
+    return raw, rows, metadata
+
+
+def load_telemetry(path: str | Path) -> tuple[bytes, list[dict[str, Any]]]:
+    """Backward-compatible two-value loader; use the metadata variant internally."""
+    raw, rows, _ = load_telemetry_with_metadata(path)
     return raw, rows
 
 
@@ -330,7 +340,7 @@ def run_benchmark(
 ) -> dict[str, Any]:
     """Replay telemetry; timings are CPU software metrics, never energy metrics."""
     run_start_ns = time.perf_counter_ns()
-    raw, rows = load_telemetry(input_path)
+    raw, rows, source_metadata = load_telemetry_with_metadata(input_path)
     input_sha256 = hashlib.sha256(raw).hexdigest()
     samples = [
         TelemetrySample(
@@ -340,6 +350,24 @@ def run_benchmark(
         for row in rows
     ]
     active_envelopes = dict(DEFAULT_ENVELOPES) if envelopes is None else dict(envelopes)
+    if envelopes is None and source_metadata.get("format") == "LAS":
+        # Built-in envelopes are only applied when the LAS curve declares the
+        # documented canonical unit. Never silently compare ft/psi/etc. to kN/MPa.
+        units = source_metadata.get("curve_units", {})
+        canonical = {
+            "hookload": {"kn"}, "weight_on_bit": {"kn"}, "rotary_rpm": {"rpm"},
+            "standpipe_pressure": {"mpa"}, "torque": {"knm", "kn.m"},
+            "rate_of_penetration": {"m/h", "mhr", "m/hr"},
+        }
+        active_envelopes = {
+            channel: envelope for channel, envelope in active_envelopes.items()
+            if channel in units and re.sub(r"[^a-z0-9]", "", units[channel].lower())
+            in {re.sub(r"[^a-z0-9]", "", unit.lower()) for unit in canonical.get(channel, set())}
+        }
+    allow_missing_timestamps = (
+        source_metadata.get("format") == "LAS"
+        and not any(row.get("timestamp") for row in rows)
+    )
     findings = validate_samples(
         samples,
         active_envelopes,
@@ -347,6 +375,7 @@ def run_benchmark(
         anomaly_policies=anomaly_policies,
         energy_policy=energy_policy,
         packet_policy=packet_policy,
+        allow_missing_timestamps=allow_missing_timestamps,
     )
     findings_by_row: dict[int, list[dict[str, str]]] = {}
     flag_counts: dict[str, int] = {}
@@ -374,6 +403,7 @@ def run_benchmark(
             "row": index,
             "timestamp": row["timestamp"],
             "packet_sequence": row.get("packet_sequence"),
+            **({"index_value": row.get("index_value")} if source_metadata.get("format") == "LAS" else {}),
             "input_int4": list(quantized_inputs),
             "output_int4": list(model_outputs),
             "flags": findings_by_row.get(index, []),
@@ -429,6 +459,7 @@ def run_benchmark(
         "benchmark_elapsed_ms": round(run_elapsed_ns / 1_000_000.0, 6),
         "input_sha256": input_sha256,
         "output_sha256": output_sha256,
+        "source_metadata": source_metadata,
         "model": {
             "implementation": "orcus.quantized_mlp.run_int4_mlp_outputs",
             "workload": "fixed_reference_int4_mlp_not_a_trained_drilling_model",

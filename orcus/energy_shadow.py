@@ -242,6 +242,7 @@ def validate_samples(
     anomaly_policies: Mapping[str, ChannelAnomalyPolicy] | None = None,
     energy_policy: EnergyAdvisoryPolicy | None = None,
     packet_policy: PacketContinuityPolicy | None = None,
+    allow_missing_timestamps: bool = False,
 ) -> list[Finding]:
     """Return stable quality, continuity, anomaly, and read-only advisory findings.
 
@@ -258,14 +259,16 @@ def validate_samples(
     history: dict[str, deque[float]] = {}
 
     for row, sample in enumerate(samples, start=1):
-        current = _parse_timestamp(sample.timestamp)
+        timestamp_text = "" if sample.timestamp is None else str(sample.timestamp).strip()
+        missing_timestamp_allowed = allow_missing_timestamps and not timestamp_text
+        current = None if missing_timestamp_allowed else _parse_timestamp(timestamp_text)
         discontinuity = False
 
-        if current is None:
+        if current is None and not missing_timestamp_allowed:
             findings.append(Finding(row, "timestamp", "INVALID_TIMESTAMP",
                                     "timestamp is not valid ISO-8601"))
             discontinuity = True
-        elif previous_timestamp is not None:
+        elif current is not None and previous_timestamp is not None:
             if current < previous_timestamp:
                 findings.append(Finding(row, "timestamp", "OUT_OF_ORDER",
                                         "timestamp precedes the prior valid timestamp"))

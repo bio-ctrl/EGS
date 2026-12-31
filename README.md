@@ -149,3 +149,10 @@ python3 benchmarks/energy_regime_stress.py --sizes 256,4096,16384 \
 ```
 
 It covers nominal traffic, packet loss, duplicates, out-of-order packets, in-envelope jitter, freeze-window reset, persistent freeze, rate spikes, grid/power advisories, and 256/4,096/16,384-sample bursts. All output is synthetic offline software evidence.
+
+
+## LAS 2.0 / LAS 3.0 recorded-log ingestion
+
+Energy Edge accepts local `.las` ASCII log exports using LAS 2.0 Version/Well/Curve/ASCII sections and the LAS 3.0 Log_Definition/Log_Data section pair. The current reader selects one supported drilling log dataset from a LAS file, preserves its well/UWI, index mnemonic, curve units, LAS version, and source-byte SHA-256, and maps recognized hookload, WOB, RPM, standpipe pressure, torque, ROP, and optional context mnemonics. LAS 3.0 non-log datasets are ignored. Multi-dataset LAS 3.0 files should be split or normalized by the data owner before replay.
+
+Depth/index values are never relabelled as wall-clock time. For index-only LAS logs, time-dependent rate/drift checks are skipped unless an actual wall-clock timestamp curve is present. Values are not converted: the built-in envelopes are used for LAS only when the curve unit matches the documented canonical unit; otherwise a caller must provide reviewed, unit-matched envelopes. This parser is a bounded offline adapter, not a claim of full LAS certification or support for every LAS vendor extension.

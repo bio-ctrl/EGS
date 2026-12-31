@@ -154,7 +154,7 @@ def _data_rows(lines: list[str], column_count: int, wrap: bool,
 
 
 def _parse_log_data(curves: list[str], curve_units: list[str], data_lines: list[str],
-                    *, wrap: bool, null_value: float) -> tuple[list[dict[str, Any]], dict[str, str], str]:
+                    *, wrap: bool, null_value: float) -> tuple[list[dict[str, Any]], dict[str, str], str, str]:
     if not curves:
         raise ValueError("LAS log data requires a non-empty Curve/Log_Definition section")
     rows = _data_rows(data_lines, len(curves), wrap, null_value)
@@ -188,7 +188,7 @@ def _parse_log_data(curves: list[str], curve_units: list[str], data_lines: list[
         for column_index, channel in mapped.items():
             row[channel] = values[column_index]
         result.append(row)
-    return result, units, index_mnemonic
+    return result, units, index_mnemonic, curve_units[0] if curve_units else ""
 
 
 def parse_las_bytes(raw: bytes) -> tuple[list[dict[str, Any]], dict[str, Any]]:
@@ -240,6 +240,7 @@ def parse_las_bytes(raw: bytes) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     parsed: list[dict[str, Any]] | None = None
     selected_units: dict[str, str] = {}
     selected_index = ""
+    selected_index_unit = ""
     selected_section = ""
     for data_name, data_index, data_lines in data_sections:
         curve_lines = curve_sections.get(data_index)
@@ -259,7 +260,7 @@ def parse_las_bytes(raw: bytes) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         curves = [item[0] for item in curve_entries]
         units = [item[1] for item in curve_entries]
         try:
-            parsed, selected_units, selected_index = _parse_log_data(
+            parsed, selected_units, selected_index, selected_index_unit = _parse_log_data(
                 curves, units, data_lines, wrap=version_wrap, null_value=null_value,
             )
         except ValueError:
@@ -290,10 +291,7 @@ def parse_las_bytes(raw: bytes) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         "uwi": well_metadata.get("uwi") or well_metadata.get("api"),
         "field": well_metadata.get("fld"),
         "index_curve": selected_index,
-        "index_unit": next(
-            (unit for (name, index), lines in curve_sections.items()
-             if name == selected_index for _, unit in []), ""
-        ),
+        "index_unit": selected_index_unit,
         "data_section": selected_section,
         "curve_units": dict(sorted(selected_units.items())),
         "timestamp_basis": "wall_clock" if any(row["timestamp"] for row in parsed) else "index_only",

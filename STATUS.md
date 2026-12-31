@@ -6805,3 +6805,15 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #80 is merged via `5ed99c4660646fc2106420432af0dad306f21cb9`. PR #50 untouched; NEM isolated; Ceres not accessed; no outreach, billing launch, customer data, or live/physical deployment.
 >
 > **Status: PR #81 SYNCHRONIZED WITH CURRENT MAIN; EXACT-HEAD CHECK VERIFICATION PENDING.**
+
+
+> **EGS-0231 — PR #81 STANDARD-MERGED INTO MAIN (2026-12-31 CT):**
+>
+> - PR #81 `https://github.com/bio-ctrl/EGS/pull/81` was Ready for Review and GitHub reported it OPEN / non-draft / mergeable. It was merged using the standard **merge commit** method (not squash or rebase). GitHub confirmed `merged=true`.
+> - Merge commit SHA: `d98c407e735a317238d1909aed398c17a9fe1ff5`.
+> - Reconciled PR head: `a52cbf1429cf107e295ae18eadb710ee90c3ba6b`, with non-force two-parent main synchronization commits `3e993d0694765befac13c71e3a369a72d884c436` and `a52cbf1429cf107e295ae18eadb710ee90c3ba6b` (latest branch head). The counsel-review, historical-file-only shadow-pilot, and target-account research documents were retained.
+> - Exact-head applicable check review found **zero failed checks**: all path-isolated ORCUS/board jobs were skipped; applicable EGS CI run `53021870567` / job `164176804248` was **in progress** at merge time (not represented as passing). No exact-head Energy Edge CI job was triggered for this docs-only PR.
+> - PR #80 was separately merged by standard merge commit `5ed99c4660646fc2106420432af0dad306f21cb9`; its reconciled exact-head Energy Edge CI was green (44 Energy Edge + 3 INT4 tests).
+> - This completes the expressly authorized PR #80 / PR #81 merges. PR #50 untouched; NEM isolated; Ceres not accessed. No external outreach, billing, customer data, live rigs, hardware deployment, revenue, or patent-pending claims.
+>
+> **Status: PR #80 AND PR #81 BOTH MERGED INTO MAIN BY STANDARD MERGE COMMITS; PR #81 HAD NO FAILING CHECKS, WITH BROAD EGS CI STILL IN PROGRESS AT MERGE TIME. NEXT: CREATE A CLEAN PRODUCT-ENGINEERING BRANCH FROM THIS UPDATED MAIN.**

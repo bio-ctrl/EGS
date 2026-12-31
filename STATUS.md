@@ -6760,3 +6760,16 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No field deployment, live rig, hardware, NPT/safety/energy savings, production uplift, or customer relationship is claimed. Offline/read-only architecture remains unchanged; NEM isolated, Ceres not accessed, PR #50 untouched.
 >
 > **Status: ENTERPRISE PILOT AND COMMERCIAL DISCOVERY DOCUMENTATION PREPARED; PR #81 DRAFT/OPEN/UNMERGED; GATE 0 BLOCKS ALL EXTERNAL CODE / DATA ACTIVITY.**
+
+
+
+> **EGS-0227 — PR #80 / #81 EXACT-HEAD CI AND DIVERGENCE AUDIT (2026-12-31 CT):**
+>
+> - Authoritative main at audit: `14d467779fc1ab554f496254fa299d07b51af7e3`. PR #80 head: `e78c7a9657b352869b3269f9716a42f73bca67d6`; PR #81 head: `6209d4580f5e8816079521231e03adbbb7ba2502`.
+> - Current compare against main showed PR #80 diverged (11 commits ahead / 6 behind; merge base `72bae3fd65607b6bd502e1018781f16f8c384e9b`) and PR #81 diverged (3 ahead / 1 behind; merge base `4de9bd362b537650c22defc77bcb8d1a5a57f976`). GitHub reported both PRs OPEN / Draft / mergeable with `mergeable_state=clean`. Use standard GitHub merge commits with the current main as the other parent; do not force-update, rebase, or rewrite either head.
+> - PR #80 exact-head Energy Edge Software CI run `52909193319`, job `163802265093`, completed success on `e78c7a9657b352869b3269f9716a42f73bca67d6`. Job logs independently show **44 Energy Edge tests passed / 0 failed** and **3 INT4 fast-path tests passed / 0 failed**; compile, scalar-vs-optimized microbenchmark, deterministic multi-regime stress suite, and cleanup all succeeded. Stress receipt SHA-256: `e265432b68fffb9998e3b471ad896a349a752e893157333f357fdfabeb70bcc1`. Exact-head EGS CI run `52909193248` also completed success; unrelated M5.3/M6/M7/M8/M9/M10 and ULX3S jobs were skipped by path filters.
+> - PR #81 exact-head EGS CI run `52909210584`, job `163802320104`, completed success on `6209d4580f5e8816079521231e03adbbb7ba2502`. All applicable check-run conclusions were success or skipped; no failing check was reported. ORCUS path-specific jobs were skipped.
+> - This entry records readiness evidence only. Neither PR has yet been transitioned to Ready for Review or merged at this checkpoint.
+> - Project controls remain unchanged: PR #50 untouched; NEM isolated; Ceres not accessed; offline/read-only scope only; no live-rig, hardware-deployment, customer-traction, energy-savings, or patent-pending claim.
+>
+> **Status: BOTH EXISTING PR HEADS HAVE CLEAN GITHUB MERGEABILITY; PR #80 EXACT-HEAD ENERGY EDGE CI GREEN (47/47 TARGETED TESTS) AND PR #81 HAS NO FAILING CHECKS. READY-TO-REVIEW / STANDARD-MERGE STEPS REMAIN.**

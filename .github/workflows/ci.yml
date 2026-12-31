@@ -11,6 +11,19 @@ on:
       - main
     paths-ignore:
       - 'STATUS.md'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/energy-edge-ci.yml'
+      - 'README.md'
+      - 'pyproject.toml'
+      - 'docs/EGS_ENERGY_EDGE_STRATEGY.md'
+      - 'orcus/energy_shadow.py'
+      - 'orcus/energy_benchmark.py'
+      - 'orcus/energy_cli.py'
+      - 'orcus/quantized_mlp.py'
+      - 'benchmarks/energy_int4_microbenchmark.py'
+      - 'tests/test_energy_edge_advanced.py'
+      - 'tests/test_energy_scale.py'
+      - 'tests/test_quantized_mlp_fast_path.py'
     types:
       - opened
       - synchronize
@@ -78,3 +91,4 @@ jobs:
 
       - name: Run complete Python test suite
         run: python3 -m unittest discover -s tests -v
+

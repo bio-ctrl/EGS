@@ -120,3 +120,18 @@ python3 -m unittest tests/test_energy_shadow.py tests/test_energy_benchmark.py -
 ```
 
 The reader supports row-oriented CSV/JSON and WITSML-style `logData` exports with mnemonic lists. Values must already be normalized to kN (hookload/WOB), rpm, MPa (standpipe pressure), kN.m (torque), and m/h (ROP); no silent unit conversion is performed. The fixed signed-INT4 MLP is a reference benchmark workload, not a trained drilling model. Inference percentiles time the Python MLP call; throughput covers file loading, validation, quantization, and inference. This is offline software timing, not an edge-device or rig-floor latency measurement. See [docs/EGS_ENERGY_EDGE_STRATEGY.md](docs/EGS_ENERGY_EDGE_STRATEGY.md) for envelope and evidence boundaries.
+
+
+## Energy Edge offline audit CLI
+
+Run a recorded CSV, JSON, or supported WITSML-style `logData` export without a rig connection:
+
+```bash
+python3 -m orcus.energy_cli path/to/telemetry.csv \
+  --config path/to/energy-policy.json \
+  --json-output artifacts/energy-audit.json \
+  --markdown-output artifacts/energy-audit.md \
+  --integrity-output artifacts/energy-audit.integrity.json
+```
+
+The CLI has no third-party runtime dependencies. It creates a JSON receipt, a Markdown audit report, and a SHA-256 integrity manifest. Threshold policies are read-only advisories; there is no PLC, fieldbus, actuator, rig-control, or grid-control write path. The INT4 workload is a fixed reference model, not a trained oilfield predictor. All latency and throughput values are CPU software timings unless a separate hardware measurement explicitly says otherwise.

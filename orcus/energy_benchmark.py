@@ -24,11 +24,10 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 
 from orcus.energy_shadow import (
-    ChannelEnvelope,
-    TelemetrySample,
-    validate_samples,
+    ChannelAnomalyPolicy, ChannelEnvelope, EnergyAdvisoryPolicy,
+    TelemetrySample, validate_samples,
 )
-from orcus.quantized_mlp import run_int4_mlp
+from orcus.quantized_mlp import run_int4_mlp_outputs
 
 
 CHANNELS = (
@@ -40,6 +39,10 @@ CHANNELS = (
     "rate_of_penetration",
 )
 REQUIRED_CHANNELS = CHANNELS
+ENERGY_CHANNELS = (
+    "grid_price_usd_per_mwh", "grid_load_mw", "site_power_demand_kw",
+    "site_power_available_kw", "backup_power_available_kw", "grid_available",
+)
 
 # Illustrative software-sanity envelopes in the canonical units documented
 # above. They are NOT operational limits, drilling recommendations, or safety
@@ -82,14 +85,17 @@ ALIASES = {
     "hookload": ("hookload", "hookloadkn", "hkld", "hkldkn", "hookloadvalue"),
     "weight_on_bit": ("weightonbit", "weightonbitkn", "wob", "wobkn"),
     "rotary_rpm": ("rotaryrpm", "rpm", "rotaryspeed", "rotorrpm"),
-    "standpipe_pressure": (
-        "standpipepressure", "standpipepressurempa", "spp", "sppa", "standpipepress",
-    ),
-    "torque": ("torque", "torqueknm", "torq", "surface torque"),
-    "rate_of_penetration": (
-        "rateofpenetration", "rateofpenetrationmh", "rop", "ropmh", "penetrationrate",
-    ),
+    "standpipe_pressure": ("standpipepressure", "standpipepressurempa", "spp", "sppa", "standpipepress"),
+    "torque": ("torque", "torqueknm", "torq", "surfacetorque"),
+    "rate_of_penetration": ("rateofpenetration", "rateofpenetrationmh", "rop", "ropmh", "penetrationrate"),
+    "grid_price_usd_per_mwh": ("gridpriceusdpermwh", "priceusdpermwh", "lmp", "settlementpointprice"),
+    "grid_load_mw": ("gridloadmw", "loadmw", "systemloadmw"),
+    "site_power_demand_kw": ("sitepowerdemandkw", "demandkw", "loadkw", "sitepowerkw"),
+    "site_power_available_kw": ("sitepoweravailablekw", "availablekw", "availablepowerkw"),
+    "backup_power_available_kw": ("backuppoweravailablekw", "backupavailablekw", "backupkw"),
+    "grid_available": ("gridavailable", "gridsupplyavailable", "gridup"),
 }
+
 ALIAS_LOOKUP = {
     re.sub(r"[^a-z0-9]", "", alias.lower()): channel
     for channel, names in ALIASES.items()
@@ -117,6 +123,17 @@ def _parse_numeric(value: Any) -> Any:
         return text
 
 
+def _parse_grid_bool(value: Any) -> Any:
+    if isinstance(value, bool) or value is None:
+        return value
+    token = str(value).strip().lower()
+    if token in {"true", "yes", "1", "available", "online"}:
+        return True
+    if token in {"false", "no", "0", "unavailable", "offline"}:
+        return False
+    return value
+
+
 def _normalise_timestamp(value: Any) -> str:
     if value is None:
         return ""
@@ -140,12 +157,14 @@ def _record_from_mapping(row: Mapping[str, Any]) -> dict[str, Any]:
         channel = ALIAS_LOOKUP.get(_canonical_key(key))
         if channel is not None and (channel not in selected or selected[channel] in (None, "")):
             selected[channel] = value
-
     result: dict[str, Any] = {
         "timestamp": _normalise_timestamp(selected.get("timestamp")),
     }
     for channel in CHANNELS:
         result[channel] = _parse_numeric(selected.get(channel))
+    for channel in ENERGY_CHANNELS:
+        value = selected.get(channel)
+        result[channel] = _parse_grid_bool(value) if channel == "grid_available" else _parse_numeric(value)
     return result
 
 
@@ -301,30 +320,37 @@ def run_benchmark(
     input_path: str | Path,
     *,
     envelopes: Mapping[str, ChannelEnvelope] | None = None,
+    anomaly_policies: Mapping[str, ChannelAnomalyPolicy] | None = None,
+    energy_policy: EnergyAdvisoryPolicy | None = None,
 ) -> dict[str, Any]:
-    """Replay a recorded file and return a JSON-serializable evidence receipt."""
+    """Replay telemetry; timings are CPU software metrics, never energy metrics."""
     run_start_ns = time.perf_counter_ns()
     raw, rows = load_telemetry(input_path)
     input_sha256 = hashlib.sha256(raw).hexdigest()
-
     samples = [
         TelemetrySample(
             timestamp=row["timestamp"],
-            values={channel: row[channel] for channel in CHANNELS},
+            values={channel: row.get(channel) for channel in CHANNELS + ENERGY_CHANNELS},
         )
         for row in rows
     ]
     active_envelopes = dict(DEFAULT_ENVELOPES) if envelopes is None else dict(envelopes)
     findings = validate_samples(
-        samples, active_envelopes, required_channels=REQUIRED_CHANNELS,
+        samples,
+        active_envelopes,
+        required_channels=REQUIRED_CHANNELS,
+        anomaly_policies=anomaly_policies,
+        energy_policy=energy_policy,
     )
     findings_by_row: dict[int, list[dict[str, str]]] = {}
+    flag_counts: dict[str, int] = {}
     for finding in findings:
         findings_by_row.setdefault(finding.row, []).append({
             "channel": finding.channel,
             "code": finding.code,
             "detail": finding.detail,
         })
+        flag_counts[finding.code] = flag_counts.get(finding.code, 0) + 1
 
     inference_durations_ns: list[int] = []
     stable_outputs: list[dict[str, Any]] = []
@@ -334,7 +360,7 @@ def run_benchmark(
             for channel in CHANNELS
         )
         inference_start_ns = time.perf_counter_ns()
-        model_result = run_int4_mlp(
+        model_outputs = run_int4_mlp_outputs(
             MODEL_LAYERS, quantized_inputs, MODEL_QUANTIZATION,
         )
         inference_durations_ns.append(time.perf_counter_ns() - inference_start_ns)
@@ -342,42 +368,60 @@ def run_benchmark(
             "row": index,
             "timestamp": row["timestamp"],
             "input_int4": list(quantized_inputs),
-            "output_int4": list(model_result.final_activations),
+            "output_int4": list(model_outputs),
             "flags": findings_by_row.get(index, []),
         })
 
     run_elapsed_ns = max(1, time.perf_counter_ns() - run_start_ns)
     output_sha256 = hashlib.sha256(_canonical_json_bytes(stable_outputs)).hexdigest()
-    anomaly_flags = sum(
-        finding.code == "OUTSIDE_CONFIGURED_ENVELOPE" for finding in findings
-    )
-    quality_flags = len(findings) - anomaly_flags
+    anomaly_codes = {
+        "OUTSIDE_CONFIGURED_ENVELOPE", "IN_ENVELOPE_JITTER",
+        "SENSOR_FREEZE", "RATE_OF_CHANGE_EXCEEDED",
+    }
+    advisory_codes = {
+        "GRID_PRICE_SPIKE", "GRID_LOAD_SPIKE", "COMPUTE_THROTTLE_ADVISORY",
+        "POWER_FAILOVER_ADVISORY", "POWER_SUPPLY_AT_RISK",
+    }
+    anomaly_flags = sum(count for code, count in flag_counts.items() if code in anomaly_codes)
+    advisory_flags = sum(count for code, count in flag_counts.items() if code in advisory_codes)
+    quality_flags = len(findings) - anomaly_flags - advisory_flags
+    ordered_durations = sorted(inference_durations_ns)
+
+    def percentile_ms(percentile: int) -> float:
+        if not ordered_durations:
+            return 0.0
+        rank = max(1, math.ceil(percentile / 100.0 * len(ordered_durations)))
+        return round(ordered_durations[rank - 1] / 1_000_000.0, 6)
+
     total = len(rows)
-    receipt = {
-        "schema_version": "egs.energy.replay.v1",
+    return {
+        "schema_version": "egs.energy.replay.v2",
         "evidence_class": "OFFLINE_SOFTWARE_BENCHMARK",
         "mode": "READ_ONLY_SHADOW_REPLAY",
         "control_interfaces": [],
         "total_samples_processed": total,
         "anomaly_flags": anomaly_flags,
         "quality_flags": quality_flags,
+        "advisory_flags": advisory_flags,
         "total_flags": len(findings),
+        "flag_counts": dict(sorted(flag_counts.items())),
         "latency_ms": {
             "method": "nearest_rank",
-            "p50": _percentile_nearest_rank(inference_durations_ns, 50),
-            "p95": _percentile_nearest_rank(inference_durations_ns, 95),
-            "p99": _percentile_nearest_rank(inference_durations_ns, 99),
+            "p50": percentile_ms(50),
+            "p95": percentile_ms(95),
+            "p99": percentile_ms(99),
         },
         "throughput_samples_per_second": round(total / (run_elapsed_ns / 1_000_000_000), 6),
         "benchmark_elapsed_ms": round(run_elapsed_ns / 1_000_000.0, 6),
         "input_sha256": input_sha256,
         "output_sha256": output_sha256,
         "model": {
-            "implementation": "orcus.quantized_mlp.run_int4_mlp",
+            "implementation": "orcus.quantized_mlp.run_int4_mlp_outputs",
             "workload": "fixed_reference_int4_mlp_not_a_trained_drilling_model",
             "feature_order": list(CHANNELS),
             "feature_scales": {key: str(value) for key, value in FEATURE_SCALES.items()},
         },
+        "energy_schema": list(ENERGY_CHANNELS),
         "envelopes": {
             key: {"minimum": value.minimum, "maximum": value.maximum}
             for key, value in sorted(active_envelopes.items())
@@ -389,10 +433,9 @@ def run_benchmark(
         ],
         "hash_contract": (
             "input_sha256 hashes exact input bytes; output_sha256 hashes canonical "
-            "row outputs and validation flags, excluding timing fields"
+            "row outputs and all findings, excluding timing fields"
         ),
     }
-    return receipt
 
 
 def main(argv: Sequence[str] | None = None) -> int:

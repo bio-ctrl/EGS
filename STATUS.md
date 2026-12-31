@@ -6703,3 +6703,14 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No live rig, customer dataset, WITSML network store, physical/virtual FPGA, external energy feed, or control-system interface was accessed. Offline/read-only boundary remains unchanged. PR #50 untouched; NEM isolated; Ceres not accessed.
 >
 > **Status: ENGINEERING SPRINT IN PROGRESS; IMPLEMENTATION COMMITTED TO ISOLATED FEATURE BRANCH; TARGETED TESTS AND EXACT-HEAD CI PENDING.**
+
+
+> **EGS-0222 — LAS / FLEET SPRINT STATIC REVIEW CORRECTIONS (2026-12-30 CT):**
+>
+> - Static review identified and corrected three data-contract risks before test acceptance: preserve multi-token LAS Well names; parse LAS 3.0 SPACE/COMMA/TAB delimiters under explicit DLM declarations while rejecting unsupported delimiters; and ensure default channel envelopes are applied to LAS only when source curve units match canonical units, including batch/CLI paths. User-supplied explicit envelopes remain explicit overrides and must be reviewed in the source unit.
+> - Added LAS 3.0 comma-delimited dataset coverage and a regression test ensuring a PSI-declared pressure curve is not compared against the built-in MPa envelope.
+> - Fix commit: `ae5b6b59bf1477c7bdcdf3b24037fd1cfeeb767b` on `feat/energy-edge-fleet-las-rules`.
+> - This is a code-review / test-preparation checkpoint only. No unit test or CI result is claimed; exact-head validation remains pending.
+> - LAS parser remains deliberately bounded: one selected drilling log dataset per LAS file; numeric depth/index is not converted into wall-clock time; no automatic conversion; non-log LAS 3.0 datasets and vendor extensions are not claimed as supported. No external data or live systems used.
+>
+> **Status: PRE-CI HARDENING COMMITTED; TESTS AND EXACT-HEAD CI PENDING.**

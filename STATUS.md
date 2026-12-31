@@ -6553,3 +6553,41 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - This EGS-0211 checkpoint is appended to main and the feature branch with identical text. Exact status-only commit IDs are reported in the execution handoff; status-only changes are excluded by the current workflow `paths-ignore` rule.
 
 > **Status: SOFTWARE IMPLEMENTATION COMMITTED AND DRAFT PR OPEN; 21 TARGETED LOCAL TESTS PASS; FIXED INT4 REFERENCE KERNEL SHOWS 1.26x / 1.71x / 1.87x LOCAL CPU SPEEDUP WITH BIT-EXACT PARITY; 16,384-ROW SCALE TEST PASS; EGS CI RUN 52898058469 STILL IN PROGRESS. NEXT ACTION: MONITOR FULL PYTHON SUITE AND INT4 BENCHMARK STEPS, DIAGNOSE ANY FAILURE, THEN APPEND FINAL CI RECEIPTS. NO MERGE WITHOUT FINAL APPROVAL.
+> **EGS-0212 — ENERGY EDGE SOFTWARE CI GREEN; BENCHMARK IMPORT FIX; SOFTWARE-ONLY GATE CLOSED (2026-12-31):** This is the final validation addendum to EGS-0211. Current PR #78 source head is `4b757ddfcb4a2882f99fa55dbd0b459cb232b091`, branch `feat/energy-edge-adaptive-anomaly-cli`; PR remains **OPEN / DRAFT / UNMERGED**.
+
+> **1. Exact-head Energy Edge Software CI receipt:**
+> - Run `52898652779`, job `163767781720`, https://github.com/bio-ctrl/EGS/actions/runs/52898652779 — **completed / success** on exact head `4b757ddfcb4a2882f99fa55dbd0b459cb232b091`. Checkout, Python 3.11 setup, compileall, targeted tests, parity tests, microbenchmark, and all cleanup steps passed.
+> - Energy Edge suite: **18 tests, 0 failures** in **0.908 seconds**. Includes CSV/JSON/WITSML parser, CLI hashing, grid/power advisory flags, jitter/freeze/rate-of-change rules, and the 16,384-row deterministic replay test.
+> - INT4 fast-path suite: **3 tests, 0 failures** in **0.039 seconds**; 4,096 deterministic inputs matched the scalar reference exactly, trace and output APIs agreed, and invalid INT4 inputs were rejected.
+> - Combined dedicated software suite: **21 tests passed / 0 failed**. The benchmark step also checks bit-exact outputs for all generated vectors at each batch size.
+
+> **2. CI-hosted scalar-vs-optimized INT4 receipt (fixed reference 6-4-2 model):**
+> - 256 samples: scalar median **0.001040505 s** / optimized **0.000462306 s**; speedup **2.2507x**; throughput **246,034 / 553,746 samples/s**; amortized per-sample latency **4.064 / 1.806 microseconds**.
+> - 4,096 samples: scalar median **0.016423540 s** / optimized **0.007522155 s**; speedup **2.1834x**; throughput **249,398 / 544,525 samples/s**; amortized per-sample latency **4.010 / 1.836 microseconds**.
+> - 16,384 samples: scalar median **0.067803711 s** / optimized **0.030481272 s**; speedup **2.2244x**; throughput **241,639 / 537,510 samples/s**; amortized per-sample latency **4.139 / 1.860 microseconds**.
+> - These are nine-repeat median host Python CPU measurements for one fixed reference workload. They are not edge-hardware measurements, system p50/p95/p99, watts, joules, energy savings, or proof of a trained oilfield model.
+
+> **3. Failure trace and corrective commit:**
+> - Earlier Energy Edge workflow attempts `52898531641` (push) and `52898537938` (pull_request) on predecessor head `b0bfcad885eb9676e4e909cfb10e6dfd3b827b4c` passed the **18 Energy Edge tests** and **3 INT4 parity tests** but failed only in the benchmark launcher with `ModuleNotFoundError: No module named 'orcus'` when invoked as `python3 benchmarks/energy_int4_microbenchmark.py`.
+> - Fixed in commit `4b757ddfcb4a2882f99fa55dbd0b459cb232b091` by adding the repository root to `sys.path` based on the script's own path; removed the redundant push trigger so the feature PR has one dedicated software CI run. The exact-head successor run `52898652779` passed every step.
+
+> **4. Software-only workflow scope and superseded broad CI:**
+> - Added commit `b0bfcad885eb9676e4e909cfb10e6dfd3b827b4c` to introduce `.github/workflows/energy-edge-ci.yml` and path-exclude the Energy Edge-only file set from the legacy EGS CI pull-request trigger. The new workflow runs Python compilation, Energy Edge tests, INT4 parity, and the deterministic CPU microbenchmark only.
+> - On the current PR head, legacy ORCUS M5.3, M6, M7, M8, M9, and M10 workflow runs are all **skipped** by their dedicated branch guards; no current-head RTL/board workflow was run.
+> - Legacy broad EGS CI run `52898058469`, job `163765863896`, was automatically started when the Draft PR was first opened, before the software-only path isolation was committed. At the last status read it remained **in progress** on the superseded initial code commit `787c3ccaf94dc9456707d62ab66b60fbadf5d83c`; its ORCUS local-validation step had completed (this run includes the legacy RTL/formal work), while its full Python suite was still running. It is not an acceptance gate for current PR head `4b757ddfcb4a2882f99fa55dbd0b459cb232b091`; the exact-head dedicated Energy Edge Software CI is the applicable gate. No physical board, FPGA instance, cloud service, or live system was accessed.
+
+> **5. Commit ledger and preservation:**
+> - Main base used: `da4523052ea1994b6c37861584fdd56f79614f3c`.
+> - Feature implementation: `787c3ccaf94dc9456707d62ab66b60fbadf5d83c`.
+> - Software-only CI isolation: `b0bfcad885eb9676e4e909cfb10e6dfd3b827b4c`.
+> - Benchmark import-path fix / final CI head: `4b757ddfcb4a2882f99fa55dbd0b459cb232b091`.
+> - EGS-0211 ledger commits: main `d71262cedcf4ac58b1a04273835778d8bb7a4624`; feature branch `7f50384d3457fe3e9c3cb51ee229686cb5556bfe`.
+> - Current PR: [#78](https://github.com/bio-ctrl/EGS/pull/78), OPEN / DRAFT / UNMERGED. No merge, ready-for-review transition, force-push, or rebase performed.
+> - PR #50 remains untouched. NEM remains isolated and was not accessed or modified. Ceres was not accessed, inspected, or modified.
+
+> **6. CLI sample receipt:**
+> - Synthetic, local-only 256-row demonstration: 4 anomaly findings (one in-envelope jitter, three sensor-freeze) and 4 grid/power advisories (price, load, compute-throttle advisory, backup failover advisory); no control action was emitted.
+> - Stable receipt SHA-256: `b0f11b22d10dc9202302c2ec72837f8f5635ede244f26fb251821df97e656d51`.
+> - Files: `/mnt/data/egs_energy_edge_demo/artifacts/egs_energy_edge_audit.json`, `/mnt/data/egs_energy_edge_demo/artifacts/egs_energy_edge_audit.md`, `/mnt/data/egs_energy_edge_demo/artifacts/egs_energy_edge_audit.integrity.json`. Integrity manifest verified against the emitted JSON and Markdown bytes.
+
+> **Status: EXACT-HEAD ENERGY EDGE SOFTWARE CI GREEN (21/21 TESTS; BIT-EXACT INT4; 16,384-SAMPLE SCALE TEST; 2.18x–2.25x HOST CPU INT4 SPEEDUP). PR #78 REMAINS DRAFT AND UNMERGED PENDING FOUNDER REVIEW / FINAL APPROVAL. NEXT ACTION: REVIEW PR #78 AND DECIDE WHETHER TO REQUEST REVIEW OR AUTHORIZE A LATER MERGE; NO MERGE IS PRE-AUTHORIZED.

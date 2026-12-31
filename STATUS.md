@@ -6875,3 +6875,14 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #82 remains OPEN / DRAFT / UNMERGED. No live rig, network WITSML, control interfaces, external data, hardware, customer, revenue, or patent-pending evidence. PR #50 untouched; NEM isolated; Ceres not accessed.
 >
 > **Status: 55/55 ENERGY EDGE TEST ASSERTIONS PASSED; CI ACCEPTANCE BLOCKED BY THE DIRECT-SCRIPT IMPORT-PATH SMOKE CHECK. FIX AND EXACT-HEAD RE-RUN PENDING.**
+
+
+> **EGS-0237 — FLEET BENCHMARK CLI FIX AND DETERMINISTIC RECEIPT EMISSION ADDED (2026-12-31 CT):**
+>
+> - Corrective commit on `feat/energy-edge-fleet-benchmark-rule-packs`: `9df6db77684dffc73acae6e681689f510bf37771`.
+> - The fleet benchmark now explicitly adds the repository root to `sys.path` only when executed directly as a script, preserving normal package imports under unit tests. This resolves the exact traceback from run `53022778473`.
+> - The successful fleet benchmark regression now prints `fleet_provenance_sha256`; the rule-pack round-trip test prints both `rule_pack_content_sha256` and `rule_pack_manifest_sha256` so CI logs provide deterministic receipts suitable for the ledger.
+> - New exact-head Energy Edge CI is pending on `9df6db77684dffc73acae6e681689f510bf37771`. The earlier `53022778473` failure remains historical and superseded; it is not counted as a pass.
+> - PR #82 remains OPEN / DRAFT / UNMERGED. No merge is authorized. Project boundaries unchanged: offline/read-only only; no live rig, external data, hardware, customer, revenue, or patent-pending claim; PR #50 untouched; NEM isolated; Ceres not accessed.
+>
+> **Status: DIRECT-CLI IMPORT-PATH DEFECT CORRECTED; DETERMINISTIC HASH RECEIPTS WIRED INTO TEST LOGS; EXACT-HEAD REVALIDATION PENDING.**

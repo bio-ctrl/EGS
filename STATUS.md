@@ -6785,3 +6785,13 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No force-push, rebase, or history rewrite. PR #50 untouched; NEM isolated; Ceres not accessed. No live-rig, hardware-deployment, customer-traction, revenue, energy-savings, or patent-pending claim.
 >
 > **Status: PR #80 MERGED VIA STANDARD MERGE COMMIT `5ed99c4660646fc2106420432af0dad306f21cb9`; DEDICATED EXACT-HEAD ENERGY EDGE CI GREEN (47/47 TESTS). PR #81 REMAINS PENDING SYNCHRONIZATION / FINAL CHECK.**
+
+
+> **EGS-0229 — PR #81 SYNCHRONIZED WITH POST-PR-80 MAIN (2026-12-31 CT):**
+>
+> - PR #81 documentation branch `docs/energy-edge-enterprise-shadow-pilot` was synchronized using a non-force, two-parent merge commit. First parent/current main: `e72ae8b57849cc6cbd9f8af57065894e01f6012a`; second parent/prior PR #81 head: `d8db5745e5f7c48efbcd98eeef61dadbca61814b`.
+> - Synchronization commit: `3e993d0694765befac13c71e3a369a72d884c436`; branch ref update succeeded with expected-old-head guard. The three existing counsel-review / shadow-pilot / target-account documents were retained unchanged.
+> - This synchronization incorporates PR #80's newly merged software and the latest main status ledger without force-push, rebase or history rewrite. PR #81 remains Ready for Review / open / unmerged pending refreshed-head check verification and mergeability confirmation.
+> - No outreach, billing launch, code disclosure, external operator data ingestion, or customer contact authorized. PR #50 untouched; NEM isolated; Ceres not accessed.
+>
+> **Status: PR #81 TWO-PARENT SYNCHRONIZATION COMMITTED; REFRESHED EXACT-HEAD CI / NO-FAILURE CHECK IS PENDING.**

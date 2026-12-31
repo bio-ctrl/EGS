@@ -1,0 +1,66 @@
+name: Energy Edge Software CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/energy-edge-ci.yml'
+      - '.github/workflows/ci.yml'
+      - 'README.md'
+      - 'pyproject.toml'
+      - 'docs/EGS_ENERGY_EDGE_STRATEGY.md'
+      - 'orcus/energy_shadow.py'
+      - 'orcus/energy_benchmark.py'
+      - 'orcus/energy_cli.py'
+      - 'orcus/quantized_mlp.py'
+      - 'benchmarks/energy_int4_microbenchmark.py'
+      - 'tests/test_energy*.py'
+      - 'tests/test_quantized_mlp_fast_path.py'
+  push:
+    branches:
+      - 'feat/energy-edge-*'
+    paths:
+      - '.github/workflows/energy-edge-ci.yml'
+      - 'README.md'
+      - 'pyproject.toml'
+      - 'docs/EGS_ENERGY_EDGE_STRATEGY.md'
+      - 'orcus/energy_shadow.py'
+      - 'orcus/energy_benchmark.py'
+      - 'orcus/energy_cli.py'
+      - 'orcus/quantized_mlp.py'
+      - 'benchmarks/energy_int4_microbenchmark.py'
+      - 'tests/test_energy*.py'
+      - 'tests/test_quantized_mlp_fast_path.py'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: energy-edge-software-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  energy-edge-software:
+    name: Energy Edge Python, replay, and INT4 validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out EGS
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile Energy Edge Python sources
+        run: python3 -m compileall -q orcus tests benchmarks/energy_int4_microbenchmark.py
+
+      - name: Run Energy Edge validator, benchmark, and CLI tests
+        run: python3 -m unittest discover -s tests -p 'test_energy*.py' -v
+
+      - name: Run bit-exact INT4 fast-path tests
+        run: python3 -m unittest discover -s tests -p 'test_quantized_mlp_fast_path.py' -v
+
+      - name: Run deterministic scalar-vs-optimized INT4 microbenchmark
+        run: python3 benchmarks/energy_int4_microbenchmark.py --sizes 256,4096,16384 --repeats 9

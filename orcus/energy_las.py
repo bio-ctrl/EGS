@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime
 from typing import Any
 
 _CURVE_ALIASES = {
@@ -86,7 +85,7 @@ def _header_entry(line: str) -> tuple[str, str, str] | None:
         mnemonic, unit = token.split(".", 1)
     else:
         mnemonic, unit = token, ""
-    value = parts[1] if len(parts) > 1 else ""
+    value = " ".join(parts[1:]) if len(parts) > 1 else ""
     return mnemonic.strip().upper(), unit.strip(), value.strip()
 
 
@@ -112,21 +111,23 @@ def _numeric_token(token: str, null_value: float, *, line_number: int) -> float 
     return value
 
 
-def _datetime_value(value: float | None) -> str:
-    # LAS ASCII curves are numeric. Only ISO date/time text in a log data
-    # column is accepted as a wall-clock timestamp; numeric depth/time indices
-    # are deliberately not converted into fabricated timestamps.
-    return ""
-
-
 def _data_rows(lines: list[str], column_count: int, wrap: bool,
-               null_value: float) -> list[list[float | None]]:
+               null_value: float, *, delimiter: str = "SPACE") -> list[list[float | None]]:
+    separators = {"SPACE": None, "COMMA": ",", "TAB": "\\t"}
+    if delimiter not in separators:
+        raise ValueError(f"unsupported LAS data delimiter: {delimiter!r}")
+    separator = separators[delimiter]
     tokens_by_line: list[tuple[int, list[str]]] = []
     for line_number, raw in enumerate(lines, start=1):
         stripped = raw.split("#", 1)[0].strip()
         if not stripped:
             continue
-        tokens_by_line.append((line_number, stripped.split()))
+        if separator is None:
+            tokens = stripped.split()
+        else:
+            import csv
+            tokens = [item.strip() for item in next(csv.reader([stripped], delimiter=separator))]
+        tokens_by_line.append((line_number, tokens))
     rows: list[list[float | None]] = []
     if wrap:
         flat = [(line_number, token) for line_number, tokens in tokens_by_line for token in tokens]
@@ -154,10 +155,10 @@ def _data_rows(lines: list[str], column_count: int, wrap: bool,
 
 
 def _parse_log_data(curves: list[str], curve_units: list[str], data_lines: list[str],
-                    *, wrap: bool, null_value: float) -> tuple[list[dict[str, Any]], dict[str, str], str, str]:
+                    *, wrap: bool, null_value: float, delimiter: str = "SPACE") -> tuple[list[dict[str, Any]], dict[str, str], str, str]:
     if not curves:
         raise ValueError("LAS log data requires a non-empty Curve/Log_Definition section")
-    rows = _data_rows(data_lines, len(curves), wrap, null_value)
+    rows = _data_rows(data_lines, len(curves), wrap, null_value, delimiter=delimiter)
     mapped: dict[int, str] = {}
     units: dict[str, str] = {}
     for index, mnemonic in enumerate(curves):
@@ -226,6 +227,17 @@ def parse_las_bytes(raw: bytes) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     except ValueError as exc:
         raise ValueError(f"LAS NULL value is not numeric: {null_text!r}") from exc
     version_wrap = version_entries.get("WRAP", ("", "NO"))[1].upper() == "YES"
+    delimiter_token = _canonical(well_entries.get("DLM", ("", "SPACE"))[1])
+    delimiter_aliases = {
+        "space": "SPACE", "blank": "SPACE", "comma": "COMMA", "tab": "TAB",
+    }
+    data_delimiter = delimiter_aliases.get(delimiter_token)
+    if data_delimiter is None:
+        raise ValueError("LAS DLM must be SPACE, COMMA, or TAB")
+    if major == 2 and data_delimiter != "SPACE":
+        raise ValueError("LAS 2.0 data delimiter must be SPACE")
+    if major == 3 and version_wrap:
+        raise ValueError("LAS 3.0 wrapped log data is not supported by this reader")
 
     curve_sections = {
         index: lines for (name, index), lines in sections.items()
@@ -262,6 +274,7 @@ def parse_las_bytes(raw: bytes) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         try:
             parsed, selected_units, selected_index, selected_index_unit = _parse_log_data(
                 curves, units, data_lines, wrap=version_wrap, null_value=null_value,
+                delimiter=data_delimiter,
             )
         except ValueError:
             if data_name == "log_data":

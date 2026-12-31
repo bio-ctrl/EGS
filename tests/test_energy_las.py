@@ -69,11 +69,32 @@ ROP.M/H
 """
 
 
+LAS30_COMMA = """~Version
+VERS. 3.0
+WRAP. NO
+~Well
+WELL. LAS30 COMMA WELL
+DLM.COMMA : Comma-delimited data
+NULL. -999.25
+~Log_Definition[1]
+DEPT.M
+HKLD.KN
+WOB.KN
+RPM.RPM
+SPPA.MPA
+TORQ.KN.M
+ROP.M/H
+~Log_Data[1] | Log_Definition[1]
+2000,400,80,100,15,25,18
+2001,401,81,101,15.1,25.1,18.1
+"""
+
+
 class LasAdapterTests(unittest.TestCase):
     def test_las_20_unwrapped_parses_curves_nulls_and_well_metadata(self):
         rows, metadata = parse_las_bytes(LAS20.encode())
         self.assertEqual(metadata["version"], "2.0")
-        self.assertEqual(metadata["well"], "TEST")
+        self.assertEqual(metadata["well"], "TEST WELL")
         self.assertEqual(metadata["uwi"], "12345678901234")
         self.assertEqual(metadata["index_curve"], "DEPT")
         self.assertEqual(rows[0]["hookload"], 300.0)
@@ -92,6 +113,25 @@ class LasAdapterTests(unittest.TestCase):
         self.assertEqual(metadata["version"], "3.0")
         self.assertEqual(metadata["data_section"], "log_data[1]")
         self.assertEqual(rows[1]["rotary_rpm"], 101.0)
+
+    def test_las_30_comma_delimiter_and_multiword_well_name(self):
+        rows, metadata = parse_las_bytes(LAS30_COMMA.encode())
+        self.assertEqual(metadata["well"], "LAS30 COMMA WELL")
+        self.assertEqual(rows[0]["hookload"], 400.0)
+        self.assertEqual(metadata["index_unit"], "M")
+
+    def test_las_noncanonical_units_do_not_receive_builtin_envelopes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "well_psi.las"
+            psi_las = LAS20.replace("SPPA.MPA", "SPPA.PSI").replace("12 20 15", "1500 20 15").replace("12.1 20.5 15.5", "1501 20.5 15.5").replace("12.2 21 16", "1502 21 16")
+            path.write_text(psi_las, encoding="utf-8")
+            receipt = run_benchmark(path)
+        pressure_flags = [
+            item for item in receipt["flags"]
+            if item["channel"] == "standpipe_pressure" and item["code"] == "OUTSIDE_CONFIGURED_ENVELOPE"
+        ]
+        self.assertEqual(pressure_flags, [])
+        self.assertTrue(receipt["source_metadata"]["unit_warnings"])
 
     def test_rejects_unsupported_version_and_malformed_data(self):
         invalid = LAS20.replace("VERS. 2.0", "VERS. 4.0")

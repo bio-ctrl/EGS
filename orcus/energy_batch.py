@@ -34,7 +34,7 @@ def _channel_key(value: str) -> str:
 
 
 def _policy_objects(payload: Mapping[str, Any]):
-    envelopes = dict(DEFAULT_ENVELOPES)
+    envelopes = {}
     envelope_payload = payload.get("envelopes", {})
     if not isinstance(envelope_payload, Mapping):
         raise ValueError("policy.envelopes must be an object")

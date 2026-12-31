@@ -349,10 +349,11 @@ def run_benchmark(
         )
         for row in rows
     ]
-    active_envelopes = dict(DEFAULT_ENVELOPES) if envelopes is None else dict(envelopes)
-    if envelopes is None and source_metadata.get("format") == "LAS":
-        # Built-in envelopes are only applied when the LAS curve declares the
-        # documented canonical unit. Never silently compare ft/psi/etc. to kN/MPa.
+    explicit_envelopes = {} if envelopes is None else dict(envelopes)
+    active_envelopes = dict(DEFAULT_ENVELOPES)
+    if source_metadata.get("format") == "LAS":
+        # Filter built-in bounds by declared canonical source units. Never
+        # compare psi/ft/etc. with kN/MPa merely because channel names match.
         units = source_metadata.get("curve_units", {})
         canonical = {
             "hookload": {"kn"}, "weight_on_bit": {"kn"}, "rotary_rpm": {"rpm"},
@@ -364,6 +365,9 @@ def run_benchmark(
             if channel in units and re.sub(r"[^a-z0-9]", "", units[channel].lower())
             in {re.sub(r"[^a-z0-9]", "", unit.lower()) for unit in canonical.get(channel, set())}
         }
+    # Explicit caller-reviewed envelopes override defaults (and may provide a
+    # unit-matched bound where the built-in unit guard omitted one).
+    active_envelopes.update(explicit_envelopes)
     allow_missing_timestamps = (
         source_metadata.get("format") == "LAS"
         and not any(row.get("timestamp") for row in rows)

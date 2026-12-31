@@ -6773,3 +6773,15 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Project controls remain unchanged: PR #50 untouched; NEM isolated; Ceres not accessed; offline/read-only scope only; no live-rig, hardware-deployment, customer-traction, energy-savings, or patent-pending claim.
 >
 > **Status: BOTH EXISTING PR HEADS HAVE CLEAN GITHUB MERGEABILITY; PR #80 EXACT-HEAD ENERGY EDGE CI GREEN (47/47 TARGETED TESTS) AND PR #81 HAS NO FAILING CHECKS. READY-TO-REVIEW / STANDARD-MERGE STEPS REMAIN.**
+
+
+> **EGS-0228 — PR #80 STANDARD-MERGED INTO MAIN (2026-12-31 CT):**
+>
+> - PR #80 `https://github.com/bio-ctrl/EGS/pull/80` transitioned to Ready for Review and was merged using GitHub's standard **merge commit** method (not squash or rebase), with expected head guard `e24090c586e7bcc23c70e4f5a0a75e2b0a9ab96c`.
+> - Merge commit SHA: `5ed99c4660646fc2106420432af0dad306f21cb9`. GitHub confirmed `merged=true`.
+> - Reconciled PR head `e24090c586e7bcc23c70e4f5a0a75e2b0a9ab96c` has exact-head Energy Edge Software CI run `53021366044`, job `164175196058`, completed / success. Logs show **44 Energy Edge tests passed / 0 failed** and **3 INT4 fast-path tests passed / 0 failed**; compile, scalar-vs-optimized microbenchmark, deterministic multi-regime stress and cleanup passed. Receipt SHA-256 reproduced: `e265432b68fffb9998e3b471ad896a349a752e893157333f357fdfabeb70bcc1`.
+> - The separate broad EGS CI run `53021366087` was still in progress at the merge checkpoint; it is not represented as completed or green. Legacy ORCUS implementation / board workflows on the reconciled PR head were skipped by path filters.
+> - PR #81 remains open / Ready for Review. It must be synchronized with the new main head and rechecked before its standard merge.
+> - No force-push, rebase, or history rewrite. PR #50 untouched; NEM isolated; Ceres not accessed. No live-rig, hardware-deployment, customer-traction, revenue, energy-savings, or patent-pending claim.
+>
+> **Status: PR #80 MERGED VIA STANDARD MERGE COMMIT `5ed99c4660646fc2106420432af0dad306f21cb9`; DEDICATED EXACT-HEAD ENERGY EDGE CI GREEN (47/47 TESTS). PR #81 REMAINS PENDING SYNCHRONIZATION / FINAL CHECK.**

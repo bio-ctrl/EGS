@@ -6525,3 +6525,31 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Artifacts: `/mnt/data/artifacts/egs_adaptive_stress_receipt.json`, `/mnt/data/artifacts/egs_adaptive_stress_receipt.md`, and `/mnt/data/artifacts/egs_adaptive_stress_receipt.integrity.json`.
 
 > **Status: 11/11 TARGETED TESTS PASS ON LOCAL RECONSTRUCTED SNAPSHOT; CORRUPTION CLASSES DETECTED; HIGH-THROUGHPUT CPU REPLAY RECORDED; MAIN INT4 PYTHON PATH SLOWER THAN LOCAL SCALAR COMPARATOR; GRID PRICE/LOAD AND POWER-LOSS ADAPTATION NOT IMPLEMENTED; ENERGY COST / WATTS NOT MEASURED; BYTE-EXACT QUANTIZED_MLP LOCAL REPLAY PENDING. NO LIVE GRID/RIG/CONTROL INTERFACE USED.**
+> **EGS-0211 — ENERGY EDGE SOFTWARE EXECUTION: INT4 OPTIMIZATION, ADAPTIVE TELEMETRY, AND AIR-GAPPED AUDIT CLI (2026-12-30):** Starting main at `da4523052ea1994b6c37861584fdd56f79614f3c`. Created clean feature branch `feat/energy-edge-adaptive-anomaly-cli` and Draft PR #78 from exact code commit `787c3ccaf94dc9456707d62ab66b60fbadf5d83c`. No PR #77 branch changes were made.
+
+> **1. Implementation scope (software-only):**
+> - `orcus/quantized_mlp.py`: added cached, immutable compiled-model validation and an allocation-light final-activation API. The fixed energy reference 6-4-2 signed-INT4 model has an exact sparse/addition-specialized kernel; the existing full trace API remains available.
+> - `orcus/energy_shadow.py`: added optional configurable in-envelope jitter, sensor-freeze, and rate-of-change detection; added grid/site-power advisory policy objects. All outcomes are read-only findings.
+> - `orcus/energy_benchmark.py`: added optional grid-price/load and site/backup-power schema fields, deterministic advisory counts, and the optimized INT4 output API.
+> - `orcus/energy_cli.py`: added zero-third-party-dependency offline CSV/JSON/WITSML-style replay CLI emitting JSON, Markdown, and an integrity manifest with stable receipt SHA-256 and exact artifact-byte hashes.
+> - Added targeted anomaly/CLI/INT4 parity tests, a 16,384-row deterministic scale test, a reproducible scalar-vs-optimized microbenchmark, CLI packaging entry point, CI benchmark step, and strategy/README documentation.
+> - Safety boundary: no PLC, fieldbus, actuator, rig-control, grid-control, dispatch-write, or protection interface. Price/power findings are advisories only. No live ERCOT or rig interface, edge deployment, watts/joules, or customer savings are claimed.
+
+> **2. Local test and performance evidence (reconstructed local snapshot; no full clone):**
+> - Targeted tests: **21 passed / 0 failed** in **1.339 seconds**, including existing replay/validator tests, new anomaly and CLI tests, 4,096 deterministic INT4 parity vectors, and 16,384-row synthetic replay determinism. This is not the complete repository test suite; GitHub Actions exact-commit CI remains the gate.
+> - Nine-repeat median scalar-vs-optimized CPU microbenchmark, fixed reference 6-4-2 network, bit-exact outputs at every sampled input: 256 samples **0.000863990s vs 0.000688176s, 1.2555x**; 4,096 samples **0.019975535s vs 0.011696168s, 1.7079x**; 16,384 samples **0.070024629s vs 0.037474063s, 1.8686x**. Optimized throughput: approximately **371,998 / 350,200 / 437,209 samples/s** respectively. CPU-only and workload-specific; not edge-device timing.
+> - Synthetic CLI demonstration: 256 rows; 4 anomaly flags (one jitter, three freeze), 4 grid/power advisory flags; throughput **17,323.70 samples/s**; inference p50/p95/p99 **0.002003 / 0.002854 / 0.004927 ms** on this local host. Demo receipt SHA-256 `b0f11b22d10dc9202302c2ec72837f8f5635ede244f26fb251821df97e656d51`. Files are local demo outputs, not customer or live-system data.
+> - Static import scan of the four core modules found standard-library and internal ORCUS imports only; no external LLM SDK, network client, or control interface import was present in the inspected modules. This is a limited source scan, not a whole-repository or legal IP opinion.
+> - A local git clone/pull could not resolve `github.com`; tests were run against a reconstructed working snapshot. Exact remote source verification and complete-suite results are delegated to the GitHub Actions run below.
+
+> **3. GitHub Actions exact-head gate:**
+> - Draft PR #78: https://github.com/bio-ctrl/EGS/pull/78, head `787c3ccaf94dc9456707d62ab66b60fbadf5d83c`, base main `da4523052ea1994b6c37861584fdd56f79614f3c`.
+> - EGS CI run `52898058469`, job `163765863896`: **IN PROGRESS** at `Run ORCUS local validation suite when present`; setup, tool installation, pinned HDK checkout, Python compilation, and conditional F2-shell test steps have passed. Full Python suite and new microbenchmark step are pending; no final CI pass is claimed.
+> - Supporting ORCUS M5.3, M6, M7, M8, M9, and M10 PR-event workflows on this non-milestone feature branch completed as **skipped** by their dedicated branch guards. No board or silicon workflow executed.
+
+> **4. Commit and branch provenance:**
+> - Feature implementation commit: `787c3ccaf94dc9456707d62ab66b60fbadf5d83c` (one commit ahead of main at this checkpoint; 12 files changed).
+> - Branch: `feat/energy-edge-adaptive-anomaly-cli`; Draft PR: #78. No follow-up fix commit has yet been made.
+> - This EGS-0211 checkpoint is appended to main and the feature branch with identical text. Exact status-only commit IDs are reported in the execution handoff; status-only changes are excluded by the current workflow `paths-ignore` rule.
+
+> **Status: SOFTWARE IMPLEMENTATION COMMITTED AND DRAFT PR OPEN; 21 TARGETED LOCAL TESTS PASS; FIXED INT4 REFERENCE KERNEL SHOWS 1.26x / 1.71x / 1.87x LOCAL CPU SPEEDUP WITH BIT-EXACT PARITY; 16,384-ROW SCALE TEST PASS; EGS CI RUN 52898058469 STILL IN PROGRESS. NEXT ACTION: MONITOR FULL PYTHON SUITE AND INT4 BENCHMARK STEPS, DIAGNOSE ANY FAILURE, THEN APPEND FINAL CI RECEIPTS. NO MERGE WITHOUT FINAL APPROVAL.

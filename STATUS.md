@@ -6679,3 +6679,15 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #79 remains **OPEN / DRAFT / UNMERGED**, mergeable, based on current main. No merge was performed.
 >
 > **Status: CURRENT PR HEAD REVALIDATED GREEN AFTER STATUS SYNCHRONIZATION; NO CODE CHANGES AFTER THE FINAL 33-TEST ACCEPTANCE.**
+
+
+> **EGS-0220 — PR #79 READY-FOR-REVIEW, EXACT-HEAD CI VERIFIED, AND STANDARD-MERGED (2026-12-30 CT):**
+>
+> - PR #79 `https://github.com/bio-ctrl/EGS/pull/79` was transitioned from Draft to **Ready for Review** and re-read before merge. GitHub reported **OPEN / non-draft / mergeable** with base `main`, head branch `feat/energy-edge-telemetry-continuity-stress`, exact head `fdea98087bf06c058742e85a7b2543731dbff102`.
+> - Exact-head Energy Edge Software CI run `52904448373`, job `163786772647`, completed **success** on that exact head. Compile, Energy Edge Python/replay/CLI suite, INT4 fast-path tests, scalar-vs-optimized benchmark, deterministic multi-regime stress, and all job cleanup steps succeeded. The previously documented 30 Energy Edge tests + 3 INT4 tests remain the current dedicated suite size; this run's workflow completed successfully. ORCUS M5.3/M6/M7/M8/M9/M10 workflows were skipped by path/branch filters, not treated as failures or Energy Edge proof.
+> - GitHub accepted a **standard merge commit** (not squash/rebase), with expected-head guard set to `fdea98087bf06c058742e85a7b2543731dbff102`. Merge receipt: `78e9f1ed69bffc3504f490bffb7af5d505e62c11`. PR now **CLOSED / MERGED** at `2026-12-31T05:14:33Z`.
+> - Synthetic multi-regime receipt remains `e265432b68fffb9998e3b471ad896a349a752e893157333f357fdfabeb70bcc1`: 9 regimes and 3 bursts through 16,384 samples. This is deterministic offline synthetic software evidence, not field validation, hardware performance, or measured energy savings.
+> - Validation boundary unchanged: offline/read-only replay only; no network feeds, live rigs, customer data, physical FPGA/cloud hardware, grid dispatch, PLC/fieldbus/actuator writes, equipment control, or live energy systems were accessed.
+> - This checkpoint supersedes prior EGS-0217 through EGS-0219 statements that PR #79 remained draft/open/unmerged. PR #50 remains untouched; NEM remains isolated; Ceres was not accessed, inspected, or modified.
+>
+> **Status: PR #79 MERGED INTO MAIN VIA STANDARD MERGE COMMIT; EXACT-HEAD DEDICATED CI SUCCESS; MERGE RECEIPT RECORDED. NEXT: START A CLEAN ENERGY EDGE PRODUCT-ENGINEERING BRANCH FROM THIS UPDATED MAIN.**

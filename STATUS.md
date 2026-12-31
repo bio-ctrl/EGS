@@ -6734,3 +6734,16 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - These were test expectation/fixture corrections; they are not counted as a passing run. New exact-head CI is pending.
 >
 > **Status: FIRST CI FAILURE DIAGNOSED; EXPECTATIONS CORRECTED; REVALIDATION PENDING.**
+
+
+> **EGS-0225 — PR #80 ENERGY EDGE EXACT-HEAD CI PASSED (2026-12-30 CT):**
+>
+> - PR #80 exact tested head: `732d845b030d32c2bf7cc82e166fa6a79ac465a7`; dedicated Energy Edge Software CI run `52908430397`, job `163799764746`, completed **success**. PR was **OPEN / DRAFT / mergeable**, base `main`; it remains unmerged.
+> - Workflow steps passed: Python source compilation; full Energy Edge validator / parser / batch / replay / CLI suite (**44 tests**); bit-exact INT4 fast-path suite (**3 tests**); deterministic scalar-vs-optimized CPU microbenchmark; deterministic multi-regime telemetry stress suite; cleanup.
+> - The fleet negative-test fixture and intentional LAS NULL assertion corrections are covered by the passing 44-test run. LAS 2.0 wrapped/unwrapped, LAS 3.0 Log_Definition/Log_Data, comma delimiter, multi-token Well metadata, null semantics, and noncanonical-unit envelope guard are included in the suite.
+> - Synthetic multi-regime receipt: `e265432b68fffb9998e3b471ad896a349a752e893157333f357fdfabeb70bcc1`; 9 regimes and 3 burst sizes (256, 4,096, 16,384 samples). CLI audit smoke receipt: `1418a295a4d2bc3c3336bc7cd23c78477c7ee8d05f64906649e442c8f720ff63`.
+> - Host CPU INT4 reference speedups in this run: 2.2196x / 2.1649x / 2.1792x at the three benchmark sizes. These are synthetic host CPU measurements, not edge-hardware, FPGA, W/J, field, or energy-savings results.
+> - The branch's subsequent ledger synchronization is STATUS-only; no source-code changes are included after the tested code tree. The PR remains Draft/open/unmerged for human review and the next iteration.
+> - No external operator data, live wells/rigs, WITSML network store, PLC, fieldbus, SCADA/DCS, actuator, setpoint, SIS, grid dispatch, or control-write interface was accessed. NEM remains isolated; Ceres was not accessed; PR #50 untouched.
+>
+> **Status: PRODUCT ENGINEERING SPRINT MVP IMPLEMENTATION PASSES DEDICATED ENERGY EDGE CI; PR #80 DRAFT/OPEN/UNMERGED. Field/pilot acceptance remains a separate gate.**

@@ -113,10 +113,10 @@ class PacketContinuityIngestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "packets.csv"
             path.write_text(
-                "timestamp,HKLD,WOB,RPM,SPPA,TORQUE,ROP,packet_sequence\\n"
-                "2026-12-30T00:00:00Z,300,60,90,12,20,15,1\\n"
-                "2026-12-30T00:00:01Z,301,61,91,12,20,15,2\\n"
-                "2026-12-30T00:00:04Z,304,64,94,12,20,15,5\\n",
+                "timestamp,HKLD,WOB,RPM,SPPA,TORQUE,ROP,packet_sequence\n"
+                "2026-12-30T00:00:00Z,300,60,90,12,20,15,1\n"
+                "2026-12-30T00:00:01Z,301,61,91,12,20,15,2\n"
+                "2026-12-30T00:00:04Z,304,64,94,12,20,15,5\n",
                 encoding="utf-8",
             )
             receipt = run_benchmark(
@@ -137,9 +137,9 @@ class PacketContinuityIngestTests(unittest.TestCase):
             root = Path(directory)
             source = root / "packets.csv"
             source.write_text(
-                "timestamp,HKLD,WOB,RPM,SPPA,TORQUE,ROP,packet_sequence\\n"
-                "2026-12-30T00:00:00Z,300,60,90,12,20,15,1\\n"
-                "2026-12-30T00:00:01Z,301,61,91,12,20,15,3\\n",
+                "timestamp,HKLD,WOB,RPM,SPPA,TORQUE,ROP,packet_sequence\n"
+                "2026-12-30T00:00:00Z,300,60,90,12,20,15,1\n"
+                "2026-12-30T00:00:01Z,301,61,91,12,20,15,3\n",
                 encoding="utf-8",
             )
             config = root / "policy.json"

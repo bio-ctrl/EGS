@@ -6851,3 +6851,15 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Exact-head Energy Edge CI / test run remains pending. Draft PR will be opened only after the reconciled branch head is reviewed.
 >
 > **Status: FEATURE BRANCH RECONCILED WITH LATEST MAIN VIA TWO-PARENT COMMIT; EXACT-HEAD VALIDATION PENDING.**
+
+
+> **EGS-0235 — FLEET BENCHMARK / OFFLINE RULE-PACK SPRINT DRAFT PR OPENED (2026-12-31 CT):**
+>
+> - Draft PR #82: `https://github.com/bio-ctrl/EGS/pull/82`; branch `feat/energy-edge-fleet-benchmark-rule-packs`; exact PR head at creation: `903aa7f7a1c32177b5cacc16eaf75f67bc27cafd`; base main at creation: `62d5b4dda52c6c28cdc52c62475fb05ede991864`.
+> - The PR contains the fleet benchmark, JSON-only offline rule-pack registry, new mixed-format / mixed-unit / LAS-index / manifest / tamper tests, Energy Edge CI workflow changes, and the confidential Gate 0 counsel packet.
+> - PR status: **OPEN / DRAFT / UNMERGED**. It must not be merged without explicit founder review.
+> - Exact-head Energy Edge CI run ID, test counts, and SHA-256 receipts are pending. Timing results are host CPU Python-reference measurements only and are excluded from deterministic provenance hashes.
+> - Counsel packet is internal / confidential; no counsel has been contacted, no email has been sent, no billing or marketplace launched, and no customer / operator data has been requested or ingested.
+> - PR #50 untouched; NEM isolated; Ceres not accessed. No live rig, hardware deployment, customer traction, revenue, energy-savings, or patent-pending claim.
+>
+> **Status: PR #82 OPEN / DRAFT / UNMERGED; EXACT-HEAD ENERGY EDGE CI AND TEST / RECEIPT RECORDING PENDING.**

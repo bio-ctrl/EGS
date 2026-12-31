@@ -6714,3 +6714,13 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - LAS parser remains deliberately bounded: one selected drilling log dataset per LAS file; numeric depth/index is not converted into wall-clock time; no automatic conversion; non-log LAS 3.0 datasets and vendor extensions are not claimed as supported. No external data or live systems used.
 >
 > **Status: PRE-CI HARDENING COMMITTED; TESTS AND EXACT-HEAD CI PENDING.**
+
+
+> **EGS-0223 — LAS 3 DELIMITER AND SHARED ENVELOPE-DEFAULT FIX (2026-12-30 CT):**
+>
+> - Corrected LAS Well-section delimiter extraction to accept the DLM value in either the unit token (for example `DLM.COMMA`) or the value token; added the parsed delimiter to LAS source metadata.
+> - Corrected standalone benchmark envelope loading so default envelopes are supplied centrally by `run_benchmark`, where LAS-specific curve-unit filtering is applied consistently. Explicit reviewed caller envelopes remain overrides. This also avoids the batch/CLI path bypassing the built-in unit guard.
+> - Fix commit: `ef874015247b916db6173b4d726e7a706417131a`.
+> - This change is static-review hardening. No test/CI success claim; validation remains pending.
+>
+> **Status: LAS DELIMITER AND ENVELOPE DEFAULTS HARDENED; TESTS AND EXACT-HEAD CI PENDING.**

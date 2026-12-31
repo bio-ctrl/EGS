@@ -6747,3 +6747,16 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No external operator data, live wells/rigs, WITSML network store, PLC, fieldbus, SCADA/DCS, actuator, setpoint, SIS, grid dispatch, or control-write interface was accessed. NEM remains isolated; Ceres was not accessed; PR #50 untouched.
 >
 > **Status: PRODUCT ENGINEERING SPRINT MVP IMPLEMENTATION PASSES DEDICATED ENERGY EDGE CI; PR #80 DRAFT/OPEN/UNMERGED. Field/pilot acceptance remains a separate gate.**
+
+
+> **EGS-0226 — ENTERPRISE SHADOW PILOT / TOP-10 ACCOUNT THESIS / COUNSEL-REVIEW OUTREACH PACKAGE (2026-12-30 CT):**
+>
+> - Documentation workstream created on clean branch `docs/energy-edge-enterprise-shadow-pilot` from main after EGS-0225 at `4de9bd362b537650c22defc77bcb8d1a5a57f976`.
+> - Documentation commit: `f1aad885bbfe1bbcf441db62c4e5980b8cfedbe3`; Draft PR #81 opened at `https://github.com/bio-ctrl/EGS/pull/81` (OPEN / DRAFT / UNMERGED).
+> - Added `docs/ENERGY_EDGE_ENTERPRISE_SHADOW_PILOT.md`: comprehensive, staged historical-file-only / offline / read-only pilot checklist. Gate 0 is a hard stop for entity formation and authorized signatories, corporate and Texas qualification advice, IP chain of title, invention disclosure / patent counsel, SBOM / OSS review, NDA, pilot agreement, data-use rights, cybersecurity and customer authorization before any code disclosure or external data intake. Remaining gates cover scope, provenance, file intake, OT isolation, validation design, human oversight, stop conditions, reporting, retention/deletion, and enterprise exit.
+> - Added `docs/ENERGY_EDGE_TOP_10_TARGET_ACCOUNTS.md`: ranked discovery hypotheses for ExxonMobil, Chevron, Occidental, ConocoPhillips, bp/bpx, Nabors, H&P, Halliburton, SLB, and Baker Hughes. Each entry includes public scale context, target buyer groups, a specific technical wedge, first discovery question, and friction / competitor overlap. No company is represented as a lead, customer, sponsor, or interested party.
+> - Added `docs/ENERGY_EDGE_ENTERPRISE_INTRO_EMAIL_COUNSEL_REVIEW.md`: draft outreach marked **COUNSEL REVIEW REQUIRED — DO NOT SEND**, with no invented contact address, no data request, no contract offer, no unverified performance claim, and explicit legal / IP / authority gates.
+> - Enterprise targets and use cases are research hypotheses; no company was contacted, no code was shared, and no external operator data was requested, received, or processed. This checkpoint authorizes no outreach, NDA, or data intake.
+> - No field deployment, live rig, hardware, NPT/safety/energy savings, production uplift, or customer relationship is claimed. Offline/read-only architecture remains unchanged; NEM isolated, Ceres not accessed, PR #50 untouched.
+>
+> **Status: ENTERPRISE PILOT AND COMMERCIAL DISCOVERY DOCUMENTATION PREPARED; PR #81 DRAFT/OPEN/UNMERGED; GATE 0 BLOCKS ALL EXTERNAL CODE / DATA ACTIVITY.**

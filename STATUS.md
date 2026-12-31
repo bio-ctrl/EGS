@@ -6600,3 +6600,44 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - The dedicated Energy Edge workflow is now the current feature's validation gate; the broad EGS CI workflow is path-excluded for this Energy Edge-only PR to avoid repeating legacy RTL/formal regressions on subsequent changes.
 
 > **Status: PRE-ISOLATION BROAD EGS CI RUN 52898058469 COMPLETED SUCCESSFULLY (19/19 LOCAL ORCUS VALIDATION; 298 PYTHON TESTS, 1 SKIPPED). CURRENT ENERGY EDGE SOFTWARE CI RUN 52898652779 REMAINS THE EXACT SOURCE-CODE ACCEPTANCE RECEIPT. PR #78 REMAINS DRAFT / OPEN / UNMERGED.
+
+> **EGS-0214 — PR #78 MERGED; ENERGY EDGE PROMOTED TO MAIN (2026-12-31):** The founder explicitly authorized the merge of PR #78 after exact-source validation. PR #78 is closed and merged into `main` using GitHub's standard merge method. This entry supersedes the earlier EGS-0212 / EGS-0213 statements that PR #78 was still Draft and unmerged; those entries remain preserved as historical snapshots.
+>
+> - PR #78: https://github.com/bio-ctrl/EGS/pull/78 — **CLOSED / MERGED**.
+> - Merge commit: `f87c5d9e3d1a2640703c4cfe6fd2f3c0abe97848`.
+> - Merge parents: pre-merge main `840b0a6b9071a1b3fcc42edd98eca437710ae1ba` and feature head `70fec17022e1551a81aa6b541c2931a9c8d75df4`. Standard merge preserved both histories; no force-push, rebase, or history rewrite.
+> - Exact-source Energy Edge Software CI run `52898652779` passed on implementation commit `4b757ddfcb4a2882f99fa55dbd0b459cb232b091`; the two later feature-branch commits before merge contained only append-only STATUS entries.
+> - The merged Energy Edge V1 scope is offline, recorded-data replay and deterministic CPU reference inference with SHA-256 receipts. It does not establish live operator, wellsite, ERCOT, edge-device, energy-savings, or production validation.
+>
+> **Status: PR #78 IS MERGED INTO MAIN AT `f87c5d9e`; ENERGY EDGE V1 IS NOW IN THE MAINLINE REPOSITORY.**
+
+> **EGS-0215 — PACKET CONTINUITY HARDENING AND MULTI-REGIME STRESS SPRINT IMPLEMENTED (2026-12-31):** Added an optional packet-continuity policy and synthetic offline stress harness on branch `feat/energy-edge-telemetry-continuity-stress`.
+>
+> - Implementation commit: `ee07aed6f950c1b99caadc0f0a53978a7c91ea0f`.
+> - Validation-fixture and CI-isolation correction: `0f46aabff4f46cc10a44be69f15a2cc43d337b8a` (current sprint source head at this checkpoint).
+> - PR #79: https://github.com/bio-ctrl/EGS/pull/79 — **OPEN / DRAFT / UNMERGED**; no merge or ready-for-review transition is authorized by this sprint task.
+> - New `PacketContinuityPolicy`: optional expected timestamp cadence and tolerance; optional required monotonic packet sequence; configurable missing-packet allowance; stable findings for packet/time gaps, missing/invalid sequence values, duplicate sequences/timestamps, and out-of-order sequence/timestamps.
+> - Temporal detector state now resets on detected stream discontinuity and on a missing/invalid channel value. Freeze, jitter, and rate-of-change windows therefore do not bridge unknown telemetry intervals.
+> - CSV/JSON/WITSML-style row normalization now carries the optional `packet_sequence` channel into stable replay output and output hashing when present. CLI JSON config accepts `packet_continuity_policy`; audit Markdown reports continuity findings separately.
+> - Added `orcus/energy_stress.py`, `benchmarks/energy_regime_stress.py`, and `tests/test_energy_packet_continuity.py`. Regimes: nominal traffic, dropped packets, duplicate packets, out-of-order packets, in-envelope jitter, freeze reset after missing sample, sustained freeze, rate spike, and grid/price/power advisory combination. Burst sizes: 256, 4,096, and 16,384 synthetic samples.
+> - Updated README, Energy Edge strategy documentation, and dedicated Energy Edge CI to compile, test, and execute the stress harness.
+> - All findings remain data-quality flags or read-only advisories. No network feed, PLC, fieldbus, actuator, rig-control, grid-control, dispatch-write, or equipment-control interface was added.
+>
+> **Status: PACKET-CONTINUITY FEATURE AND MULTI-REGIME STRESS SUITE IMPLEMENTED; PR #79 OPEN AS DRAFT PENDING REVIEW.**
+
+> **EGS-0216 — EXACT-HEAD SOFTWARE CI GREEN; MULTI-REGIME STRESS RECEIPT RECORDED (2026-12-31):** Final sprint source head `0f46aabff4f46cc10a44be69f15a2cc43d337b8a` passed the dedicated Energy Edge Software CI.
+>
+> - GitHub Actions run `52903653370`, job `163784151344`: https://github.com/bio-ctrl/EGS/actions/runs/52903653370 — **completed / success** on exact head `0f46aabff4f46cc10a44be69f15a2cc43d337b8a`.
+> - Compileall: passed.
+> - Energy Edge validator/replay/CLI/packet-continuity suite: **28 tests passed / 0 failed** in `1.407s`.
+> - INT4 fast-path suite: **3 tests passed / 0 failed** in `0.048s`.
+> - Scalar-vs-optimized fixed INT4 reference microbenchmark: bit-exact at all sizes; observed host CPU speedups **2.0674x** (256), **2.0273x** (4,096), and **2.0542x** (16,384). This is a fixed Python CPU reference workload, not edge-device latency or power/energy measurement.
+> - Synthetic regime suite: **9 scenarios + 3 burst sizes** completed. Confirmed dropped-packet and time-gap flags; duplicate and out-of-order sequence findings; jitter detection; freeze detector reset after a missing sample (no false freeze flag); sustained-freeze detection; rate-of-change spike; and grid/price/power advisories.
+> - Synthetic burst throughput: **432,567.610 samples/s** (256), **423,812.817 samples/s** (4,096), and **407,327.570 samples/s** (16,384) on the CI CPU runner. These are telemetry-validation loop measurements, not inference throughput, field-device or customer-system performance.
+> - Deterministic synthetic stress receipt SHA-256: `85a9dcc8b4cd20972ea2be0fa4d92f9e862f7e5b7eabfa2719d3ab81596f6c34`.
+> - The first sprint CI attempt `52903546058` failed two CSV ingestion tests because the test fixtures encoded literal backslash-n text instead of line breaks. Corrected in `0f46aab...`; exact-head rerun `52903653370` passed every Energy Edge job step. The packet-state and regime stress tests in that first attempt had passed.
+> - The first sprint commit also exposed missing path exclusions in legacy EGS CI. Added `orcus/energy_stress.py`, `benchmarks/energy_regime_stress.py`, and `tests/test_energy_packet_continuity.py` to the legacy workflow's `paths-ignore`. The superseded broad EGS CI run `52903545927` was triggered on initial sprint head `ee07aed...` before that correction; it is not the acceptance gate for the current head. On corrected head `0f46aab...`, ORCUS M5.3/M6/M7/M8/M9/M10 workflows were skipped by their branch guards, and the dedicated Energy Edge workflow passed. No physical board, FPGA, cloud hardware, live rig, or grid feed was accessed.
+> - PR #79 remains **OPEN / DRAFT / UNMERGED**. No merge, force-push, rebase, or history rewrite performed.
+> - PR #50 remains untouched. NEM remains isolated. Ceres was not accessed, inspected, or modified.
+>
+> **Status: ENERGY EDGE SPRINT SOFTWARE ACCEPTANCE GREEN (31/31 TARGETED TESTS; EXACT-HEAD CI SUCCESS; 9 REGIMES + 3 BURSTS; DETERMINISTIC SHA-256 RECEIPT). PR #79 AWAITS FOUNDER REVIEW; NO MERGE IS PRE-AUTHORIZED.**

@@ -11,7 +11,7 @@ def _canonical_bytes(value: Any) -> bytes:
 
 def _load_config(path: str | Path | None):
     if path is None:
-        return dict(DEFAULT_ENVELOPES), {}, None, None
+        return {}, {}, None, None
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, Mapping):
         raise ValueError("configuration root must be a JSON object")
@@ -21,7 +21,7 @@ def _load_config(path: str | Path | None):
     packet_payload = payload.get("packet_continuity_policy")
     if not all(isinstance(item, Mapping) for item in (envelope_payload, anomaly_payload)):
         raise ValueError("envelopes and anomaly_policies must be JSON objects")
-    envelopes = dict(DEFAULT_ENVELOPES)
+    envelopes = {}
     for channel, bounds in envelope_payload.items():
         if not isinstance(bounds, Mapping):
             raise ValueError(f"envelope for {channel} must be an object")

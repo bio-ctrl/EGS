@@ -20,7 +20,7 @@ def make_event(event_id, *, site="SITE-A", node="NODE-01", offset=0,
         "event_id": event_id,
         "site_id": site,
         "node_id": node,
-        "observed_utc": observed.isoformat().replace("+00:00", "Z"),
+        "observed_utc": observed.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
         "health_status": health,
         "uptime_seconds": uptime,
         "metrics": {

@@ -93,6 +93,16 @@ class FleetIntelligenceTests(unittest.TestCase):
         self.assertEqual(temperature["value"], 95.0)
         self.assertEqual(temperature["threshold"], 70.0)
 
+    def test_missing_metric_does_not_clear_an_existing_threshold_alert(self):
+        self.store.set_policy({"site_id":"SITE-A","node_id":"NODE-01","max_power_kw":50})
+        self.store.ingest([make_event("power-breach",offset=1,power=80)],
+                          received_at=BASE+timedelta(seconds=2))
+        follow_up=make_event("power-missing",offset=2,power=0)
+        follow_up["metrics"].pop("power_kw")
+        self.store.ingest([follow_up],received_at=BASE+timedelta(seconds=3))
+        alerts=self.store.list_alerts(status="ACTIVE")
+        self.assertIn("POWER_LIMIT_BREACH",{alert["code"] for alert in alerts})
+
     def test_power_drift_uses_prior_rolling_median_only_when_configured(self):
         self.store.set_policy({
             "site_id": "SITE-A", "node_id": "NODE-01",

@@ -130,4 +130,4 @@ This feature provides a real local event-ingest and review workflow, not a live 
 
 Do not expose the loopback application directly to a network. A future field gateway or remote ingest deployment requires a separately reviewed security and protocol architecture.
 
-The current branch's tests exercise real SQLite writes and actual HTTP requests against an ephemeral loopback server with local event fixtures. Test fixtures validate software behavior only; they are not field telemetry, customer evidence, operational performance, or proof of a deployed fleet.
+The current branch's tests exercise real SQLite writes and actual HTTP requests against an ephemeral loopback server with local event fixtures. A subprocess integration test also launches the actual portal CLI with --serve and --history-db, waits for the live local HTTP settings endpoint, reads the fleet snapshot, and terminates the server process. Test fixtures validate software behavior only; they are not field telemetry, customer evidence, operational performance, or proof of a deployed fleet.

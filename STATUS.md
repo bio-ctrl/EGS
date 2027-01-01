@@ -7115,3 +7115,23 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified.
 >
 > **Status: EXACT-HEAD ENERGY EDGE SOFTWARE ACCEPTANCE GREEN — 67/67 ENERGY EDGE + 3/3 INT4 TESTS; ALL PURE-PYTHON WORKFLOW STEPS PASSED; PR #83 REMAINS DRAFT / UNMERGED FOR FOUNDER REVIEW.**
+
+
+
+> **EGS-0252 — FINAL SYNCHRONIZED PR #83 HEAD VERIFIED GREEN; EXACT RUN AND HASH RECEIPTS RECORDED (2027-01-01 UTC):**
+>
+> - After bringing EGS-0251's append-only ledger entry into the feature branch through a non-force two-parent merge, final PR #83 head: `9b670daf4bf510445737939cb42e00e6586f52c3`.
+> - Final exact-head Energy Edge Software CI run `53071186218`, job `164338825394`, https://github.com/bio-ctrl/EGS/actions/runs/53071186218 — completed **success** on that exact SHA.
+> - Exact-head Energy Edge test suite: **67 passed / 0 failed**; INT4 fast-path suite: **3 passed / 0 failed**; **70/70 total tests**. Python compileall, each bundled manifest verification, portal CLI smoke, fleet CLI smoke, deterministic scalar-vs-optimized CPU microbenchmark, deterministic multi-regime stress suite, and cleanup all completed successfully.
+> - Only pull-request workflow listed for final exact head was `Energy Edge Software CI` (`53071186218`). Broad EGS and legacy hardware/research PR workflows did not run or gate this software-only PR. No Icarus, Yosys, Vivado, AWS FPGA HDK or board toolchain was invoked.
+> - Final built-in pack SHA-256 receipts, all verified by CI:
+>   * Permian continuity/sensor health — content `ab1ac9552b1248cd921dad74404900e4c1868e921aea183f3196d390d0775c70`; manifest `a447613fefbb44a17b5c5b3870ad0c911f41aabbc1ca78f85227e4da43cfcea6`.
+>   * Drilling dysfunction screening — content `cf64b708ac7772af7e1ac0b8cb4ac5d7aaf30ce531a8862fb2b7faf5bc268e1c`; manifest `80c5d027fac74f9db78f3b44eb58c188361f4a560ee4294e31f9fd2244ea7d3e`.
+>   * Standpipe/hookload envelope — content `c189cae99222e8175ac8f741e7904ec400a9d9690b82fbadcc4d9ccec0dcd88a`; manifest `44c633feb2deb9c4e0258a5241af92ef5885db60516fcbfb8ccb22caec11b163`.
+> - Additional deterministic receipts reproduced in this CI: fleet provenance `e376e40e09125891537f3df4bfde74608eab962715eb332a57043abde35d7f19`; CLI audit smoke `1418a295a4d2bc3c3336bc7cd23c78477c7ee8d05f64906649e442c8f720ff63`; multi-regime stress `e265432b68fffb9998e3b471ad896a349a752e893157333f357fdfabeb70bcc1`; registry sample fixture content `d8e8216b26b72d8d488d1ffc2daee80364a0dccbd068aafe9ee26f6348158329`; registry sample fixture manifest `f9d38cec3f940929ffb2bf25080fada50f2387754de5fef80ea5034117e6a189`. Sample fixture hashes are separate from the three built-in pack receipts above.
+> - GitHub pre-merge metadata at final exact head: PR #83 OPEN / DRAFT / UNMERGED; `mergeable=true`; `mergeable_state=clean`. No merge was performed.
+> - The earlier failed exact-head run `53070775453` remains recorded in EGS-0249 and is superseded by the two green exact-head runs after the manifest-hash correction; it is not counted as a pass.
+> - Evidence boundary: local recorded-file/synthetic software replay only; no live rig, network WITSML, PLC/DCS/SCADA, fieldbus, actuator, write-back, hardware deployment, customer traction, revenue, energy savings, patent filing, or patent-pending status. Starter thresholds are illustrative review templates, not certified rig limits. SHA-256 is tamper-evident integrity, not publisher identity authentication.
+> - PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified.
+>
+> **Status: FINAL SYNCHRONIZED PR #83 HEAD GREEN — ENERGY EDGE 67/67 + INT4 3/3; ALL PURE-PYTHON ACCEPTANCE STEPS PASSED; PR #83 REMAINS DRAFT / UNMERGED FOR FOUNDER REVIEW.**

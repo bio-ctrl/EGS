@@ -187,7 +187,7 @@ class EnergyPortalTests(unittest.TestCase):
         rows = ["timestamp,hookload,weight_on_bit,rotary_rpm,standpipe_pressure,torque,rate_of_penetration"]
         for index in range(1201):
             rows.append(
-                f"2026-12-30T00:00:{index % 60:02d}Z,{300 + (index % 40)},60,90,10,20,15"
+                f"2026-12-30T00:{index // 60:02d}:{index % 60:02d}Z,{300 + (index % 40)},60,90,10,20,15"
             )
         data = ("\n".join(rows) + "\n").encode("utf-8")
         boundary, body = self.multipart("long-run.csv", data)

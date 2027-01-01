@@ -629,7 +629,7 @@ function renderFindingChart(categories) {
   });
 }
 function populateTelemetrySelectors(data) {
-  const sources = data.series_sources || [];
+  const sources = (data.series_sources || []).filter(source => source.channels && source.channels.length);
   const sourceSelect = $("telemetry-source");
   const channelSelect = $("telemetry-channel");
   sourceSelect.replaceChildren();

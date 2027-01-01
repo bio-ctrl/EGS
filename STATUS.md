@@ -6992,3 +6992,15 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Boundaries: offline local-file replay only; no network WITSML, live rig, PLC/DCS/SCADA, fieldbus, actuator, write-back, hardware deployment, customer traction, revenue or patent-pending claim. PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified.
 >
 > **Status: SOFTWARE-ONLY README / ARCHIVAL CLASSIFICATION / RULE-PACK REGISTRY FOUNDATION AND THREE STARTER MANIFESTS COMMITTED ON FEATURE BRANCH. PORTAL / REPORT / TEST / LEGACY-WORKFLOW ISOLATION / DRAFT PR VALIDATION PENDING.**
+
+
+
+> **EGS-0244 — EGS-0243 MAIN LEDGER RECONCILED INTO SOFTWARE-ONLY FEATURE BRANCH (2026-12-31 CT):**
+>
+> - Feature branch `feat/energy-edge-local-first-product-portal` was reconciled with the EGS-0243 main-ledger update using a non-force two-parent merge commit.
+> - First parent / current main: `2b245a0199a1a372e9f33eb5188ab41ab1b43063`; second parent / product implementation branch head: `67b010ebd283431628837fc455a6c8df90ece61d`.
+> - Synchronization merge commit: `307372c0dc778ab928fa97e9167ea10326bed158`; branch ref update succeeded with expected-old-head guard. Feature product files were retained and `STATUS.md` was reconciled from main.
+> - No force-push, rebase, squash, or history rewrite. Implementation and validation continue on the isolated feature branch.
+> - PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified.
+>
+> **Status: FEATURE BRANCH SYNCHRONIZED WITH CURRENT MAIN VIA NON-FORCE TWO-PARENT MERGE; LEGACY WORKFLOW FILTERING AND PRODUCT IMPLEMENTATION CONTINUE.**

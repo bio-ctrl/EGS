@@ -5,6 +5,10 @@ on:
     branches: [research/orcus-m8-transformer-block]
   pull_request:
     branches: [main]
+    paths:
+      - 'orcus/rtl/**'
+      - 'orcus/transformer_*.py'
+      - 'tests/test_m8_transformer_block.py'
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 

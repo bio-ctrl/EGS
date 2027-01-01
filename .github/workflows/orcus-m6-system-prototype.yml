@@ -5,6 +5,12 @@ on:
     branches: [research/orcus-m6-system-prototype]
   pull_request:
     branches: [main, research/orcus-m5-3-weight-stationary-reuse]
+    paths:
+      - 'orcus/rtl/**'
+      - 'orcus/model_compiler.py'
+      - 'benchmarks/fpga_*.py'
+      - 'tests/test_m6_*.py'
+      - 'tests/test_quantized_mlp.py'
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 

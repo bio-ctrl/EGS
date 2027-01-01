@@ -1,0 +1,80 @@
+{
+  "schema_version": "egs.energy.rule-pack.v1",
+  "pack_id": "standpipe-hookload-envelope",
+  "name": "Standpipe & Hookload Envelope",
+  "version": "1.0.0",
+  "description": "Canonical-unit starter envelopes and rate-of-change audit for standpipe pressure, hookload, WOB, rotary speed, torque, and ROP. Values are illustrative review settings, not rig operating limits.",
+  "engine_compatibility": {
+    "min_version": "0.1.0",
+    "max_version": "0.9.9"
+  },
+  "author": {
+    "name": "EGS Energy Edge",
+    "organization": "EGS, Inc."
+  },
+  "publisher": {
+    "name": "EGS Energy Edge",
+    "organization": "EGS, Inc."
+  },
+  "created_utc": "2026-12-31T00:00:00Z",
+  "units": {
+    "hookload": "kN",
+    "rate_of_penetration": "m/h",
+    "rotary_rpm": "rpm",
+    "standpipe_pressure": "MPa",
+    "torque": "kN.m",
+    "weight_on_bit": "kN"
+  },
+  "rules": {
+    "anomaly_policies": {
+      "hookload": {
+        "max_rate_per_second": 30
+      },
+      "rate_of_penetration": {
+        "max_rate_per_second": 10
+      },
+      "rotary_rpm": {
+        "max_rate_per_second": 40
+      },
+      "standpipe_pressure": {
+        "max_rate_per_second": 3
+      },
+      "torque": {
+        "max_rate_per_second": 15
+      },
+      "weight_on_bit": {
+        "max_rate_per_second": 20
+      }
+    },
+    "dysfunction_rules": [],
+    "envelopes": {
+      "hookload": {
+        "maximum": 500,
+        "minimum": 0
+      },
+      "rate_of_penetration": {
+        "maximum": 120,
+        "minimum": 0
+      },
+      "rotary_rpm": {
+        "maximum": 250,
+        "minimum": 0
+      },
+      "standpipe_pressure": {
+        "maximum": 40,
+        "minimum": 0
+      },
+      "torque": {
+        "maximum": 60,
+        "minimum": 0
+      },
+      "weight_on_bit": {
+        "maximum": 80,
+        "minimum": 0
+      }
+    },
+    "sensor_drift_rules": []
+  },
+  "content_sha256": "3e2732f2719e1915bb4b0e0ce7861775ad017c9a363daf24fff5bd3f27ca68cd",
+  "manifest_sha256": "b2ee426190e49e76fda41b96cace8a34403566204f01f0c9b3ddca9cb0ccc9a3"
+}

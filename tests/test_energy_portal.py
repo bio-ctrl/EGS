@@ -59,7 +59,7 @@ class EnergyPortalTests(unittest.TestCase):
             self.assertIn("127.0.0.1", page)
             self.assertIn("SENTINET WORKSPACE", page)
             self.assertIn("Telemetry samples by well", page)
-            self.assertIn("MARKET POSITION &amp; COMPETITIVE LANDSCAPE", page)
+            self.assertIn("Market position &amp; competitive landscape", page)
         with self.request("/api/audits/latest") as response:
             self.assertIsNone(json.loads(response.read())["audit"])
         with self.request("/api/rule-packs") as response:

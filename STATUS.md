@@ -7053,3 +7053,15 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Boundaries remain local recorded-file / synthetic replay only; no live rig / network WITSML / PLC / DCS / SCADA / actuator / write-back / hardware deployment / customer data / revenue / patent-pending claim. PR #50 untouched; NEM isolated; Ceres not accessed.
 >
 > **Status: NEW BUILT-IN RULE-PACK / REPORT / LOCAL HTTP INTEGRATION TESTS COMMITTED; EXACT-HEAD ENERGY EDGE CI AND ANY REQUIRED FIXES PENDING.**
+
+
+
+> **EGS-0248 — SENSOR-HEALTH INTEGRATION FIXTURE EXTENDED PAST CONTINUITY RESET WINDOWS (2026-12-31 CT):**
+>
+> - Refined `tests/test_energy_builtin_rule_packs.py` on `feat/energy-edge-local-first-product-portal` so its continuity/sensor-health fixture contains fifteen ordered samples. The packet sequence deliberately includes a gap, duplicate and out-of-order values, then a longer uninterrupted tail for the configured eight-sample freeze window and eight-sample jitter window.
+> - This makes the test prove that the continuity policy reports the required packet findings while the anomaly detectors can independently accumulate a complete post-discontinuity observation window; the test does not incorrectly expect a freeze/jitter alert from a shorter, reset history.
+> - Feature branch test-fixture commit: `aa24df376023ccda47ef15d97c0a65f1fe840117`. No production code changed in this fixture-only correction.
+> - Automated execution remains pending exact-head Energy Edge Software CI.
+> - Boundaries remain unchanged: local recorded-file replay / synthetic test fixtures only; no live rig, network WITSML, PLC / SCADA, write-back, hardware, customer traction, revenue, or patent-pending claim. PR #50 untouched; NEM isolated; Ceres not accessed.
+>
+> **Status: SENSOR-HEALTH TEST NOW PROVIDES FULL POST-GAP WINDOWS FOR FREEZE / JITTER VALIDATION; EXACT-HEAD CI PENDING.**

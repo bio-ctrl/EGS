@@ -791,11 +791,34 @@ async function loadPacks() {
   }
   runButton.disabled=!selector.options.length || !fileInput.files.length;
 }
+function resetAuditView() {
+  lastAudit=null;
+  ["sum-samples","sum-wells","sum-findings","sum-runs","report-samples","report-wells","report-runs","report-findings","sum-id"].forEach(id=>$(id).textContent="—");
+  $("sum-mode").textContent="Waiting for local audit";
+  $("sum-pack").textContent="—";$("sum-evidence").textContent="—";
+  $("sum-hash").textContent="Generated after an audit.";
+  $("summary-time").textContent="No audit has been run in this portal session.";
+  $("report-created").textContent="Awaiting first audit";
+  $("scope-receipt").textContent="Not generated";$("scope-pack").textContent="—";
+  $("open-report").disabled=true;$("open-report-top").disabled=true;
+  downloads.replaceChildren();downloads.hidden=true;
+  $("samples-chart").className="chart-empty";
+  $("samples-chart").textContent="Run an audit to populate this chart from recorded data.";
+  $("findings-chart").className="chart-empty";
+  $("findings-chart").textContent="Findings will appear here after an audit.";
+  $("findings-legend").replaceChildren();
+  $("telemetry-source").replaceChildren(new Option("No audit data",""));
+  $("telemetry-channel").replaceChildren(new Option("Select a run first",""));
+  $("telemetry-source").disabled=true;$("telemetry-channel").disabled=true;
+  $("telemetry-plot").innerHTML='<div class="chart-empty">Run an audit to inspect a recorded channel over its available timestamps.</div>';
+  $("telemetry-meta").textContent="Recorded samples · no live feed";
+}
 async function loadLatest() {
   const response=await fetch("/api/audits/latest",{headers:{"Accept":"application/json"}});
   if(!response.ok) throw new Error("Could not load latest audit");
   const data=await response.json();
   if(data.audit) applyAudit(data.audit);
+  else resetAuditView();
 }
 async function loadSettings() {
   const response=await fetch("/api/settings",{headers:{"Accept":"application/json"}});
@@ -847,7 +870,7 @@ async function clearHistory() {
   try{
     const response=await fetch("/api/history/clear",{method:"POST"});
     const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not clear history");
-    lastAudit=null;
+    resetAuditView();
     await loadHistory();
     await loadLatest();
     setStatus("Cleared "+fmt(result.cleared)+" audit history records from "+result.mode+".","success");
@@ -872,9 +895,16 @@ function renderSelectedFiles() {
   $("file-label").textContent=selectedUploads.length
     ?selectedUploads.length+" recorded file(s) selected":"Drag & drop files here";
   $("file-label").className=selectedUploads.length?"file-name":"";
-  const bad=selectedUploads.some(file=>file.size>10*1024*1024) || selectedUploads.length>50;
+  const totalBytes=selectedUploads.reduce((sum,file)=>sum+file.size,0);
+  const unsupported=selectedUploads.some(file=>!/\.(csv|json|las)$/i.test(file.name));
+  const bad=selectedUploads.some(file=>file.size>10*1024*1024) ||
+    selectedUploads.length>50 || totalBytes>50*1024*1024 || unsupported;
   runButton.disabled=!selectedUploads.length || !selector.value || bad;
-  if(bad)setStatus("Batch limit: maximum 50 files and 10 MB per file.","error");
+  if(unsupported)setStatus("Supported formats are CSV, JSON and LAS files.","error");
+  else if(selectedUploads.some(file=>file.size>10*1024*1024))setStatus("Each file must be 10 MB or smaller.","error");
+  else if(totalBytes>50*1024*1024)setStatus("The combined batch must be 50 MB or smaller.","error");
+  else if(!selectedUploads.length)setStatus("Select one or more recorded files to begin.");
+  else if(selectedUploads.length>50)setStatus("A batch can contain at most 50 files.","error");
 }
 fileInput.addEventListener("change",()=>{
   selectedUploads=Array.from(fileInput.files || []).slice(0,50);
@@ -902,8 +932,24 @@ form.addEventListener("submit",async event=>{
   if(runs.some(item=>!item.well_id || !item.run_id)){
     setStatus("Every file needs a well ID and run ID.","error");return;
   }
-  if(selectedUploads.some(file=>file.size>10*1024*1024)){
-    setStatus("One or more files exceed the 10 MB per-file limit.","error");return;
+  const totalBytes=selectedUploads.reduce((sum,file)=>sum+file.size,0);
+  if(selectedUploads.some(file=>file.size>10*1024*1024) ||
+     selectedUploads.length>50 || totalBytes>50*1024*1024 ||
+     selectedUploads.some(file=>!/\.(csv|json|las)$/i.test(file.name))){
+    setStatus("Batch limit: CSV/JSON/LAS only, 10 MB per file, 50 MB total, and no more than 50 files.","error");return;
+  }
+  const identities=new Set();
+  for(const item of runs){
+    const identity=item.well_id+"\\u0000"+item.run_id;
+    if(identities.has(identity)){
+      setStatus("Each well/run pair must be unique within a batch.","error");return;
+    }
+    identities.add(identity);
+    if(item.well_id.length>80 || item.run_id.length>80 ||
+       /[\\/\\\\\\u0000-\\u001f]/.test(item.well_id) ||
+       /[\\/\\\\\\u0000-\\u001f]/.test(item.run_id)){
+      setStatus("Well IDs and run IDs must be 1–80 printable characters without path separators.","error");return;
+    }
   }
   const payload=new FormData();payload.append("rule_pack",selector.value);
   payload.append("runs_json",JSON.stringify(runs));

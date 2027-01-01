@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import io
 import json
 import math
 import re
 import threading
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email import policy as email_policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -140,6 +141,7 @@ def _audit_public_record(audit_id: str, saved: dict[str, Any], port: int) -> dic
         "source_label": saved.get("source_label", ""),
         "summary": saved["summary"],
         "receipt_sha256": saved["summary"]["receipt_sha256"],
+        "demo": bool(saved.get("demo", False)),
         "rule_pack_name": saved["rule_pack_name"],
         "series_sources": _series_sources(saved.get("series", [])),
         "preview_url": f"http://127.0.0.1:{port}/preview/{audit_id}",
@@ -151,6 +153,42 @@ def _audit_public_record(audit_id: str, saved: dict[str, Any], port: int) -> dic
             "bundle": f"/download/{audit_id}/bundle.zip",
         },
     }
+
+
+
+
+def _synthetic_demo_csv(run_offset: int, start: datetime) -> bytes:
+    """Generate a clearly synthetic, repeatable telemetry sample for the UI demo."""
+    headers = (
+        "timestamp,packet_sequence,hookload,weight_on_bit,rotary_rpm,"
+        "standpipe_pressure,torque,rate_of_penetration"
+    )
+    rows = [headers]
+    for index in range(24):
+        timestamp = (start + timedelta(seconds=index)).isoformat(timespec="seconds").replace("+00:00", "Z")
+        sequence = 1000 + run_offset * 100 + index + (1 if index >= 12 else 0)
+        hookload = 310 + run_offset * 4 if index < 14 else 312 + run_offset * 4 + (index % 3) * 0.4
+        wob = 56 + run_offset * 2 + (index % 5) * 0.6
+        rpm = 92 + run_offset * 3 + (index % 4)
+        spp = (10.0 if index % 2 == 0 else 13.0) if 4 <= index <= 16 else 11.0 + (index % 3) * 0.2
+        torque = 24 + run_offset * 1.5 + (index % 6) * 0.7
+        rop = 15 + run_offset + (index % 7) * 0.35
+        rows.append(
+            f"{timestamp},{sequence},{hookload:.2f},{wob:.2f},{rpm:.2f},"
+            f"{spp:.2f},{torque:.2f},{rop:.2f}"
+        )
+    return ("\n".join(rows) + "\n").encode("utf-8")
+
+
+def _mark_synthetic_demo(receipt: dict[str, Any]) -> dict[str, Any]:
+    """Set a synthetic evidence class and recompute the canonical receipt self-hash."""
+    stable = {key: value for key, value in receipt.items() if key != "receipt_sha256"}
+    stable["evidence_class"] = "SYNTHETIC_DEMO"
+    canonical = json.dumps(
+        stable, sort_keys=True, separators=(",", ":"),
+        ensure_ascii=False, allow_nan=False,
+    ).encode("utf-8")
+    return {**stable, "receipt_sha256": hashlib.sha256(canonical).hexdigest()}
 
 
 def _audit_summary(receipt: dict[str, Any]) -> dict[str, Any]:
@@ -468,6 +506,92 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
             except (OSError, ValueError) as exc:
                 self._json(500, {"error": str(exc)})
             return
+        if request_path == "/api/audit/demo":
+            try:
+                pack_id = "permian-continuity-sensor-health"
+                pack = load_builtin_rule_pack(pack_id)
+                batch_policy = rule_pack_to_batch_policy(pack)
+                now = datetime.now(timezone.utc)
+                runs = [
+                    ("PERMIAN-DEMO-01", "RUN-A", 0, now),
+                    ("PERMIAN-DEMO-01", "RUN-B", 1, now + timedelta(hours=1)),
+                    ("PERMIAN-DEMO-02", "RUN-A", 2, now + timedelta(hours=2)),
+                ]
+                with TemporaryDirectory(prefix="egs-sentinet-synthetic-demo-") as temporary:
+                    root = Path(temporary)
+                    manifest_runs = []
+                    prepared = []
+                    for index, (well_id, run_id, offset, start) in enumerate(runs):
+                        filename = f"synthetic_{well_id.lower()}_{run_id.lower()}.csv"
+                        data_path = root / filename
+                        data_path.write_bytes(_synthetic_demo_csv(offset, start))
+                        manifest_runs.append({
+                            "well_id": well_id, "run_id": run_id, "path": filename,
+                        })
+                        prepared.append((data_path, well_id, run_id, filename))
+                    manifest_path = root / "batch.json"
+                    manifest_path.write_text(json.dumps({
+                        "schema_version": "egs.energy.batch.v1",
+                        "runs": manifest_runs,
+                        "policy": batch_policy,
+                    }, sort_keys=True), encoding="utf-8")
+                    receipt = _mark_synthetic_demo(run_batch(manifest_path))
+                    channel_count = len(CHANNELS + ENERGY_CHANNELS)
+                    per_channel_budget = max(
+                        2, min(
+                            MAX_CHART_POINTS,
+                            MAX_CHART_POINTS_PER_AUDIT // max(1, len(prepared) * channel_count),
+                        )
+                    )
+                    series = [
+                        _make_series(
+                            data_path, source_id=f"run-{index + 1}",
+                            well_id=well_id, run_id=run_id, source_label=source_label,
+                            max_points=per_channel_budget,
+                        )
+                        for index, (data_path, well_id, run_id, source_label)
+                        in enumerate(prepared)
+                    ]
+                exports = build_audit_exports(receipt, pack)
+                archive_buffer = io.BytesIO()
+                with zipfile.ZipFile(archive_buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+                    archive.writestr("audit-receipt.json", exports["receipt_json"])
+                    archive.writestr("executive-report.html", exports["html_report"])
+                    archive.writestr("executive-report.md", exports["markdown_report"])
+                    archive.writestr("integrity-manifest.json", exports["integrity_json"])
+                audit_id = __import__("secrets").token_hex(8)
+                created_utc = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+                summary = _audit_summary(receipt)
+                source_label = "SYNTHETIC DEMO · Permian-style recorded telemetry fixtures"
+                pack_name = f"{pack.get('name', pack_id)} · v{pack.get('version', '')}"
+                bundle = archive_buffer.getvalue()
+                saved = {
+                    "exports": exports, "bundle": bundle, "summary": summary,
+                    "series": series, "created_utc": created_utc,
+                    "source_label": source_label, "rule_pack_name": pack_name,
+                    "demo": True,
+                }
+                if self.server.history_store is not None:
+                    self.server.history_store.save({
+                        "audit_id": audit_id, "created_utc": created_utc,
+                        "source_label": source_label, "rule_pack_name": pack_name,
+                        "summary": summary, "exports": exports,
+                        "bundle": bundle, "series": series,
+                    })
+                with self.server.audit_lock:
+                    self.server.audit_bundles[audit_id] = saved
+                    while len(self.server.audit_bundles) > 10:
+                        oldest = next(iter(self.server.audit_bundles))
+                        self.server.audit_bundles.pop(oldest, None)
+                response_record = _audit_public_record(
+                    audit_id, saved, self.server.server_address[1]
+                )
+                response_record["rule_pack_manifest_sha256"] = pack.get("manifest_sha256", "")
+                self._json(200, response_record)
+            except (OSError, ValueError, TypeError, KeyError, zipfile.BadZipFile) as exc:
+                self._json(400, {"error": str(exc)})
+            return
+
         if request_path != "/api/audit":
             self._json(404, {"error": "not found"})
             return
@@ -572,7 +696,7 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
                 archive.writestr("executive-report.md", exports["markdown_report"])
                 archive.writestr("integrity-manifest.json", exports["integrity_json"])
             audit_id = __import__("secrets").token_hex(8)
-            created_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            created_utc = datetime.now(timezone.utc).isoformat(timespec="microseconds")
             summary = _audit_summary(receipt)
             source_label = ", ".join(source_labels)
             pack_name = f"{pack.get('name', pack_id)} · v{pack.get('version', '')}"

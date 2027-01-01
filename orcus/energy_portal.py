@@ -91,10 +91,17 @@ def _make_series(path: Path, *, source_id: str, well_id: str,
             number = float(value)
             if not math.isfinite(number):
                 continue
+            raw_index = row.get("index_value")
+            index_value = (
+                float(raw_index)
+                if isinstance(raw_index, (int, float)) and not isinstance(raw_index, bool)
+                and math.isfinite(float(raw_index))
+                else None
+            )
             points.append({
                 "sample": index + 1,
                 "timestamp": str(row.get("timestamp") or ""),
-                "index_value": row.get("index_value"),
+                "index_value": index_value,
                 "value": number,
             })
         if points:

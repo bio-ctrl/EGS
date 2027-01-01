@@ -3,6 +3,10 @@ import io
 import json
 import threading
 import tempfile
+import subprocess
+import sys
+import time
+import socket
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -247,6 +251,49 @@ class EnergyPortalTests(unittest.TestCase):
                 server.shutdown()
                 server.server_close()
                 thread.join(timeout=2)
+
+    def test_portal_cli_server_boots_and_serves_fleet_api_with_history_db(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            database = Path(temporary) / "cli-sentinet.sqlite3"
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+                listener.bind(("127.0.0.1", 0))
+                port = listener.getsockname()[1]
+            process = subprocess.Popen(
+                [
+                    sys.executable, "-m", "orcus.energy_portal", "--serve",
+                    "--host", "127.0.0.1", "--port", str(port),
+                    "--history-db", str(database),
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.STDOUT,
+            )
+            base = f"http://127.0.0.1:{port}"
+            deadline = time.monotonic() + 10.0
+            try:
+                response = None
+                last_error = None
+                while time.monotonic() < deadline:
+                    if process.poll() is not None:
+                        self.fail(f"Portal CLI exited before HTTP readiness (exit {process.returncode})")
+                    try:
+                        with urllib.request.urlopen(base + "/api/settings", timeout=1) as ready:
+                            response = json.loads(ready.read())
+                        break
+                    except (OSError, urllib.error.URLError) as exc:
+                        last_error = exc
+                        time.sleep(0.1)
+                self.assertIsNotNone(response, f"Portal CLI did not become HTTP-ready: {last_error}")
+                self.assertTrue(response["fleet_event_ingestion"])
+                with urllib.request.urlopen(base + "/api/fleet", timeout=3) as fleet:
+                    self.assertEqual(json.loads(fleet.read())["node_count"], 0)
+            finally:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
 
     def test_fleet_api_requires_explicit_persistent_sqlite_mode(self):
         with self.assertRaises(urllib.error.HTTPError) as context:

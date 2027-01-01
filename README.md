@@ -13,6 +13,7 @@ EGS Energy Edge is a local-first software product surface for recorded drilling 
 - Self-contained HTML and Markdown executive audit reports, JSON receipts, and a downloadable integrity bundle.
 - A zero-third-party-dependency local browser portal using Python's standard-library HTTP server.
 - Multi-well / multi-run batch uploads from the browser, with per-file well/run identifiers and a combined fleet receipt.
+- A built-in Instant Demo Audit that generates a clearly labelled `SYNTHETIC_DEMO` multi-well / multi-run receipt so the complete dashboard can be explored without customer or field data.
 - Adaptive recorded-channel plots built from parsed source values (up to 600 deterministic chart points per channel/run); selectable by well and run, with units and timestamp/sample axes.
 - Optional local SQLite audit-output history (`--history-db`) that retains receipts, reports, and bounded chart series across restarts. Original uploaded source files are never stored by the history module.
 - The SENTINET dashboard (`orcus/energy_portal_ui.html`) projects actual audit receipts into responsive samples-by-well and findings-by-category charts, with a source-linked competitive capability matrix and customer-entered value scenario. It does not invent integrity percentages, severity counts, customer ROI, or live telemetry.
@@ -66,6 +67,7 @@ Thresholds and envelopes in these starter packs are review templates, not univer
 - Offline local-file replay only. No network WITSML store, live rig, PLC, DCS, SCADA, fieldbus, actuator, equipment-control, or write-back path.
 - Findings are engineering-review candidates, not diagnoses, autonomous decisions, or operating recommendations.
 - No sample file is sent to EGS or another service by the local portal.
+- Instant Demo Audit data is generated locally and labelled `SYNTHETIC_DEMO`; it is illustrative software test data, not real well, rig, operator, field, customer, or performance evidence.
 - The HTML report is self-contained and does not load external CDNs, fonts, scripts, or stylesheets.
 - SHA-256 hashes provide content integrity and tamper evidence. They are **not** digital publisher signatures and do not authenticate the identity of a pack author or publisher.
 - CPU timing, where present, is software-reference measurement only. It is not a hardware, FPGA, edge-device, live-rig, energy-savings, or production-performance claim.

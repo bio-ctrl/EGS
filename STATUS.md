@@ -7204,3 +7204,15 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Test correction commit: `d5671142a5e87064b29326b70add5527245461a7`. Exact-head CI is pending; neither earlier failed run is counted as a pass.
 >
 > **Status: ZERO-FINDING TEST ASSUMPTION REMOVED; EXACT-HEAD CI RE-RUN PENDING.**
+
+
+> **EGS-0258 — SENTINET DASHBOARD ENERGY EDGE CI GREEN (2026-12-31 CT / 2027-01-01 UTC):**
+>
+> - Exact dashboard source/test head validated: `8a423763dfc2a8156e89fef682edf4db00205aea` on PR #84.
+> - Energy Edge Software CI run `53076778113`, job `164356912176` — **completed / success**. Python compile passed; Energy Edge suite: **67 passed / 0 failed**; INT4 fast-path suite: **3 passed / 0 failed**. All workflow steps also passed: bundled rule-pack manifest verification, localhost portal CLI smoke, fleet CLI smoke, scalar-vs-optimized INT4 microbenchmark, and deterministic multi-regime telemetry stress suite.
+> - The two earlier failed runs remain recorded: `53076617983` caught the stale old-page-heading assertion; `53076706092` caught a test that incorrectly required findings from a valid zero-finding fixture. Both assertions were corrected; neither failed run is counted as passing.
+> - The separate broad `EGS CI` run `53076778108` was still **in progress** at this checkpoint in its repository-wide ORCUS local-validation step. It is not reported as passed and is distinct from the Energy Edge Software CI acceptance.
+> - PR #84 remains **OPEN / DRAFT / UNMERGED** and was reported `mergeable=true`. Feature branch remains 11 commits ahead / 0 behind `main`; no merge was performed.
+> - This entry changes only the append-only ledger after the tested source head; the implementation and test files are unchanged from the green exact-head Energy Edge CI run. The PR remains subject to founder review before any merge.
+>
+> **Status: SENTINET DASHBOARD ENERGY EDGE ACCEPTANCE GREEN AT 70/70 TESTS; BROAD EGS CI STILL IN PROGRESS; PR #84 OPEN / DRAFT / UNMERGED.**

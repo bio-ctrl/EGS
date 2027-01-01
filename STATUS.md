@@ -7004,3 +7004,22 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified.
 >
 > **Status: FEATURE BRANCH SYNCHRONIZED WITH CURRENT MAIN VIA NON-FORCE TWO-PARENT MERGE; LEGACY WORKFLOW FILTERING AND PRODUCT IMPLEMENTATION CONTINUE.**
+
+
+
+> **EGS-0245 — LEGACY HARDWARE / FPGA RESEARCH CI PR TRIGGERS ISOLATED FROM ENERGY EDGE (2026-12-31 CT):**
+>
+> - On feature branch `feat/energy-edge-local-first-product-portal`, added explicit hardware/research-only PR path filters to:
+>   * `.github/workflows/orcus-m5-3-weight-stationary.yml` — legacy RTL, ECP5 tile benchmark, and M5.3 RTL test paths only.
+>   * `.github/workflows/orcus-m6-system-prototype.yml` — legacy RTL/model compiler, FPGA benchmarks, M6 tests and prior quantized-reference test paths only.
+>   * `.github/workflows/orcus-m7-transformer-attention.yml` — legacy RTL, attention research sources and M7 test only.
+>   * `.github/workflows/orcus-m8-transformer-block.yml` — legacy RTL, transformer research sources and M8 test only.
+>   * `.github/workflows/orcus-m9-board-whitepaper.yml` — legacy RTL, board constraints, ULX3S benchmark and UART RTL test only.
+>   * `.github/workflows/orcus-m10-architecture-discovery.yml` — narrowed the PR trigger from broad `orcus/**` to specific archived RTL / runtime / M10 / M11 / model-compiler / ORCUS-v2 / transformer research paths; removed the workflow's own YAML from PR path triggers to avoid self-triggering on Energy Edge PR edits.
+> - Existing branch-specific push triggers remain unchanged. M11 workflow has no pull-request trigger and remains unchanged. The workflows and all historical code/evidence are retained; no FPGA toolchain has been installed or invoked.
+> - Energy Edge-only source, manifest, documentation and test changes are now outside the specified legacy hardware/research PR path sets. The general EGS CI PR path-ignore was separately extended in EGS-0243; Energy Edge's dedicated workflow remains Python-only.
+> - Feature branch commit containing the legacy workflow isolation changes: `1197b3ac4be412971877d7c61659fc0d5069b1f2`. It follows the prior two-parent main sync commit `485c7ec8b370e9fa6f167e183f4609c15310ea12`.
+> - Remaining work: implement built-in pack loader, report exporter, localhost-only portal and test suites; run exact-head Energy Edge Software CI and open a Draft PR only once it passes.
+> - PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified. No live rig, hardware deployment, customer traction, revenue, or patent-pending claim.
+>
+> **Status: LEGACY M5.3 / M6 / M7 / M8 / M9 / M10 PR WORKFLOWS NOW PATH-ISOLATED TO HISTORICAL HARDWARE/RESEARCH CHANGES; ENERGY EDGE PRODUCT IMPLEMENTATION AND TESTS CONTINUE.**

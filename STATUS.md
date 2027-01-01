@@ -7023,3 +7023,19 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified. No live rig, hardware deployment, customer traction, revenue, or patent-pending claim.
 >
 > **Status: LEGACY M5.3 / M6 / M7 / M8 / M9 / M10 PR WORKFLOWS NOW PATH-ISOLATED TO HISTORICAL HARDWARE/RESEARCH CHANGES; ENERGY EDGE PRODUCT IMPLEMENTATION AND TESTS CONTINUE.**
+
+
+
+> **EGS-0246 — BUILT-IN PACK LOADER, EXECUTIVE REPORT EXPORTER AND LOCALHOST PORTAL IMPLEMENTED (2026-12-31 CT):**
+>
+> - Feature branch `feat/energy-edge-local-first-product-portal` now contains:
+>   * `orcus/builtin_rule_packs.py` — fixed allowlist of the three repository-bundled rule packs; pack loading verifies content and manifest hashes; batch-policy projection accepts only explicitly supported read-only policy fields.
+>   * `orcus/energy_report.py` — self-contained HTML (inline CSS, no CDN/external assets), Markdown and JSON exports; executive fleet/well roll-up, data quality/continuity breakdown, and per-run rule finding table; SHA-256 integrity manifest and file/receipt re-verification.
+>   * `orcus/energy_portal.py` — standard-library HTTP server with local upload, built-in pack selection, audit execution, HTML preview, JSON/HTML/Markdown/manifest downloads and complete ZIP bundle; CLI exposes `--serve`.
+> - Portal safety design: server creation rejects any bind address other than `127.0.0.1`; request Host and browser Origin are checked against loopback; upload size is capped at 10 MB; only CSV/JSON/LAS extensions are accepted; uploaded source bytes are processed inside a temporary directory; no outbound client, remote WITSML connector, PLC/DCS/SCADA, fieldbus, actuator, or write-back function is implemented. Results are cached in local process memory only (up to ten audit bundles); input files are not persisted.
+> - Reports explicitly qualify SHA-256 as tamper-evident content integrity rather than digital publisher signature / identity authentication. Rule thresholds remain starter review templates, not certified rig limits.
+> - Feature branch implementation commits: registry / readme / built-in pack foundation `67b010ebd283431628837fc455a6c8df90ece61d`; two-parent ledger syncs `307372c0dc778ab928fa97e9167ea10326bed158` and `485c7ec8b370e9fa6f167e183f4609c15310ea12`; legacy-workflow isolation `1197b3ac4be412971877d7c61659fc0d5069b1f2`; built-in loader + report exporter `5bf48c0ec4011b89308ea20649d9b7540905c549`; localhost portal `9cc069cfeedbc34912c6217b20b9aeb81eddaedb`.
+> - Automated tests for the new loader/report/portal are not yet committed or executed at this checkpoint. Exact-head CI has not run. Next: add comprehensive policy, manifest, report-tamper, local HTTP upload/audit/preview/download, host/origin and rejection tests; then run Energy Edge Software CI.
+> - No live rig, hardware deployment, customer traction, revenue, patent filing, or patent-pending status is claimed. PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified.
+>
+> **Status: LOCAL-FIRST ENERGY EDGE PRODUCT MODULES IMPLEMENTED ON ISOLATED FEATURE BRANCH; TESTS / EXACT-HEAD CI / DRAFT PR PENDING.**

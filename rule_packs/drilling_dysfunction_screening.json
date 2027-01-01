@@ -1,0 +1,48 @@
+{
+  "schema_version": "egs.energy.rule-pack.v1",
+  "pack_id": "drilling-dysfunction-screening",
+  "name": "Drilling Dysfunction Screening",
+  "version": "1.0.0",
+  "description": "Configurable simultaneous high-torque, low-ROP, and elevated-WOB pattern flag for engineer review only; not a diagnosis or operating recommendation.",
+  "engine_compatibility": {
+    "min_version": "0.1.0",
+    "max_version": "0.9.9"
+  },
+  "author": {
+    "name": "EGS Energy Edge",
+    "organization": "EGS, Inc."
+  },
+  "publisher": {
+    "name": "EGS Energy Edge",
+    "organization": "EGS, Inc."
+  },
+  "created_utc": "2026-12-31T00:00:00Z",
+  "units": {
+    "rate_of_penetration": "m/h",
+    "torque": "kN.m",
+    "weight_on_bit": "kN"
+  },
+  "rules": {
+    "dysfunction_rules": [
+      {
+        "conditions": {
+          "rate_of_penetration": {
+            "max": 4.5
+          },
+          "torque": {
+            "min": 32
+          },
+          "weight_on_bit": {
+            "min": 75
+          }
+        },
+        "description": "High torque, low rate of penetration, and elevated weight on bit persisted together; engineer review required.",
+        "min_consecutive_samples": 3,
+        "rule_id": "high-torque-low-rop-elevated-wob"
+      }
+    ],
+    "sensor_drift_rules": []
+  },
+  "content_sha256": "cf64b708ac7772af7e1ac0b8cb4ac5d7aaf30ce531a8862fb2b7faf5bc268e1c",
+  "manifest_sha256": "80c5d027fac74f9db78f3b44eb58c188361f4a560ee4294e31f9fd2244ea7d3e"
+}

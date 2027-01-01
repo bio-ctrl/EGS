@@ -85,7 +85,6 @@ orcus/energy_report.py          HTML / Markdown / JSON / SHA-256 export bundle
 orcus/energy_portal.py          Localhost-only upload, audit, preview and downloads
 orcus/energy_portal_ui.html    SENTINET dashboard, adaptive charts and local workspace UI
 orcus/energy_history.py        Opt-in local SQLite history for derived audit outputs
-orcus/energy_portal_ui.html    SENTINET responsive local dashboard
 rule_packs/                     Built-in declarative rule-pack JSON manifests
 tests/test_energy*.py           Pure-Python Energy Edge test suites
 .github/workflows/energy-edge-ci.yml

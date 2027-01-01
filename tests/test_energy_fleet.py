@@ -131,6 +131,16 @@ class FleetIntelligenceTests(unittest.TestCase):
         self.assertEqual(alert["severity"], "CRITICAL")
         self.assertGreater(alert["value"], alert["threshold"])
 
+    def test_dashboard_refresh_does_not_count_as_repeated_offline_events(self):
+        self.store.set_policy({"site_id":"SITE-A","node_id":"*","offline_after_seconds":10})
+        self.store.ingest([make_event("offline-stable",offset=0)],received_at=BASE)
+        first=self.store.snapshot(now=BASE+timedelta(seconds=12))["alerts"][0]
+        second=self.store.snapshot(now=BASE+timedelta(seconds=20))["alerts"][0]
+        self.assertEqual(first["alert_id"],second["alert_id"])
+        self.assertEqual(first["occurrence_count"],1)
+        self.assertEqual(second["occurrence_count"],1)
+        self.assertEqual(first["last_seen_utc"],second["last_seen_utc"])
+
     def test_new_heartbeat_resolves_offline_alert_automatically(self):
         self.store.set_policy({"site_id": "SITE-A", "node_id": "*", "offline_after_seconds": 10})
         self.store.ingest([make_event("heartbeat-1", offset=0)], received_at=BASE)

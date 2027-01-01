@@ -5,6 +5,10 @@ on:
     branches: [research/orcus-m7-transformer-attention]
   pull_request:
     branches: [main]
+    paths:
+      - 'orcus/rtl/**'
+      - 'orcus/attention_*.py'
+      - 'tests/test_m7_transformer_attention.py'
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 

@@ -17,6 +17,10 @@ on:
       - 'orcus/energy_rules.py'
       - 'orcus/energy_batch.py'
       - 'orcus/rule_pack_registry.py'
+      - 'orcus/builtin_rule_packs.py'
+      - 'orcus/energy_report.py'
+      - 'orcus/energy_portal.py'
+      - 'rule_packs/**'
       - 'benchmarks/energy_fleet_benchmark.py'
       - 'orcus/quantized_mlp.py'
       - 'benchmarks/energy_int4_microbenchmark.py'
@@ -29,6 +33,9 @@ on:
       - 'tests/test_energy_batch.py'
       - 'tests/test_energy_fleet_benchmark.py'
       - 'tests/test_energy_rule_pack_registry.py'
+      - 'tests/test_energy_builtin_rule_packs.py'
+      - 'tests/test_energy_report.py'
+      - 'tests/test_energy_portal.py'
 
 permissions:
   contents: read
@@ -56,6 +63,15 @@ jobs:
 
       - name: Run Energy Edge validator, benchmark, and CLI tests
         run: python3 -m unittest discover -s tests -p 'test_energy*.py' -v
+
+      - name: Verify bundled rule-pack manifests
+        run: |
+          for pack in rule_packs/*.json; do
+            python3 -m orcus.rule_pack_registry verify "$pack"
+          done
+
+      - name: Verify local portal command entry
+        run: python3 -m orcus.energy_portal --help >/dev/null
 
       - name: Verify fleet benchmark command entry
         run: python3 benchmarks/energy_fleet_benchmark.py --help >/dev/null

@@ -5,6 +5,11 @@ on:
     branches: [research/orcus-m9-board-and-whitepaper]
   pull_request:
     branches: [main]
+    paths:
+      - 'orcus/rtl/**'
+      - 'boards/**'
+      - 'benchmarks/fpga_ecp5_ulx3s.py'
+      - 'tests/test_ulx3s_uart_rtl.py'
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 

@@ -5,6 +5,11 @@ on:
     branches: [research/orcus-m5-3-weight-stationary-reuse]
   pull_request:
     branches: [main, research/orcus-m5-2-validated-base]
+    paths:
+      - 'orcus/rtl/**'
+      - 'benchmarks/fpga_ecp5_tile_array_2x2.py'
+      - 'tests/test_tile_array_2x2_rtl.py'
+      - 'tests/test_weight_stationary_m5_3.py'
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 

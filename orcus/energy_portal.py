@@ -330,6 +330,16 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
                 latest[0], latest[1], self.server.server_address[1]
             )})
             return
+        audit_match = re.fullmatch(r"/api/audits/([a-f0-9]{16})", path)
+        if audit_match:
+            saved = self._get_saved_audit(audit_match.group(1))
+            if saved is None:
+                self._json(404, {"error": "audit not found"})
+            else:
+                self._json(200, _audit_public_record(
+                    audit_match.group(1), saved, self.server.server_address[1]
+                ))
+            return
         if path == "/api/history":
             if self.server.history_store is not None:
                 items = self.server.history_store.list(100)
@@ -434,13 +444,15 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
         request_path = urlsplit(self.path).path
         if request_path == "/api/history/clear":
             try:
+                with self.server.audit_lock:
+                    session_removed = len(self.server.audit_bundles)
+                    self.server.audit_bundles.clear()
                 if self.server.history_store is not None:
-                    removed = self.server.history_store.clear()
+                    database_removed = self.server.history_store.clear()
+                    removed = max(session_removed, database_removed)
                     mode = "LOCAL_DATABASE"
                 else:
-                    with self.server.audit_lock:
-                        removed = len(self.server.audit_bundles)
-                        self.server.audit_bundles.clear()
+                    removed = session_removed
                     mode = "SESSION_ONLY"
                 self._json(200, {"cleared": removed, "mode": mode})
             except (OSError, ValueError) as exc:

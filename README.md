@@ -12,6 +12,9 @@ EGS Energy Edge is a local-first software product surface for recorded drilling 
 - Declarative JSON rule packs with explicit canonical channel units, engine compatibility, content SHA-256, and manifest SHA-256.
 - Self-contained HTML and Markdown executive audit reports, JSON receipts, and a downloadable integrity bundle.
 - A zero-third-party-dependency local browser portal using Python's standard-library HTTP server.
+- Multi-well / multi-run batch uploads from the browser, with per-file well/run identifiers and a combined fleet receipt.
+- Adaptive recorded-channel plots built from parsed source values (up to 600 deterministic chart points per channel/run); selectable by well and run, with units and timestamp/sample axes.
+- Optional local SQLite audit-output history (`--history-db`) that retains receipts, reports, and bounded chart series across restarts. Original uploaded source files are never stored by the history module.
 - The SENTINET dashboard (`orcus/energy_portal_ui.html`) projects actual audit receipts into responsive samples-by-well and findings-by-category charts, with a source-linked competitive capability matrix and customer-entered value scenario. It does not invent integrity percentages, severity counts, customer ROI, or live telemetry.
 
 ## Quick start
@@ -33,6 +36,14 @@ python3 -m orcus.energy_portal --serve --host 127.0.0.1 --port 8765
 ```
 
 Open `http://127.0.0.1:8765` in a browser on the same machine. The server rejects non-loopback binding. Uploads are processed in a temporary local directory, and the service has no outbound network client or remote telemetry connector.
+
+For a browser workflow that retains derived audit outputs across restarts, explicitly enable local SQLite history:
+
+```bash
+python3 -m orcus.energy_portal --serve --host 127.0.0.1 --port 8765 --history-db ~/.egs-energy-edge/history.sqlite3
+```
+
+History persistence is opt-in. It stores audit summaries, report exports, integrity bundles, and bounded chart series; it does **not** store the uploaded source telemetry files. The dashboard's Settings section displays the active mode and limits. Use **Clear history** to delete locally retained outputs.
 
 The batch CLI can audit a local manifest:
 
@@ -72,6 +83,8 @@ orcus/rule_pack_registry.py     Offline JSON manifest validation and SHA-256 int
 orcus/builtin_rule_packs.py     Allowlisted bundled pack loader / policy adapter
 orcus/energy_report.py          HTML / Markdown / JSON / SHA-256 export bundle
 orcus/energy_portal.py          Localhost-only upload, audit, preview and downloads
+orcus/energy_portal_ui.html    SENTINET dashboard, adaptive charts and local workspace UI
+orcus/energy_history.py        Opt-in local SQLite history for derived audit outputs
 orcus/energy_portal_ui.html    SENTINET responsive local dashboard
 rule_packs/                     Built-in declarative rule-pack JSON manifests
 tests/test_energy*.py           Pure-Python Energy Edge test suites

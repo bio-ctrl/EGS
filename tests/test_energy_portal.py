@@ -159,6 +159,7 @@ class EnergyPortalTests(unittest.TestCase):
         boundary, body = self.multipart_batch([
             ("well-a-run-1.csv", CSV.encode("utf-8"), "WELL-A", "RUN-1"),
             ("well-a-run-2.csv", second, "WELL-A", "RUN-2"),
+            ("well-b-run-1.csv", CSV.encode("utf-8"), "WELL-B", "RUN-1"),
         ])
         with self.request("/api/audit", body=body, method="POST", headers={
             "Content-Type": f"multipart/form-data; boundary={boundary}",
@@ -166,10 +167,10 @@ class EnergyPortalTests(unittest.TestCase):
             audit = json.loads(response.read())
             self.assertEqual(response.status, 200)
         summary = audit["summary"]
-        self.assertEqual(summary["well_count"], 1)
-        self.assertEqual(summary["run_count"], 2)
-        self.assertEqual(summary["sample_count"], 6)
-        self.assertEqual(len(audit["series_sources"]), 2)
+        self.assertEqual(summary["well_count"], 2)
+        self.assertEqual(summary["run_count"], 3)
+        self.assertEqual(summary["sample_count"], 9)
+        self.assertEqual(len(audit["series_sources"]), 3)
         self.assertEqual(
             {item["run_id"] for item in audit["series_sources"]},
             {"RUN-1", "RUN-2"},
@@ -179,6 +180,29 @@ class EnergyPortalTests(unittest.TestCase):
         ) as response:
             series = json.loads(response.read())
         self.assertEqual([point["value"] for point in series["points"]], [410.0, 411.0, 412.0])
+
+
+
+    def test_adaptive_chart_series_is_bounded_and_includes_endpoints(self):
+        rows = ["timestamp,hookload,weight_on_bit,rotary_rpm,standpipe_pressure,torque,rate_of_penetration"]
+        for index in range(1201):
+            rows.append(
+                f"2026-12-30T00:00:{index % 60:02d}Z,{300 + (index % 40)},60,90,10,20,15"
+            )
+        data = ("\n".join(rows) + "\n").encode("utf-8")
+        boundary, body = self.multipart("long-run.csv", data)
+        with self.request("/api/audit", body=body, method="POST", headers={
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        }) as response:
+            audit = json.loads(response.read())
+        with self.request(
+            "/api/audits/" + audit["audit_id"] + "/series?source=run-1&channel=hookload"
+        ) as response:
+            series = json.loads(response.read())
+        self.assertEqual(series["sample_count"], 1201)
+        self.assertLessEqual(series["point_count"], 600)
+        self.assertEqual(series["points"][0]["sample"], 1)
+        self.assertEqual(series["points"][-1]["sample"], 1201)
 
     def test_opt_in_sqlite_history_survives_restart_without_persisting_source_file(self):
         with tempfile.TemporaryDirectory() as temporary:

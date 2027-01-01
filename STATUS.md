@@ -7078,3 +7078,19 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #83 remains Draft / OPEN / UNMERGED. PR #50 untouched; NEM isolated; Ceres not accessed. No live rig, hardware deployment, customer traction, revenue, or patent-pending claim.
 >
 > **Status: FIRST EXACT-HEAD ENERGY EDGE RUN COMPILED BUT FAILED AT BUILT-IN MANIFEST HASH VALIDATION — 67 TESTS RUN, 6 ERRORS; FIX AND EXACT-HEAD RE-RUN REQUIRED.**
+
+
+
+> **EGS-0250 — BUILT-IN RULE-PACK CANONICAL SHA-256 RECEIPTS RECALCULATED FROM COMMITTED JSON (2027-01-01 UTC):**
+>
+> - Diagnosed the EGS-0249 failure: the three starter manifests carried content / manifest SHA-256 values that did not match their serialized canonical JSON documents. The registry correctly rejected them; dependent report and portal tests could not load the packs.
+> - Recomputed each content digest from exactly the registry's canonical document (`{"units":...,"rules":...}`) using UTF-8 JSON, sorted keys, compact separators, no NaN; then recalculated each manifest digest over the manifest excluding `manifest_sha256`.
+> - Corrected committed manifest receipts:
+>   * `permian_continuity_sensor_health.json` — content `ab1ac9552b1248cd921dad74404900e4c1868e921aea183f3196d390d0775c70`; manifest `a447613fefbb44a17b5c5b3870ad0c911f41aabbc1ca78f85227e4da43cfcea6`.
+>   * `drilling_dysfunction_screening.json` — content `cf64b708ac7772af7e1ac0b8cb4ac5d7aaf30ce531a8862fb2b7faf5bc268e1c`; manifest `80c5d027fac74f9db78f3b44eb58c188361f4a560ee4294e31f9fd2244ea7d3e`.
+>   * `standpipe_hookload_envelope.json` — content `c189cae99222e8175ac8f741e7904ec400a9d9690b82fbadcc4d9ccec0dcd88a`; manifest `44c633feb2deb9c4e0258a5241af92ef5885db60516fcbfb8ccb22caec11b163`.
+> - Corrected pack-manifest commit: `b842c44f1bd7883acfe85658188d39efeb1f1e8e` (on `feat/energy-edge-local-first-product-portal`, after main-ledger sync merge `bfcb1b3952aed5c99ffeb709417d674b66d6a88a`).
+> - Exact-head Energy Edge CI re-run is required; no tests are counted green until GitHub completes the run.
+> - PR #83 stays Draft / OPEN / UNMERGED. PR #50 untouched; NEM isolated; Ceres not accessed. No live field, hardware, customer, revenue or patent-pending claim.
+>
+> **Status: THREE STARTER PACK HASH RECEIPTS RECOMPUTED AND CORRECTED AGAINST CANONICAL SERIALIZATION; EXACT-HEAD CI RE-RUN PENDING.**

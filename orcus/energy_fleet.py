@@ -11,6 +11,7 @@ import re
 import sqlite3
 import statistics
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
@@ -139,8 +140,21 @@ class FleetIntelligenceStore:
         connection.execute("PRAGMA busy_timeout = 15000")
         return connection
 
+    @contextmanager
+    def _connection(self):
+        """Commit a unit of work and always close its SQLite connection."""
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
     def _initialize(self) -> None:
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("PRAGMA journal_mode = WAL")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS fleet_events (
@@ -286,7 +300,7 @@ class FleetIntelligenceStore:
             "drift_threshold_ratio": None,
             "drift_window": 12,
         }
-        with self._connect() as db:
+        with self._connection() as db:
             existing = db.execute(
                 "SELECT * FROM fleet_policies WHERE site_id=? AND node_id=?",
                 (site_id, node_id),
@@ -343,7 +357,7 @@ class FleetIntelligenceStore:
             query += " WHERE site_id=?"
             params = (site_id,)
         query += " ORDER BY site_id,node_id"
-        with self._connect() as db:
+        with self._connection() as db:
             rows = db.execute(query, params).fetchall()
         return [dict(row) for row in rows]
 
@@ -364,7 +378,7 @@ class FleetIntelligenceStore:
         accepted = duplicates = alerts_created = 0
         event_results = []
 
-        with self._connect() as db:
+        with self._connection() as db:
             for event in normalized:
                 event_payload = json.dumps(event, sort_keys=True, separators=(",", ":"), allow_nan=False)
                 digest = __import__("hashlib").sha256(event_payload.encode("utf-8")).hexdigest()
@@ -513,7 +527,7 @@ class FleetIntelligenceStore:
 
     def _refresh_offline_alerts(self, now: datetime) -> None:
         now_utc = _iso_utc(now)
-        with self._connect() as db:
+        with self._connection() as db:
             rows = db.execute("SELECT * FROM fleet_nodes").fetchall()
             for row in rows:
                 policy = self._effective_policy(db,row["site_id"],row["node_id"])
@@ -541,7 +555,7 @@ class FleetIntelligenceStore:
             query += " WHERE site_id=?"
             params = (site_id,)
         query += " ORDER BY site_id,node_id"
-        with self._connect() as db:
+        with self._connection() as db:
             rows = db.execute(query,params).fetchall()
             result = []
             for row in rows:
@@ -621,7 +635,7 @@ class FleetIntelligenceStore:
         node = next((item for item in snapshot["nodes"] if item["node_id"]==node_id),None)
         if node is None:
             return None
-        with self._connect() as db:
+        with self._connection() as db:
             rows = db.execute(
                 """SELECT event_id,observed_utc,received_utc,health_status,
                           uptime_seconds,metrics_json,labels_json,payload_sha256
@@ -659,7 +673,7 @@ class FleetIntelligenceStore:
             query += " WHERE " + " AND ".join(clauses)
         query += " ORDER BY CASE severity WHEN 'CRITICAL' THEN 0 WHEN 'WARNING' THEN 1 ELSE 2 END, updated_utc DESC LIMIT ?"
         params.append(limit)
-        with self._connect() as db:
+        with self._connection() as db:
             rows = db.execute(query,params).fetchall()
         return [dict(row) for row in rows]
 
@@ -673,7 +687,7 @@ class FleetIntelligenceStore:
         if not isinstance(note,str) or len(note)>1000:
             raise ValueError("triage note must be a string no longer than 1000 characters")
         now = _iso_utc(_utc_now())
-        with self._connect() as db:
+        with self._connection() as db:
             row = db.execute("SELECT * FROM fleet_alerts WHERE alert_id=?",(alert_id,)).fetchone()
             if row is None:
                 raise KeyError("alert not found")

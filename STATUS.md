@@ -6972,3 +6972,23 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Energy Edge CI must remain fast and pure Python with no Icarus, Yosys, Vivado, AWS HDK, or physical-board dependencies. Legacy hardware/research workflows must be path-isolated from Energy Edge pull requests; unrelated historical workflows and evidence are retained.
 >
 > **Status: SOFTWARE-ONLY PRODUCT SPRINT STARTED ON A CLEAN BRANCH FROM MAIN; BRANCH-CREATION RECEIPT LOGGED; IMPLEMENTATION / VALIDATION / DRAFT PR PENDING.**
+
+
+
+> **EGS-0243 — ENERGY EDGE BASELINE / RULE-PACK FOUNDATION COMMITTED ON SOFTWARE-ONLY FEATURE BRANCH (2026-12-31 CT):**
+>
+> - Active branch: `feat/energy-edge-local-first-product-portal`. Starting point: main after EGS-0242, `1b2ba021f4a63d109abca3cffd3cfe964c281789`.
+> - First substantive implementation commit: `67b010ebd283431628837fc455a6c8df90ece61d`.
+> - Rewrote `README.md` so EGS Energy Edge local-first pure-Python telemetry replay, fleet auditing, rule packs, executive exports and localhost portal are the active product surface. Explicitly marked `orcus/rtl/`, `boards/`, `formal/`, `docs/ORCUS_AWS_F2*`, and `docs/ORCUS_M11*` as **HISTORICAL / ARCHIVED RESEARCH**. No legacy files or history were deleted.
+> - Extended `orcus/rule_pack_registry.py` to validate declarative packet-continuity, channel anomaly/freeze/jitter/rate, and canonical-unit envelope policies alongside existing dysfunction/drift policies. New policies are validated through the existing engine dataclasses; every policy/envelope channel must have an explicit canonical unit declaration.
+> - Added three built-in starter manifests:
+>   * `rule_packs/permian_continuity_sensor_health.json` — content SHA-256 `94193a9b137bb67f16adfae9fa9c3b6cace2f8732f22b7f0a6f0f66f32b28e27`; manifest SHA-256 `37a6e369bd694433cead0626d402ed98e4033f92b8763f10652f5822d739dc16`.
+>   * `rule_packs/drilling_dysfunction_screening.json` — content SHA-256 `d37c259fde58398c2a2daaee00976f3ec43e70538c68164d5063c2043c7e9200`; manifest SHA-256 `500f8f3de86626925f9242d8f475d72b848abb01001a377cc1fb666ee5caf2a7`.
+>   * `rule_packs/standpipe_hookload_envelope.json` — content SHA-256 `3e2732f2719e1915bb4b0e0ce7861775ad017c9a363daf24fff5bd3f27ca68cd`; manifest SHA-256 `b2ee426190e49e76fda41b96cace8a34403566204f01f0c9b3ddca9cb0ccc9a3`.
+> - All three packs declare canonical units explicitly. Their thresholds are starter review templates, not certified rig limits or operating instructions. SHA-256 values detect content changes; they are not digital publisher signatures or identity authentication.
+> - Extended `.github/workflows/energy-edge-ci.yml` path coverage for the forthcoming built-in pack loader, report/portal modules, manifests and tests, and added offline pack-verification / portal CLI smoke commands. The workflow remains pure Python (no Icarus, Yosys, Vivado, AWS HDK, or board tooling).
+> - Expanded `.github/workflows/ci.yml` path-ignore for Energy Edge-only changes and legacy ORCUS workflow YAML, so the broader historical research CI will not gate this software-only product PR.
+> - Remaining work: isolate PR triggers in remaining legacy M5.3/M6/M7/M8/M9/M10 workflows; implement the allowlisted pack loader, report exporter, localhost portal, and comprehensive tests; run exact-head Energy Edge Software CI; open Draft PR only after green CI. This checkpoint is implementation-in-progress, not a completed release or customer deployment.
+> - Boundaries: offline local-file replay only; no network WITSML, live rig, PLC/DCS/SCADA, fieldbus, actuator, write-back, hardware deployment, customer traction, revenue or patent-pending claim. PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified.
+>
+> **Status: SOFTWARE-ONLY README / ARCHIVAL CLASSIFICATION / RULE-PACK REGISTRY FOUNDATION AND THREE STARTER MANIFESTS COMMITTED ON FEATURE BRANCH. PORTAL / REPORT / TEST / LEGACY-WORKFLOW ISOLATION / DRAFT PR VALIDATION PENDING.**

@@ -1,0 +1,64 @@
+{
+  "schema_version": "egs.energy.rule-pack.v1",
+  "pack_id": "permian-continuity-sensor-health",
+  "name": "Permian Continuity & Sensor Health",
+  "version": "1.0.0",
+  "description": "Offline starter checks for packet-sequence continuity, sensor freeze, and in-envelope signal jitter. Thresholds require engineering review before use on a specific rig.",
+  "engine_compatibility": {
+    "min_version": "0.1.0",
+    "max_version": "0.9.9"
+  },
+  "author": {
+    "name": "EGS Energy Edge",
+    "organization": "EGS, Inc."
+  },
+  "publisher": {
+    "name": "EGS Energy Edge",
+    "organization": "EGS, Inc."
+  },
+  "created_utc": "2026-12-31T00:00:00Z",
+  "units": {
+    "hookload": "kN",
+    "rotary_rpm": "rpm",
+    "standpipe_pressure": "MPa"
+  },
+  "rules": {
+    "anomaly_policies": {
+      "hookload": {
+        "freeze_epsilon": 0.1,
+        "freeze_min_samples": 8
+      },
+      "standpipe_pressure": {
+        "jitter_min_direction_changes": 3,
+        "jitter_min_peak_to_peak": 2,
+        "jitter_min_step": 0.2,
+        "jitter_window": 8
+      }
+    },
+    "dysfunction_rules": [],
+    "envelopes": {
+      "hookload": {
+        "maximum": 500,
+        "minimum": 0
+      },
+      "rotary_rpm": {
+        "maximum": 250,
+        "minimum": 0
+      },
+      "standpipe_pressure": {
+        "maximum": 40,
+        "minimum": 0
+      }
+    },
+    "packet_continuity_policy": {
+      "expected_interval_seconds": 1,
+      "interval_tolerance_seconds": 0.25,
+      "max_missing_packets": 0,
+      "require_sequence": true,
+      "sequence_channel": "packet_sequence"
+    },
+    "sensor_drift_rules": []
+  },
+  "content_sha256": "94193a9b137bb67f16adfae9fa9c3b6cace2f8732f22b7f0a6f0f66f32b28e27",
+  "manifest_sha256": "37a6e369bd694433cead0626d402ed98e4033f92b8763f10652f5822d739dc16"
+}

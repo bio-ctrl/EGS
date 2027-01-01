@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from orcus.energy_rules import parse_rule_configuration
+from orcus.energy_shadow import ChannelAnomalyPolicy, ChannelEnvelope, PacketContinuityPolicy
 
 
 SCHEMA_VERSION = "egs.energy.rule-pack.v1"
@@ -39,7 +40,8 @@ _DEFINITION_KEYS = {
     "author", "publisher", "created_utc", "units", "rules",
 }
 _MANIFEST_KEYS = _DEFINITION_KEYS | {"schema_version", "content_sha256", "manifest_sha256"}
-_RULE_KEYS = {"dysfunction_rules", "sensor_drift_rules"}
+_RULE_KEYS_REQUIRED = {"dysfunction_rules", "sensor_drift_rules"}
+_RULE_KEYS_OPTIONAL = {"packet_continuity_policy", "anomaly_policies", "envelopes"}
 
 
 def _canonical_bytes(value: Any) -> bytes:
@@ -99,42 +101,54 @@ def _validate_attribution(value: Any, label: str) -> None:
 
 
 def _validate_rule_shape(rules: Any) -> None:
-    if not isinstance(rules, Mapping) or set(rules) != _RULE_KEYS:
-        raise ValueError("rules must contain exactly dysfunction_rules and sensor_drift_rules")
-    dysfunction = rules["dysfunction_rules"]
-    drift = rules["sensor_drift_rules"]
+    if not isinstance(rules, Mapping):
+        raise ValueError("rules must be an object")
+    unknown = set(rules) - (_RULE_KEYS_REQUIRED | _RULE_KEYS_OPTIONAL)
+    missing = _RULE_KEYS_REQUIRED - set(rules)
+    if unknown or missing:
+        raise ValueError(f"rule keys invalid; missing={sorted(missing)}, unsupported={sorted(unknown)}")
+    dysfunction, drift = rules["dysfunction_rules"], rules["sensor_drift_rules"]
     if not isinstance(dysfunction, list) or not isinstance(drift, list):
-        raise ValueError("rule collections must be arrays")
-    if not dysfunction and not drift:
-        raise ValueError("rule pack must define at least one rule")
-
+        raise ValueError("dysfunction_rules and sensor_drift_rules must be arrays")
+    packet = rules.get("packet_continuity_policy")
+    anomaly, envelopes = rules.get("anomaly_policies", {}), rules.get("envelopes", {})
+    if packet is not None and not isinstance(packet, Mapping):
+        raise ValueError("packet_continuity_policy must be an object")
+    if not isinstance(anomaly, Mapping) or not isinstance(envelopes, Mapping):
+        raise ValueError("anomaly_policies and envelopes must be objects")
+    if not (dysfunction or drift or packet or anomaly or envelopes):
+        raise ValueError("rule pack must define at least one rule or policy")
     for index, rule in enumerate(dysfunction):
         if not isinstance(rule, Mapping):
             raise ValueError(f"dysfunction_rules[{index}] must be an object")
-        unknown = set(rule) - {"rule_id", "conditions", "min_consecutive_samples", "description"}
-        if unknown:
-            raise ValueError(f"dysfunction_rules[{index}] contains unsupported fields: {sorted(unknown)}")
+        if set(rule) - {"rule_id", "conditions", "min_consecutive_samples", "description"}:
+            raise ValueError(f"dysfunction_rules[{index}] contains unsupported fields")
         conditions = rule.get("conditions")
         if not isinstance(conditions, Mapping) or not conditions:
             raise ValueError(f"dysfunction_rules[{index}].conditions must be a non-empty object")
         for channel, bounds in conditions.items():
-            if not isinstance(bounds, Mapping):
-                raise ValueError(f"condition for {channel} must be an object")
-            if set(bounds) - {"min", "minimum", "max", "maximum"}:
+            if not isinstance(bounds, Mapping) or set(bounds) - {"min", "minimum", "max", "maximum"}:
                 raise ValueError(f"condition for {channel} contains unsupported threshold fields")
         if "description" in rule:
             _require_text(rule["description"], f"dysfunction_rules[{index}].description", maximum=400)
-
     for index, rule in enumerate(drift):
         if not isinstance(rule, Mapping):
             raise ValueError(f"sensor_drift_rules[{index}] must be an object")
-        unknown = set(rule) - {
-            "rule_id", "channel", "window_samples", "max_abs_slope_per_second", "unit_label",
-        }
-        if unknown:
-            raise ValueError(f"sensor_drift_rules[{index}] contains unsupported fields: {sorted(unknown)}")
+        if set(rule) - {"rule_id", "channel", "window_samples", "max_abs_slope_per_second", "unit_label"}:
+            raise ValueError(f"sensor_drift_rules[{index}] contains unsupported fields")
         _require_text(rule.get("unit_label"), f"sensor_drift_rules[{index}].unit_label", maximum=40)
-
+    if packet is not None:
+        try: PacketContinuityPolicy(**dict(packet))
+        except (TypeError, ValueError) as exc: raise ValueError(f"invalid packet continuity policy: {exc}") from exc
+    for channel, options in anomaly.items():
+        if not isinstance(options, Mapping): raise ValueError(f"anomaly policy for {channel} must be an object")
+        try: ChannelAnomalyPolicy(**dict(options))
+        except (TypeError, ValueError) as exc: raise ValueError(f"invalid anomaly policy for {channel}: {exc}") from exc
+    for channel, bounds in envelopes.items():
+        if not isinstance(bounds, Mapping) or set(bounds) != {"minimum", "maximum"}:
+            raise ValueError(f"envelope for {channel} must contain minimum and maximum")
+        try: ChannelEnvelope(float(bounds["minimum"]), float(bounds["maximum"]))
+        except (TypeError, ValueError) as exc: raise ValueError(f"invalid envelope for {channel}: {exc}") from exc
 
 def _validate_definition(definition: Mapping[str, Any]) -> None:
     unknown = set(definition) - _DEFINITION_KEYS
@@ -201,6 +215,13 @@ def _validate_definition(definition: Mapping[str, Any]) -> None:
             raise ValueError(
                 f"sensor drift unit_label for {rule.channel} must match declared unit {units[rule.channel]}"
             )
+
+    for channel in rules.get("anomaly_policies", {}):
+        if channel not in units:
+            raise ValueError(f"anomaly-policy channel {channel} has no canonical unit declaration")
+    for channel in rules.get("envelopes", {}):
+        if channel not in units:
+            raise ValueError(f"envelope channel {channel} has no canonical unit declaration")
 
 
 def build_rule_pack_manifest(definition: Mapping[str, Any]) -> dict[str, Any]:

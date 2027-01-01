@@ -106,7 +106,7 @@ def _validate_rule_shape(rules: Any) -> None:
     unknown = set(rules) - (_RULE_KEYS_REQUIRED | _RULE_KEYS_OPTIONAL)
     missing = _RULE_KEYS_REQUIRED - set(rules)
     if unknown or missing:
-        raise ValueError(f"rule keys invalid; missing={sorted(missing)}, unsupported={sorted(unknown)}")
+        raise ValueError("rules must contain exactly dysfunction_rules and sensor_drift_rules plus supported optional offline policies")
     dysfunction, drift = rules["dysfunction_rules"], rules["sensor_drift_rules"]
     if not isinstance(dysfunction, list) or not isinstance(drift, list):
         raise ValueError("dysfunction_rules and sensor_drift_rules must be arrays")

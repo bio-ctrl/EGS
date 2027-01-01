@@ -265,7 +265,18 @@ def verify_audit_exports(exports: Mapping[str, Any]) -> dict[str, Any]:
     for filename, key in names.items():
         value = exports.get(key)
         file_results[filename] = isinstance(value, str) and hashes.get(filename) == _sha256_bytes(value.encode("utf-8"))
-    receipt_valid = bool(manifest.get("receipt_internal_verified"))
+    receipt_valid = False
+    receipt_text = exports.get("receipt_json")
+    if isinstance(receipt_text, str):
+        try:
+            parsed_receipt = json.loads(receipt_text)
+            receipt_valid = (
+                isinstance(parsed_receipt, Mapping)
+                and _receipt_is_valid(parsed_receipt)
+                and parsed_receipt.get("receipt_sha256") == manifest.get("receipt_internal_sha256")
+            )
+        except (json.JSONDecodeError, TypeError, ValueError):
+            receipt_valid = False
     return {
         "valid": manifest_valid and all(file_results.values()) and receipt_valid,
         "manifest_valid": manifest_valid, "files_valid": file_results,

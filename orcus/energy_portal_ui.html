@@ -176,6 +176,14 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
 .module-row:last-child{border:0}
 .module-name{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:8px;font-weight:800;overflow-wrap:anywhere}
 .module-state{color:var(--green);font-size:7px;font-weight:800}
+
+.demo-launch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding:9px 10px;border:1px solid #e3e9f3;background:#f8faff}
+.demo-launch strong{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.07em}
+.demo-launch span{display:block;color:var(--muted);font-size:7px;margin-top:3px}
+.demo-button{flex:none;border:1px solid #d5e0f5;background:#fff;color:#173b80;padding:8px 10px;border-radius:3px;font-size:8px;font-weight:850}
+.demo-button:hover:not(:disabled){background:#edf3ff;border-color:#b9c9ec}
+.demo-button:disabled{opacity:.55;cursor:wait}
+
 .module-purpose{color:#5d6b80;font-size:7px}
 .arch-note{font-size:7px;color:var(--muted);margin-top:8px;line-height:1.5}
 .boundary{margin-top:10px;border:1px solid var(--line);background:#fff;padding:11px 13px;display:flex;justify-content:space-between;gap:18px;align-items:center;font-size:8px;color:#637087}
@@ -318,6 +326,10 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
         <select id="rule-pack" name="rule_pack" required><option value="">Loading locally bundled packs…</option></select>
         <button class="primary" id="run-button" type="submit" disabled>Run read-only audit <span>→</span></button>
       </form>
+      <div class="demo-launch">
+        <div><strong>Quick start · synthetic data</strong><span>Three Permian-style demo runs · clearly labelled synthetic evidence</span></div>
+        <button class="demo-button" id="demo-audit" type="button">Run Instant Demo Audit →</button>
+      </div>
       <div id="status" class="inline-status" role="status">Checking the local rule-pack registry…</div>
       <div id="downloads" class="audit-downloads" hidden></div>
       <div class="scope-mini">
@@ -920,6 +932,25 @@ dropZone.addEventListener("drop",event=>{
   const transfer=new DataTransfer();selectedUploads.forEach(file=>transfer.items.add(file));
   fileInput.files=transfer.files;renderSelectedFiles();
 });
+async function runInstantDemo() {
+  const button=$("demo-audit");
+  button.disabled=true;
+  button.textContent="Running synthetic demo…";
+  setStatus("Creating a clearly labelled SYNTHETIC_DEMO fleet audit. No customer or rig data is used.");
+  try{
+    const response=await fetch("/api/audit/demo",{method:"POST",headers:{"Accept":"application/json"}});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error || "Synthetic demo audit failed");
+    applyAudit(data);
+    setStatus("Synthetic demo complete. The report is marked SYNTHETIC_DEMO; these results are illustrative and are not field or customer evidence.","success");
+  }catch(error){
+    setStatus("Synthetic demo failed: "+error.message,"error");
+  }finally{
+    button.disabled=false;
+    button.textContent="Run Instant Demo Audit →";
+  }
+}
+$("demo-audit").addEventListener("click",runInstantDemo);
 form.addEventListener("submit",async event=>{
   event.preventDefault();
   if(!selectedUploads.length || !selector.value)return;

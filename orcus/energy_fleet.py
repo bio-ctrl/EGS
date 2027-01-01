@@ -313,6 +313,8 @@ class FleetIntelligenceStore:
                     if value > 10:
                         raise ValueError("drift_threshold_ratio must not exceed 10")
                     values[key] = value
+                elif key == "max_temperature_c":
+                    values[key] = _number(value, key)
                 else:
                     values[key] = _number(value, key, minimum=0)
             now = _iso_utc(_utc_now())

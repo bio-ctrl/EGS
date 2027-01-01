@@ -88,6 +88,10 @@ class EnergyPortalTests(unittest.TestCase):
             self.assertIn("SENTINET WORKSPACE", page)
             self.assertIn("Telemetry samples by well", page)
             self.assertIn("Market position &amp; competitive landscape", page)
+            self.assertIn("Recorded telemetry · adaptive channel view", page)
+            self.assertIn("Audit history", page)
+            self.assertIn("Local workspace settings", page)
+            self.assertIn("multiple required aria-label=", page)
         with self.request("/api/audits/latest") as response:
             self.assertIsNone(json.loads(response.read())["audit"])
         with self.request("/api/rule-packs") as response:

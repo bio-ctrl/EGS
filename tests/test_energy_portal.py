@@ -4,6 +4,7 @@ import json
 import threading
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 import urllib.error
 import urllib.request
@@ -193,7 +194,7 @@ class EnergyPortalTests(unittest.TestCase):
                     "event_id":"portal-event-001",
                     "site_id":"SITE-HTTP",
                     "node_id":"EDGE-01",
-                    "observed_utc":"2027-01-01T12:00:00Z",
+                    "observed_utc":datetime.now(timezone.utc).isoformat().replace("+00:00","Z"),
                     "health_status":"degraded",
                     "uptime_seconds":9000,
                     "metrics":{"power_kw":75.5,"energy_kwh":1200.0,"temperature_c":55.0},

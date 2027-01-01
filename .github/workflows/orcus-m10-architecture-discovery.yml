@@ -18,8 +18,13 @@ on:
     branches:
       - main
     paths:
-      - ".github/workflows/orcus-m10-architecture-discovery.yml"
-      - "orcus/**"
+      - "orcus/rtl/**"
+      - "orcus/rtl_runtime.py"
+      - "orcus/m10_*.py"
+      - "orcus/m11_*.py"
+      - "orcus/model_compiler.py"
+      - "orcus/orcus_v2_*.py"
+      - "orcus/transformer_*.py"
       - "formal/**"
       - "tests/test_m10*.py"
       - "tests/test_orcus_v2*.py"

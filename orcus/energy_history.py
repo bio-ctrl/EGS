@@ -70,7 +70,7 @@ class AuditHistoryStore:
         bundle = record["bundle"]
         if not isinstance(bundle, (bytes, bytearray)):
             raise TypeError("audit history bundle must be bytes")
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """
                 INSERT OR REPLACE INTO audit_history
@@ -93,7 +93,7 @@ class AuditHistoryStore:
     def list(self, limit: int = 50) -> list[dict[str, Any]]:
         if type(limit) is not int or not 1 <= limit <= 200:
             raise ValueError("history limit must be an integer from 1 through 200")
-        with self._connect() as connection:
+        with self._connection() as connection:
             rows = connection.execute(
                 """
                 SELECT audit_id, created_utc, source_label, rule_pack_name, summary_json
@@ -120,7 +120,7 @@ class AuditHistoryStore:
         return result
 
     def get(self, audit_id: str) -> dict[str, Any] | None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 """
                 SELECT audit_id, created_utc, source_label, rule_pack_name,
@@ -143,7 +143,7 @@ class AuditHistoryStore:
         }
 
     def latest(self) -> dict[str, Any] | None:
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 "SELECT audit_id FROM audit_history "
                 "ORDER BY created_utc DESC, audit_id DESC LIMIT 1"
@@ -151,6 +151,6 @@ class AuditHistoryStore:
         return self.get(row["audit_id"]) if row else None
 
     def clear(self) -> int:
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute("DELETE FROM audit_history")
             return int(cursor.rowcount)

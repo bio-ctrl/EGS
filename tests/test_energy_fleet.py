@@ -220,6 +220,10 @@ class FleetIntelligenceTests(unittest.TestCase):
             normalize_node_event(bad)
         with self.assertRaises(ValueError):
             self.store.set_policy({"site_id":"SITE-A","offline_after_seconds":1})
+        cold_site_policy = self.store.set_policy({
+            "site_id":"COLD-SITE","max_temperature_c":-25.0,
+        })
+        self.assertEqual(cold_site_policy["max_temperature_c"],-25.0)
         with self.assertRaises(ValueError):
             self.store.ingest([make_event("bad-health",health="unknown")])
 

@@ -7039,3 +7039,17 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No live rig, hardware deployment, customer traction, revenue, patent filing, or patent-pending status is claimed. PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified.
 >
 > **Status: LOCAL-FIRST ENERGY EDGE PRODUCT MODULES IMPLEMENTED ON ISOLATED FEATURE BRANCH; TESTS / EXACT-HEAD CI / DRAFT PR PENDING.**
+
+
+
+> **EGS-0247 — RULE-PACK / REPORT / PORTAL AUTOMATED TEST SUITES ADDED (2026-12-31 CT):**
+>
+> - Feature branch commit: `0f1511f9c09760a670dd18c2836b565dbc542add` (follows portal implementation commit `9cc069cfeedbc34912c6217b20b9aeb81eddaedb)).
+> - Added `tests/test_energy_builtin_rule_packs.py`: verifies all three built-in manifest hashes / metadata, continuity pack packet gap / duplicate / out-of-order / freeze / in-envelope jitter flags, multi-channel high-torque / low-ROP / WOB candidate, canonical envelope and rate-of-change flags, and fixed allowlist rejection of arbitrary pack IDs.
+> - Added `tests/test_energy_report.py`: receipt self-hash, fleet / well / rule finding content, self-contained/no-CDN HTML, HTML escaping, HTML/Markdown/JSON and integrity export hashing, tamper detection for modified HTML/receipt, and invalid receipt badge.
+> - Added `tests/test_energy_portal.py`: real loopback HTTP integration covering UI / pack listing, multipart CSV upload, selected-pack replay, report preview, receipt/integrity downloads, ZIP bundle contents, non-loopback bind rejection, Host/Origin rejection, and unsupported file extension rejection. Tests use only local loopback sockets and Python standard-library clients.
+> - Corrected rule-registry unknown-policy validation text to preserve existing negative-test contract while admitting only supported optional policy keys. Strengthened report verification to recompute the serialized receipt hash rather than trust only a copied manifest boolean.
+> - These test files are wired into the Energy Edge Software CI test discovery added in EGS-0243. **No tests have been executed at this checkpoint**; the new and existing suites require exact-head CI acceptance. Manifest and receipt values above remain expected test inputs, not yet confirmed CI receipts.
+> - Boundaries remain local recorded-file / synthetic replay only; no live rig / network WITSML / PLC / DCS / SCADA / actuator / write-back / hardware deployment / customer data / revenue / patent-pending claim. PR #50 untouched; NEM isolated; Ceres not accessed.
+>
+> **Status: NEW BUILT-IN RULE-PACK / REPORT / LOCAL HTTP INTEGRATION TESTS COMMITTED; EXACT-HEAD ENERGY EDGE CI AND ANY REQUIRED FIXES PENDING.**

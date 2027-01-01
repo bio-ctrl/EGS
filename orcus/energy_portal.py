@@ -25,6 +25,7 @@ from orcus.energy_batch import run_batch
 from orcus.energy_report import build_audit_exports
 from orcus.energy_benchmark import CHANNELS, ENERGY_CHANNELS, load_telemetry_with_metadata
 from orcus.energy_history import AuditHistoryStore
+from orcus.energy_fleet import FleetIntelligenceStore
 
 LOOPBACK_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
@@ -266,6 +267,7 @@ class EnergyPortalServer(ThreadingHTTPServer):
         self.audit_bundles: dict[str, dict[str, Any]] = {}
         self.audit_lock = threading.Lock()
         self.history_store = AuditHistoryStore(history_db) if history_db else None
+        self.fleet_store = FleetIntelligenceStore(history_db) if history_db else None
 
 
 class EnergyPortalHandler(BaseHTTPRequestHandler):
@@ -355,6 +357,40 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
         if path == "/":
             self._send(200, PORTAL_HTML.encode("utf-8"), "text/html; charset=utf-8")
             return
+        if path.startswith("/api/fleet"):
+            if self.server.fleet_store is None:
+                self._json(503, {"error": "Fleet event storage is disabled. Restart the local portal with --history-db."})
+                return
+            from urllib.parse import parse_qs
+            query = parse_qs(urlsplit(self.path).query)
+            site_id = query.get("site_id", [None])[0]
+            try:
+                if path == "/api/fleet":
+                    self._json(200, self.server.fleet_store.snapshot(site_id=site_id))
+                    return
+                if path == "/api/fleet/alerts":
+                    status = query.get("status", ["ACTIVE"])[0].upper()
+                    self._json(200, {
+                        "items": self.server.fleet_store.list_alerts(site_id=site_id,status=status),
+                    })
+                    return
+                if path == "/api/fleet/policies":
+                    self._json(200, {"items": self.server.fleet_store.list_policies(site_id=site_id)})
+                    return
+                node_match = re.fullmatch(r"/api/fleet/nodes/([A-Za-z0-9_.:-]{1,80})", path)
+                if node_match:
+                    if not site_id:
+                        self._json(400, {"error": "site_id query parameter is required"})
+                        return
+                    detail = self.server.fleet_store.node_detail(site_id,node_match.group(1))
+                    if detail is None:
+                        self._json(404, {"error": "fleet node not found"})
+                    else:
+                        self._json(200, detail)
+                    return
+            except (OSError, ValueError, TypeError, KeyError) as exc:
+                self._json(400, {"error": str(exc)})
+                return
         if path == "/api/rule-packs":
             try:
                 self._json(200, {"rule_packs": list_builtin_rule_packs()})
@@ -365,6 +401,8 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
             self._json(200, {
                 "history_persistence": self.server.history_store is not None,
                 "history_mode": "LOCAL_DATABASE" if self.server.history_store else "SESSION_ONLY",
+                "fleet_event_ingestion": self.server.fleet_store is not None,
+                "fleet_event_persistence": "LOCAL_SQLITE" if self.server.fleet_store else "DISABLED",
                 "source_files_persisted": False,
                 "max_batch_files": MAX_BATCH_FILES,
                 "max_file_bytes": MAX_UPLOAD_BYTES,
@@ -485,11 +523,66 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
             fields[name] = (part.get_filename(), part.get_payload(decode=True) or b"")
         return fields
 
+    def _read_json_body(self, *, limit: int = 2 * 1024 * 1024) -> Any:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as exc:
+            raise ValueError("invalid Content-Length") from exc
+        if length <= 0 or length > limit:
+            raise ValueError(f"JSON request must be between 1 byte and {limit} bytes")
+        content_type = self.headers.get("Content-Type", "").split(";",1)[0].strip().lower()
+        if content_type != "application/json":
+            raise ValueError("request Content-Type must be application/json")
+        try:
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"invalid UTF-8 JSON body: {exc}") from exc
+
     def do_POST(self) -> None:
         if not self._host_allowed() or not self._origin_allowed():
             self._json(403, {"error": "request origin or Host is not allowed"})
             return
         request_path = urlsplit(self.path).path
+        if request_path.startswith("/api/fleet/"):
+            if self.server.fleet_store is None:
+                self._json(503, {"error": "Fleet event storage is disabled. Restart the local portal with --history-db."})
+                return
+            try:
+                body = self._read_json_body()
+                if request_path == "/api/fleet/ingest":
+                    if isinstance(body,list):
+                        events = body
+                    elif isinstance(body,dict) and isinstance(body.get("events"),list):
+                        events = body["events"]
+                    elif isinstance(body,dict):
+                        events = [body]
+                    else:
+                        raise ValueError("fleet ingest body must be an event object or an events array")
+                    result = self.server.fleet_store.ingest(events)
+                    self._json(202, result)
+                    return
+                if request_path == "/api/fleet/policies":
+                    result = self.server.fleet_store.set_policy(body)
+                    self._json(200, result)
+                    return
+                triage_match = re.fullmatch(
+                    r"/api/fleet/alerts/([a-f0-9]{32})/(acknowledge|resolve)", request_path
+                )
+                if triage_match:
+                    if not isinstance(body,dict):
+                        raise ValueError("alert triage body must be an object")
+                    result = self.server.fleet_store.triage_alert(
+                        triage_match.group(1),triage_match.group(2),
+                        actor=body.get("actor","local-operator"),note=body.get("note",""),
+                    )
+                    self._json(200,result)
+                    return
+                self._json(404, {"error":"not found"})
+            except KeyError as exc:
+                self._json(404, {"error":str(exc)})
+            except (OSError, ValueError, TypeError) as exc:
+                self._json(400, {"error":str(exc)})
+            return
         if request_path == "/api/history/clear":
             try:
                 with self.server.audit_lock:

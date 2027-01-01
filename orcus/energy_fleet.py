@@ -404,71 +404,72 @@ class FleetIntelligenceStore:
                          json.dumps(metrics,sort_keys=True),json.dumps(event["labels"],sort_keys=True)),
                     )
 
-                if event["health_status"] == "critical":
-                    codes_created += int(self._upsert_alert(
-                        db,site_id=site_id,node_id=node_id,code="DEVICE_HEALTH_CRITICAL",
-                        severity="CRITICAL",message="Node reported critical device health.",
-                        observed_utc=event["observed_utc"],
-                    ))
-                    self._resolve_code(db,site_id,node_id,"DEVICE_HEALTH_DEGRADED")
-                elif event["health_status"] == "degraded":
-                    codes_created += int(self._upsert_alert(
-                        db,site_id=site_id,node_id=node_id,code="DEVICE_HEALTH_DEGRADED",
-                        severity="WARNING",message="Node reported degraded device health.",
-                        observed_utc=event["observed_utc"],
-                    ))
-                    self._resolve_code(db,site_id,node_id,"DEVICE_HEALTH_CRITICAL")
-                else:
-                    self._resolve_code(db,site_id,node_id,"DEVICE_HEALTH_CRITICAL")
-                    self._resolve_code(db,site_id,node_id,"DEVICE_HEALTH_DEGRADED")
-
-                power = metrics.get("power_kw")
-                max_power = policy["max_power_kw"]
-                if power is not None and max_power is not None and power > max_power:
-                    codes_created += int(self._upsert_alert(
-                        db,site_id=site_id,node_id=node_id,code="POWER_LIMIT_BREACH",
-                        severity="WARNING",message="Reported node power exceeds its configured limit.",
-                        observed_utc=event["observed_utc"],value=power,threshold=max_power,
-                    ))
-                else:
-                    self._resolve_code(db,site_id,node_id,"POWER_LIMIT_BREACH")
-
-                temperature = metrics.get("temperature_c")
-                max_temperature = policy["max_temperature_c"]
-                if temperature is not None and max_temperature is not None and temperature > max_temperature:
-                    codes_created += int(self._upsert_alert(
-                        db,site_id=site_id,node_id=node_id,code="TEMPERATURE_LIMIT_BREACH",
-                        severity="CRITICAL",message="Reported node temperature exceeds its configured limit.",
-                        observed_utc=event["observed_utc"],value=temperature,threshold=max_temperature,
-                    ))
-                else:
-                    self._resolve_code(db,site_id,node_id,"TEMPERATURE_LIMIT_BREACH")
-
-                drift_ratio = policy["drift_threshold_ratio"]
-                if power is not None and drift_ratio is not None:
-                    baseline_rows = db.execute(
-                        """SELECT json_extract(metrics_json,'$.power_kw') AS power
-                           FROM fleet_events WHERE site_id=? AND node_id=? AND event_id<>?
-                           AND observed_utc<? AND json_type(metrics_json,'$.power_kw') IN ('integer','real')
-                           ORDER BY observed_utc DESC LIMIT ?""",
-                        (site_id,node_id,event["event_id"],event["observed_utc"],policy["drift_window"]),
-                    ).fetchall()
-                    baseline_values = [float(row["power"]) for row in baseline_rows if row["power"] is not None]
-                    minimum_samples = min(5, int(policy["drift_window"]))
-                    if len(baseline_values) >= minimum_samples:
-                        baseline = float(statistics.median(baseline_values))
-                        deviation = abs(power - baseline) / max(abs(baseline), 1e-9)
-                        if deviation >= drift_ratio:
-                            codes_created += int(self._upsert_alert(
-                                db,site_id=site_id,node_id=node_id,code="POWER_DRIFT_CANDIDATE",
-                                severity="WARNING",
-                                message="Power reading deviates from the configured rolling-median baseline.",
-                                observed_utc=event["observed_utc"],value=power,threshold=baseline,
-                            ))
-                        else:
-                            self._resolve_code(db,site_id,node_id,"POWER_DRIFT_CANDIDATE")
-
-                if is_latest and previous and event["uptime_seconds"] + 1 < float(previous["uptime_seconds"]):
+                if is_latest:
+                    if event["health_status"] == "critical":
+                        codes_created += int(self._upsert_alert(
+                            db,site_id=site_id,node_id=node_id,code="DEVICE_HEALTH_CRITICAL",
+                            severity="CRITICAL",message="Node reported critical device health.",
+                            observed_utc=event["observed_utc"],
+                        ))
+                        self._resolve_code(db,site_id,node_id,"DEVICE_HEALTH_DEGRADED")
+                    elif event["health_status"] == "degraded":
+                        codes_created += int(self._upsert_alert(
+                            db,site_id=site_id,node_id=node_id,code="DEVICE_HEALTH_DEGRADED",
+                            severity="WARNING",message="Node reported degraded device health.",
+                            observed_utc=event["observed_utc"],
+                        ))
+                        self._resolve_code(db,site_id,node_id,"DEVICE_HEALTH_CRITICAL")
+                    else:
+                        self._resolve_code(db,site_id,node_id,"DEVICE_HEALTH_CRITICAL")
+                        self._resolve_code(db,site_id,node_id,"DEVICE_HEALTH_DEGRADED")
+    
+                    power = metrics.get("power_kw")
+                    max_power = policy["max_power_kw"]
+                    if power is not None and max_power is not None and power > max_power:
+                        codes_created += int(self._upsert_alert(
+                            db,site_id=site_id,node_id=node_id,code="POWER_LIMIT_BREACH",
+                            severity="WARNING",message="Reported node power exceeds its configured limit.",
+                            observed_utc=event["observed_utc"],value=power,threshold=max_power,
+                        ))
+                    else:
+                        self._resolve_code(db,site_id,node_id,"POWER_LIMIT_BREACH")
+    
+                    temperature = metrics.get("temperature_c")
+                    max_temperature = policy["max_temperature_c"]
+                    if temperature is not None and max_temperature is not None and temperature > max_temperature:
+                        codes_created += int(self._upsert_alert(
+                            db,site_id=site_id,node_id=node_id,code="TEMPERATURE_LIMIT_BREACH",
+                            severity="CRITICAL",message="Reported node temperature exceeds its configured limit.",
+                            observed_utc=event["observed_utc"],value=temperature,threshold=max_temperature,
+                        ))
+                    else:
+                        self._resolve_code(db,site_id,node_id,"TEMPERATURE_LIMIT_BREACH")
+    
+                    drift_ratio = policy["drift_threshold_ratio"]
+                    if power is not None and drift_ratio is not None:
+                        baseline_rows = db.execute(
+                            """SELECT json_extract(metrics_json,'$.power_kw') AS power
+                               FROM fleet_events WHERE site_id=? AND node_id=? AND event_id<>?
+                               AND observed_utc<? AND json_type(metrics_json,'$.power_kw') IN ('integer','real')
+                               ORDER BY observed_utc DESC LIMIT ?""",
+                            (site_id,node_id,event["event_id"],event["observed_utc"],policy["drift_window"]),
+                        ).fetchall()
+                        baseline_values = [float(row["power"]) for row in baseline_rows if row["power"] is not None]
+                        minimum_samples = min(5, int(policy["drift_window"]))
+                        if len(baseline_values) >= minimum_samples:
+                            baseline = float(statistics.median(baseline_values))
+                            deviation = abs(power - baseline) / max(abs(baseline), 1e-9)
+                            if deviation >= drift_ratio:
+                                codes_created += int(self._upsert_alert(
+                                    db,site_id=site_id,node_id=node_id,code="POWER_DRIFT_CANDIDATE",
+                                    severity="WARNING",
+                                    message="Power reading deviates from the configured rolling-median baseline.",
+                                    observed_utc=event["observed_utc"],value=power,threshold=baseline,
+                                ))
+                            else:
+                                self._resolve_code(db,site_id,node_id,"POWER_DRIFT_CANDIDATE")
+    
+                    if is_latest and previous and event["uptime_seconds"] + 1 < float(previous["uptime_seconds"]):
                     codes_created += int(self._upsert_alert(
                         db,site_id=site_id,node_id=node_id,code="UPTIME_COUNTER_RESET",
                         severity="INFO",message="Node uptime counter decreased; a restart or counter reset may have occurred.",
@@ -567,9 +568,11 @@ class FleetIntelligenceStore:
             site["total_power_kw"] = round(site["total_power_kw"],3)
             site["total_energy_kwh"] = round(site["total_energy_kwh"],3)
             site["average_uptime_seconds"] = round(site["average_uptime_seconds"]/count,3) if count else 0
-        alerts = self.list_alerts(site_id=site_id,status="ACTIVE")
+        alerts = [item for item in self.list_alerts(site_id=site_id,status="ALL")
+                  if item["status"] in {"ACTIVE","ACKNOWLEDGED"}]
         for site in rollup_map.values():
-            site["active_alert_count"] = sum(1 for alert in alerts if alert["site_id"]==site["site_id"])
+            site["active_alert_count"] = sum(1 for alert in alerts if alert["site_id"]==site["site_id"] and alert["status"]=="ACTIVE")
+            site["acknowledged_alert_count"] = sum(1 for alert in alerts if alert["site_id"]==site["site_id"] and alert["status"]=="ACKNOWLEDGED")
         return {
             "generated_utc":_iso_utc(current),
             "mode":"LOCAL_SQLITE_NODE_INGEST",
@@ -577,7 +580,8 @@ class FleetIntelligenceStore:
             "node_count":len(nodes),
             "sites":sorted(rollup_map.values(),key=lambda item:item["site_id"]),
             "nodes":nodes,
-            "active_alert_count":len(alerts),
+            "active_alert_count":sum(1 for alert in alerts if alert["status"]=="ACTIVE"),
+            "open_alert_count":len(alerts),
             "alerts":alerts,
         }
 

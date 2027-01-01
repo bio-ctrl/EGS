@@ -159,6 +159,100 @@ class EnergyPortalTests(unittest.TestCase):
 
 
 
+
+    def test_local_fleet_ingest_rollup_node_detail_and_alert_triage(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            database = Path(temporary) / "sentinet.sqlite3"
+            server = create_server("127.0.0.1", 0, history_db=str(database))
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            base = f"http://127.0.0.1:{server.server_address[1]}"
+            try:
+                def request(path, *, payload=None, method="GET"):
+                    data = None if payload is None else json.dumps(payload).encode("utf-8")
+                    headers = {"Content-Type":"application/json"} if data is not None else {}
+                    req = urllib.request.Request(base+path,data=data,headers=headers,method=method)
+                    return urllib.request.urlopen(req,timeout=5)
+
+                with request("/api/settings") as response:
+                    settings=json.loads(response.read())
+                    self.assertTrue(settings["fleet_event_ingestion"])
+                    self.assertEqual(settings["fleet_event_persistence"],"LOCAL_SQLITE")
+                with request("/api/fleet") as response:
+                    self.assertEqual(json.loads(response.read())["node_count"],0)
+
+                with request("/api/fleet/policies",payload={
+                    "site_id":"SITE-HTTP","node_id":"*","offline_after_seconds":30,
+                    "max_power_kw":50,"max_temperature_c":80,
+                },method="POST") as response:
+                    policy=json.loads(response.read())
+                    self.assertEqual(policy["site_id"],"SITE-HTTP")
+
+                event={
+                    "schema_version":"egs.sentinet.node.v1",
+                    "event_id":"portal-event-001",
+                    "site_id":"SITE-HTTP",
+                    "node_id":"EDGE-01",
+                    "observed_utc":"2027-01-01T12:00:00Z",
+                    "health_status":"degraded",
+                    "uptime_seconds":9000,
+                    "metrics":{"power_kw":75.5,"energy_kwh":1200.0,"temperature_c":55.0},
+                }
+                with request("/api/fleet/ingest",payload={"events":[event]},method="POST") as response:
+                    ingest=json.loads(response.read())
+                    self.assertEqual(response.status,202)
+                    self.assertEqual(ingest["accepted"],1)
+                    self.assertEqual(ingest["duplicates"],0)
+                with request("/api/fleet/ingest",payload=event,method="POST") as response:
+                    duplicate=json.loads(response.read())
+                    self.assertEqual(duplicate["duplicates"],1)
+                with request("/api/fleet?site_id=SITE-HTTP") as response:
+                    snapshot=json.loads(response.read())
+                    self.assertEqual(snapshot["node_count"],1)
+                    site=snapshot["sites"][0]
+                    self.assertEqual(site["total_power_kw"],75.5)
+                    self.assertEqual(site["total_energy_kwh"],1200.0)
+                    self.assertEqual(site["degraded_count"],1)
+                with request("/api/fleet/nodes/EDGE-01?site_id=SITE-HTTP") as response:
+                    detail=json.loads(response.read())
+                    self.assertEqual(detail["node"]["node_id"],"EDGE-01")
+                    self.assertEqual(detail["events"][0]["metrics"]["power_kw"],75.5)
+
+                with request("/api/fleet/alerts") as response:
+                    alerts=json.loads(response.read())["items"]
+                    self.assertEqual({item["code"] for item in alerts},{
+                        "DEVICE_HEALTH_DEGRADED","POWER_LIMIT_BREACH"
+                    })
+                power_alert=next(item for item in alerts if item["code"]=="POWER_LIMIT_BREACH")
+                with request("/api/fleet/alerts/"+power_alert["alert_id"]+"/acknowledge",
+                             payload={"actor":"field-ops","note":"Reviewing local node"},method="POST") as response:
+                    self.assertEqual(json.loads(response.read())["status"],"ACKNOWLEDGED")
+                with request("/api/fleet?site_id=SITE-HTTP") as response:
+                    self.assertEqual(json.loads(response.read())["open_alert_count"],2)
+                with request("/api/fleet/alerts/"+power_alert["alert_id"]+"/resolve",
+                             payload={"actor":"field-ops","note":"Reviewed"},method="POST") as response:
+                    self.assertEqual(json.loads(response.read())["status"],"RESOLVED")
+
+                changed=dict(event)
+                changed["metrics"]={"power_kw":10.0,"energy_kwh":1200.0,"temperature_c":55.0}
+                with self.assertRaises(urllib.error.HTTPError) as context:
+                    request("/api/fleet/ingest",payload=changed,method="POST")
+                self.assertEqual(context.exception.code,400)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=2)
+
+    def test_fleet_api_requires_explicit_persistent_sqlite_mode(self):
+        with self.assertRaises(urllib.error.HTTPError) as context:
+            self.request("/api/fleet")
+        self.assertEqual(context.exception.code,503)
+        with self.assertRaises(urllib.error.HTTPError) as context:
+            self.request("/api/fleet/ingest",body=b'{"events":[]}',headers={
+                "Content-Type":"application/json",
+            },method="POST")
+        self.assertEqual(context.exception.code,503)
+
     def test_instant_demo_audit_is_labelled_synthetic_and_has_valid_receipt(self):
         with self.request("/api/audit/demo", method="POST") as response:
             demo = json.loads(response.read())

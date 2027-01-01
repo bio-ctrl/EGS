@@ -7135,3 +7135,25 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 untouched; NEM isolated; Ceres not accessed, inspected or modified.
 >
 > **Status: FINAL SYNCHRONIZED PR #83 HEAD GREEN — ENERGY EDGE 67/67 + INT4 3/3; ALL PURE-PYTHON ACCEPTANCE STEPS PASSED; PR #83 REMAINS DRAFT / UNMERGED FOR FOUNDER REVIEW.**
+
+
+
+> **EGS-0253 — PR #83 READY, STANDARD-MERGED INTO MAIN; REQUIRED PRODUCT FILES VERIFIED (2027-01-01 UTC / 2026-12-31 CT):**
+>
+> - PR #83 `Energy Edge: local-first oilfield audit portal, reports, and built-in rule packs` was marked **Ready for Review** (`draft=false`) and then successfully merged using GitHub's standard **merge commit** method. No squash, rebase, force-push, or history rewrite was used.
+> - Pull request: https://github.com/bio-ctrl/EGS/pull/83 — state **CLOSED / MERGED**; merged at `2027-01-01T01:54:48Z`.
+> - Merge commit SHA: `8f9d6b26caa67091c29eddd24d16ef9dc5db2764`. Verified this is the current `main` branch tip after merge.
+> - PR head merged: `56c802f58b892a39d60624b32a864831f76633bc`. Immediately before Ready/merge, verified PR head equaled feature branch tip, PR reported `mergeable=true` / `mergeable_state=clean`, and `main...feature` comparison showed `ahead_by=17`, `behind_by=0`, with merge-base equal to the current main SHA. The feature branch was synchronized with latest main through non-force two-parent merge commit `56c802f58b892a39d60624b32a864831f76633bc`, retaining the EGS-0252 ledger record.
+> - Exact synchronized-head Energy Edge Software CI: run `53072014641`, job `164341469336`, https://github.com/bio-ctrl/EGS/actions/runs/53072014641 — **completed / success** on exact PR head `56c802f58b892a39d60624b32a864831f76633bc`.
+> - Test results: **67/67 Energy Edge tests passed**, **3/3 INT4 fast-path tests passed**, **70/70 combined**. Every workflow step passed: compileall, Energy Edge unit/integration suite, three bundled manifest verifications, portal and fleet CLI smoke checks, INT4 fast-path tests, scalar-vs-optimized CPU microbenchmark, deterministic telemetry stress suite, and cleanup.
+> - Post-merge presence verification on `main` succeeded for all requested files:
+>   * `orcus/energy_portal.py` — present; blob `733dd7cdba1251d03615567a01cdc280a76afc14`.
+>   * `orcus/energy_report.py` — present; blob `5f2143e92ef6172fada01e69d6465ed3cdc44290`.
+>   * `rule_packs/permian_continuity_sensor_health.json` — present; blob `117dede675a5b376e8580f8ae43ee0570f740bcd`.
+>   * `rule_packs/drilling_dysfunction_screening.json` — present; blob `58ec7e566b4765891de1e0f907056a71fa67c48b`.
+>   * `rule_packs/standpipe_hookload_envelope.json` — present; blob `ac51ed70b07d7ca33609f5bb8e7f91c71a06fc2e`.
+> - Active product direction remains **EGS Energy Edge pure-Python software only**. Historical RTL / FPGA / board material remains preserved and classified as archived research; the active Energy Edge CI acceptance did not require Icarus, Yosys, Vivado, AWS HDK, or physical-board tooling.
+> - Evidence boundaries remain in force: local recorded-file / synthetic software replay only; no live-rig validation, network WITSML, PLC / DCS / SCADA, fieldbus, actuator, write-back, hardware deployment, customer traction, revenue, energy-savings, patent-filing or patent-pending claim. Starter thresholds are illustrative engineering-review templates. SHA-256 values are tamper-evident content integrity only, not publisher identity authentication.
+> - PR #50 untouched; NEM remains isolated; Ceres was not accessed, inspected or modified.
+>
+> **Status: PR #83 STANDARD-MERGED; MERGE SHA VERIFIED AS MAIN TIP; ALL FIVE REQUESTED PRODUCT FILES PRESENT ON MAIN; EXACT SYNCHRONIZED-HEAD CI GREEN AT 70/70.**

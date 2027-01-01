@@ -6958,3 +6958,17 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 untouched; NEM isolated; Ceres not accessed, inspected, or modified. Preserve the founder mottos and the long-term vision already recorded above.
 >
 > **Status: PR #82 MERGED INTO MAIN VIA STANDARD MERGE COMMIT `72658ae25c5f00556277d1ca95aa8a72ce58e990`; SYNCHRONIZED EXACT-HEAD ENERGY EDGE CI 58/58 AND BROAD EGS CI 335/335 PASSED. ENGINEERING SPRINTS THROUGH PR #82 CONSOLIDATED. NEXT MILESTONE: GATE 0 LEGAL & CORPORATE EXECUTION BEFORE ANY EXTERNAL OUTREACH, BILLING, OR OPERATOR DATA INTAKE.**
+
+
+> **EGS-0242 — ENERGY EDGE SOFTWARE-ONLY PRODUCT PIVOT; CLEAN FEATURE BRANCH CREATED (2026-12-31 CT):**
+>
+> - Strategic scope now active: **EGS Energy Edge only** — pure-Python oilfield drilling telemetry replay, fleet auditing, executive reporting, and offline rule-pack distribution. Cloud FPGA and physical development-board work is not part of this product roadmap.
+> - Created clean feature branch `feat/energy-edge-local-first-product-portal` directly from main SHA `5b19cbb2f028352bf659a683728ab0f165617e60` (the main tip after EGS-0241). No source files or Git history were altered by branch creation.
+> - Sprint acceptance target: archive/de-scope legacy RTL/FPGA from the active product surface while preserving every historical artifact; ship three offline canonical-unit rule packs, a zero-CDN HTML/Markdown audit report plus JSON/SHA-256 integrity outputs, and a localhost-only standard-library upload/audit portal; add tests and path-isolated software-only CI; open a Draft PR only after exact-head Energy Edge CI is green.
+> - Existing PR #82 remains merged and historical. PR #50 untouched; NEM isolated; Ceres not accessed, inspected, or modified.
+> - Safety / evidence scope: local recorded CSV, JSON, WITSML-style logData JSON, and bounded LAS 2.0/3.0 ASCII files only; no network WITSML, live rig, PLC/DCS/SCADA, fieldbus, actuator, control/write-back, customer-system or hardware deployment. Rule findings are engineering-review candidates, not diagnoses or operating recommendations. Canonical unit declarations are mandatory; automatic unit conversion is not inferred.
+> - SHA-256 manifests provide integrity/tamper detection only; they are not digital publisher signatures or real-world identity authentication.
+> - README and STATUS will identify `orcus/rtl/`, `boards/`, `formal/`, and `docs/ORCUS_AWS_F2*` / `docs/ORCUS_M11*` as **HISTORICAL / ARCHIVED RESEARCH**. No source deletion, history rewrite, or destructive archiving is authorized.
+> - Energy Edge CI must remain fast and pure Python with no Icarus, Yosys, Vivado, AWS HDK, or physical-board dependencies. Legacy hardware/research workflows must be path-isolated from Energy Edge pull requests; unrelated historical workflows and evidence are retained.
+>
+> **Status: SOFTWARE-ONLY PRODUCT SPRINT STARTED ON A CLEAN BRANCH FROM MAIN; BRANCH-CREATION RECEIPT LOGGED; IMPLEMENTATION / VALIDATION / DRAFT PR PENDING.**

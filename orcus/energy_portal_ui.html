@@ -1337,7 +1337,7 @@ async function saveFleetPolicy(event) {
   }catch(error){$("fleet-policy-status").textContent="Policy not saved: "+error.message;}
 }
 $("fleet-refresh").addEventListener("click",refreshFleet);
-$("fleet-site-filter").addEventListener("change",()=>lastFleetSnapshot&&renderFleetNodes(lastFleetSnapshot.nodes||[]));
+$("fleet-site-filter").addEventListener("change",refreshFleet);
 $("fleet-state-filter").addEventListener("change",()=>lastFleetSnapshot&&renderFleetNodes(lastFleetSnapshot.nodes||[]));
 $("fleet-search").addEventListener("input",()=>lastFleetSnapshot&&renderFleetNodes(lastFleetSnapshot.nodes||[]));
 $("fleet-policy-form").addEventListener("submit",saveFleetPolicy);

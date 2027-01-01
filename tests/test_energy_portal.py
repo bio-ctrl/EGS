@@ -97,6 +97,11 @@ class EnergyPortalTests(unittest.TestCase):
         with self.request("/api/rule-packs") as response:
             packs = json.loads(response.read())
             self.assertEqual(len(packs["rule_packs"]), 3)
+        with self.request("/api/settings") as response:
+            settings = json.loads(response.read())
+            self.assertFalse(settings["history_persistence"])
+            self.assertFalse(settings["source_files_persisted"])
+            self.assertEqual(settings["max_chart_points_per_audit"], 20000)
 
         boundary, body = self.multipart()
         with self.request("/api/audit", body=body, method="POST", headers={
@@ -186,6 +191,23 @@ class EnergyPortalTests(unittest.TestCase):
         self.assertEqual([point["value"] for point in series["points"]], [410.0, 411.0, 412.0])
 
 
+
+
+
+    def test_batch_rejects_duplicate_well_run_identity(self):
+        boundary, body = self.multipart_batch([
+            ("first.csv", CSV.encode("utf-8"), "WELL-A", "RUN-1"),
+            ("second.csv", CSV.encode("utf-8"), "WELL-A", "RUN-1"),
+        ])
+        request = urllib.request.Request(
+            self.base + "/api/audit", data=body, method="POST",
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+        )
+        with self.assertRaises(urllib.error.HTTPError) as caught:
+            urllib.request.urlopen(request, timeout=5)
+        self.assertEqual(caught.exception.code, 400)
+        payload = json.loads(caught.exception.read())
+        self.assertIn("duplicate well_id/run_id pair", payload["error"])
 
     def test_adaptive_chart_series_is_bounded_and_includes_endpoints(self):
         rows = ["timestamp,hookload,weight_on_bit,rotary_rpm,standpipe_pressure,torque,rate_of_penetration"]

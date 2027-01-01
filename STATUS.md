@@ -7065,3 +7065,16 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Boundaries remain unchanged: local recorded-file replay / synthetic test fixtures only; no live rig, network WITSML, PLC / SCADA, write-back, hardware, customer traction, revenue, or patent-pending claim. PR #50 untouched; NEM isolated; Ceres not accessed.
 >
 > **Status: SENSOR-HEALTH TEST NOW PROVIDES FULL POST-GAP WINDOWS FOR FREEZE / JITTER VALIDATION; EXACT-HEAD CI PENDING.**
+
+
+
+> **EGS-0249 — FIRST EXACT-HEAD ENERGY EDGE CI RUN FAILED ON STARTER MANIFEST CONTENT DIGESTS (2027-01-01 UTC):**
+>
+> - Draft PR #83 exact head: `04a4b38b627bca511101fe2a09344d4344e94ad4`.
+> - Energy Edge Software CI run `53070775453`, job `164337499167`: completed **failure**. Python compile step passed. Energy Edge unit / integration suite ran **67 tests**, ending **FAILED (6 errors)**.
+> - Four built-in rule-pack tests failed because stored `content_sha256` values did not match the actual canonical JSON digest of the committed rule / unit documents. The report and portal integration tests also errored while loading the same invalid starter packs. This is one shared manifest-receipt defect with dependent test failures, not evidence of separate portal/report source defects yet.
+> - Manifest verification step and subsequent portal CLI / fleet CLI / INT4 / stress steps were skipped because the earlier test step failed. No successful acceptance is claimed.
+> - Corrective action: recompute each committed manifest's content and full-manifest SHA-256 from the actual JSON using the registry's canonical serialization, update the stored hashes, and rerun the exact PR head. Additional failures, if any, will be diagnosed separately.
+> - PR #83 remains Draft / OPEN / UNMERGED. PR #50 untouched; NEM isolated; Ceres not accessed. No live rig, hardware deployment, customer traction, revenue, or patent-pending claim.
+>
+> **Status: FIRST EXACT-HEAD ENERGY EDGE RUN COMPILED BUT FAILED AT BUILT-IN MANIFEST HASH VALIDATION — 67 TESTS RUN, 6 ERRORS; FIX AND EXACT-HEAD RE-RUN REQUIRED.**

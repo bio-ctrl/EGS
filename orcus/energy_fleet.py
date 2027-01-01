@@ -518,12 +518,18 @@ class FleetIntelligenceStore:
                 last_seen = _parse_timestamp(row["last_seen_utc"])
                 age = max(0.0,(now.astimezone(timezone.utc)-last_seen).total_seconds())
                 if age > float(policy["offline_after_seconds"]):
-                    self._upsert_alert(
-                        db,site_id=row["site_id"],node_id=row["node_id"],
-                        code="NODE_OFFLINE",severity="CRITICAL",
-                        message="No node event received within the configured offline window.",
-                        observed_utc=now_utc,value=age,threshold=float(policy["offline_after_seconds"]),
-                    )
+                    active_key = f'{row["site_id"]}:{row["node_id"]}:NODE_OFFLINE'
+                    existing = db.execute(
+                        "SELECT alert_id FROM fleet_alerts WHERE active_key=?",
+                        (active_key,),
+                    ).fetchone()
+                    if existing is None:
+                        self._upsert_alert(
+                            db,site_id=row["site_id"],node_id=row["node_id"],
+                            code="NODE_OFFLINE",severity="CRITICAL",
+                            message="No node event received within the configured offline window.",
+                            observed_utc=now_utc,value=age,threshold=float(policy["offline_after_seconds"]),
+                        )
 
     def _node_rows(self, now: datetime, site_id: str | None = None) -> list[dict[str, Any]]:
         self._refresh_offline_alerts(now)

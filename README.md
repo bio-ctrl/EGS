@@ -20,7 +20,7 @@ EGS Energy Edge / SENTINET is a local-first fleet intelligence workspace for rec
 - Site rollups from each node's latest accepted event: healthy / degraded / critical / offline counts, summed reported power, summed per-node cumulative energy meters, and average reported uptime.
 - Automated device-health, configured power / temperature threshold, configurable rolling-median power-drift, uptime-reset, and missed-heartbeat alerts; alerts support acknowledgement and resolution.
 - Fleet Command UI with five-second refresh, site / state / node filters, node event drill-down, alert triage and per-site / per-node alert policies. Metrics come only from events actually submitted to the local ingest API.
-- The SENTINET dashboard (`orcus/energy_portal_ui.html`) projects actual audit receipts into responsive samples-by-well and findings-by-category charts, with a source-linked competitive capability matrix and customer-entered value scenario. It does not invent integrity percentages, severity counts, customer ROI, or live telemetry.
+- The SENTINET dashboard (`orcus/energy_portal_ui.html`) projects actual audit receipts into responsive samples-by-well and findings-by-category charts, and displays node-fleet status only from events accepted by the local fleet API. It does not invent integrity percentages, severity counts, customer ROI, or field telemetry.
 
 ## Quick start
 

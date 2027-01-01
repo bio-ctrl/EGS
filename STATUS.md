@@ -7280,3 +7280,15 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No mainline merge, force-push, rebase, history rewrite, or public deployment. PR #84 remains open / draft / unmerged for review.
 >
 > **Status: SENTINET FLEET INTELLIGENCE IMPLEMENTED; ENERGY EDGE CI GREEN AT 96/96; BROAD EGS CI IN PROGRESS; PR #84 OPEN / DRAFT / UNMERGED.**
+
+
+> **EGS-0263 — SENTINET CLI BOOT TEST AND 97/97 ENERGY EDGE ACCEPTANCE VERIFIED (2027-01-01 UTC):**
+>
+> - Rechecked `main:STATUS.md` before this ledger update; main status blob SHA remains `0c4cb5ac71ec1f550f0e0550957f9c0f35983e83`. Existing EGS-0261 and the earlier EGS-0262 fleet implementation record are preserved. No mainline merge or unrelated project access occurred.
+> - Added an explicit subprocess integration test in `tests/test_energy_portal.py`: launches `python -m orcus.energy_portal --serve --host 127.0.0.1 --port <ephemeral> --history-db <temporary SQLite path>`, waits for the actual `/api/settings` HTTP response, verifies fleet ingestion is enabled, reads the empty `/api/fleet` snapshot, then terminates the process. This is a real local process and loopback HTTP test; it does not insert synthetic fleet telemetry.
+> - Exact source/test head: `b3f7caad24ed4d5e0e2708609346d595e65efb1b`. Exact-head Energy Edge Software CI run `53113549531`, job `164472601594` — **completed / success**. Energy Edge suite: **94 passed / 0 failed**; INT4 fast-path suite: **3 passed / 0 failed**; **97/97 combined**. The CLI subprocess boot test explicitly appears as `... ok` in the successful 94-test log. Python compilation, all rule-pack manifest checks, portal and fleet CLI smoke checks, INT4 microbenchmark and deterministic telemetry stress steps all passed.
+> - Broad repository workflow run `53113549546`, job `164472589895`, on the same head: toolchain setup, pinned AWS FPGA HDK checkout, Python compilation, AWS F2 Small Shell test step, and ORCUS local validation all report success. The final complete Python discovery step is still **in progress** at this checkpoint; no broad full-suite success is claimed.
+> - Current PR #84 branch remains open / draft / unmerged; no force-push, rebase, history rewrite, or mainline mutation. The submitted changes are confined to EGS Energy Edge / SENTINET product and its tests/docs/workflow paths. NEM remains isolated; Ceres was not accessed or modified; PR #50 untouched.
+> - Evidence boundary: the application has a real loopback node-event ingestion API and persistent local event store, but no external field device has submitted telemetry in this work. No remote field connection, live WITSML, PLC/DCS/SCADA, MQTT, OPC UA, actuator, write-back, customer deployment, measured savings, revenue, or production-performance claim is made. Fleet event fixtures remain test-only.
+>
+> **Status: SENTINET CLI STARTUP / HTTP BOOT TEST VERIFIED; ENERGY EDGE ACCEPTANCE GREEN AT 97/97; BROAD EGS LOCAL VALIDATION GREEN WITH COMPLETE PYTHON DISCOVERY STILL IN PROGRESS; PR #84 OPEN / DRAFT / UNMERGED.**

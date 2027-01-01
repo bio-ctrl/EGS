@@ -7233,3 +7233,16 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Project controls: NEM remains isolated; Ceres was not accessed, inspected, or modified; PR #50 remains untouched; no force-push, history rewrite, or unauthorized merge occurred.
 >
 > **Status: SENTINET FLEET / ADAPTIVE CHART / OPT-IN HISTORY WORKFLOWS IMPLEMENTED; EXACT-HEAD ENERGY EDGE CI GREEN AT 77/77; BROAD EGS CI STILL IN PROGRESS; PR #84 OPEN / DRAFT / UNMERGED.**
+
+
+> **EGS-0260 — SENTINET INSTANT DEMO AUDIT ADDED WITH SYNTHETIC EVIDENCE LABELLING (2026-12-31 CT / 2027-01-01 UTC):**
+>
+> - Objective: restore the screenshot's one-click quick-start workflow so a user can explore the full SENTINET dashboard immediately, without needing an oilfield file.
+> - Added the local POST endpoint `/api/audit/demo` and the UI control **Run Instant Demo Audit**. The endpoint generates three deterministic Permian-style CSV fixtures in a temporary directory (two wells / three runs), sends them through the existing bundled Permian continuity and sensor-health rule pack and the actual `run_batch` engine, then creates ordinary report, receipt, integrity manifest, chart series and ZIP outputs.
+> - Demo receipt evidence class is explicitly `SYNTHETIC_DEMO`; the canonical receipt SHA-256 is recomputed after setting the classification, and the self-contained report displays that class. The UI states that these are illustrative synthetic fixtures, not customer, operator, rig, field or performance evidence. Demo audit outputs can be retained only when local SQLite history has been explicitly enabled; demo source CSVs remain temporary.
+> - Extended portal integration tests to verify the demo has two wells / three runs / 72 samples, produces rule findings, exposes chart series, labels the report and receipt as synthetic, and has a valid canonical receipt self-hash.
+> - Exact-head Energy Edge Software CI: run `53078571163`, job `164362630707`, tested implementation/test head `d4a472dbd9a5ba98874cbbb90f46997210ab99f8` — **completed / success**. Energy Edge unit/integration suite: **75 passed / 0 failed**; INT4 fast-path suite: **3 passed / 0 failed**; **78/78 combined**. Compileall, bundled manifest checks, portal/fleet CLI smoke checks, deterministic INT4 microbenchmark and multi-regime telemetry stress all passed.
+> - The separate broad EGS CI run `53078571164` was still **in progress** at this ledger checkpoint in the ORCUS local-validation step; compile, pinned HDK checkout and AWS F2 Small Shell test step had passed. Do not count it as green until GitHub reports success.
+> - PR #84 remains OPEN / DRAFT / UNMERGED and mergeable. No mainline merge or deployment was performed. Recorded-file audit operation remains localhost-only and read-only; no live rig, WITSML store, PLC/DCS/SCADA, actuator, fieldbus or write-back interface was added. NEM remains isolated; Ceres was not accessed; PR #50 remains untouched.
+>
+> **Status: SENTINET INSTANT SYNTHETIC DEMO WIRED THROUGH THE REAL AUDIT ENGINE; ENERGY EDGE CI GREEN AT 78/78; BROAD EGS CI STILL IN PROGRESS; PR #84 OPEN / DRAFT / UNMERGED.**

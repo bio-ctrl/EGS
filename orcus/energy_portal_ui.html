@@ -236,6 +236,14 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
 @media(max-width:600px){.top-meta{gap:7px;font-size:8px}.top-title{font-size:9px}.loopback{display:none}.workspace,.lower{grid-template-columns:1fr}.competitive,.architecture{grid-column:auto}.report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}.chart-card{min-height:175px}.scope-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-meta{grid-template-columns:1fr 1fr}.meta-unit:last-child{grid-column:1/-1}.stat{padding:0 6px}.stat label{font-size:7px}.stat strong{font-size:17px}.proof{margin:5px 8px 5px 0;padding-right:8px}.roi-layout{grid-template-columns:1fr}.roi-result{border-left:0;border-top:1px solid var(--line);padding:10px 0 0}.footer{flex-wrap:wrap;padding:12px 14px}.footer span:last-child{width:100%}.buyer-table{font-size:7px}.module-list{grid-template-columns:1fr}}
 
 /* SENTINET fleet command workspace */
+.fleet-site-rollups{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:8px;padding:10px 10px 0}
+.fleet-site-card{border:1px solid var(--line);padding:9px 10px;background:#fbfcfe;min-width:0}
+.fleet-site-card h4{margin:0 0 7px;font-size:9px;letter-spacing:.08em}
+.fleet-site-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.fleet-site-stats span{display:block;color:#68758b;font-size:7px;text-transform:uppercase;font-weight:800}
+.fleet-site-stats strong{display:block;margin-top:2px;color:#192844;font-size:11px;font-variant-numeric:tabular-nums}
+.fleet-site-health{font-size:7px;color:#66738a;margin-top:7px}
+
 .fleet-panel{background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);margin:0 0 10px;min-width:0}
 .fleet-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line)}
 .fleet-kpi{padding:12px 15px;border-right:1px solid var(--line);min-width:0}
@@ -384,6 +392,7 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
     <div class="fleet-kpi"><label>Offline / critical</label><strong class="fleet-alert-number" id="fleet-problem">—</strong></div>
     <div class="fleet-kpi"><label>Active power</label><strong id="fleet-power">—</strong><small>kW · latest node readings</small></div>
   </div>
+  <div class="fleet-site-rollups" id="fleet-site-rollups"><div class="fleet-empty">Site rollups appear after node events are received.</div></div>
   <div class="fleet-toolbar">
     <label>Site<select id="fleet-site-filter"><option value="">All sites</option></select></label>
     <label>Node state<select id="fleet-state-filter"><option value="">All states</option><option value="healthy">Healthy</option><option value="degraded">Degraded</option><option value="critical">Critical</option><option value="offline">Offline</option></select></label>
@@ -1216,6 +1225,29 @@ function renderFleetSnapshot(data) {
     for(const id of siteIds){const option=document.createElement("option");option.value=id;option.textContent=id;siteSelect.appendChild(option);}
   }
   siteSelect.value=siteIds.includes(previous)?previous:"";
+  const siteHost=$("fleet-site-rollups");siteHost.replaceChildren();
+  if(!(data.sites||[]).length){
+    const empty=document.createElement("div");empty.className="fleet-empty";empty.textContent="No site rollups yet. Site totals are derived from the latest accepted event for each node.";siteHost.appendChild(empty);
+  }else{
+    for(const site of data.sites){
+      const card=document.createElement("article");card.className="fleet-site-card";
+      const title=document.createElement("h4");title.textContent=site.site_id;
+      const grid=document.createElement("div");grid.className="fleet-site-stats";
+      const items=[
+        ["Nodes",fmt(site.node_count)],
+        ["Active power",Number(site.total_power_kw).toLocaleString(undefined,{maximumFractionDigits:2})+" kW"],
+        ["Cumulative energy",Number(site.total_energy_kwh).toLocaleString(undefined,{maximumFractionDigits:2})+" kWh"],
+        ["Mean uptime",Math.round(site.average_uptime_seconds).toLocaleString()+" s"]
+      ];
+      for(const [label,value] of items){
+        const box=document.createElement("div"),l=document.createElement("span"),v=document.createElement("strong");
+        l.textContent=label;v.textContent=value;box.append(l,v);grid.appendChild(box);
+      }
+      const health=document.createElement("div");health.className="fleet-site-health";
+      health.textContent="Healthy "+site.healthy_count+" · Degraded "+site.degraded_count+" · Critical "+site.critical_count+" · Offline "+site.offline_count;
+      card.append(title,grid,health);siteHost.appendChild(card);
+    }
+  }
   renderFleetNodes(data.nodes||[]);
   renderFleetAlerts(data.alerts||[]);
 }

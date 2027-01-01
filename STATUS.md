@@ -7194,3 +7194,13 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - The separate broad `EGS CI` workflow was also triggered by the new HTML asset. It is a repository validation workflow only; no AWS instance, paid cloud resource, FPGA deployment, or live field activity was requested or invoked by this work.
 >
 > **Status: STALE UI ASSERTION CORRECTED; EXACT-HEAD ENERGY EDGE CI RE-RUN PENDING.**
+
+
+> **EGS-0257 — ZERO-FINDING FIXTURE EXPECTATION CORRECTED IN PORTAL INTEGRATION TEST (2026-12-31 CT / 2027-01-01 UTC):**
+>
+> - Follow-up exact-head Energy Edge Software CI run `53076706092` on PR #84, job `164356659585`: Python compile passed; 67 tests ran with one failure.
+> - The failure was an invalid test expectation (`finding_count > 0`) for the existing three-row valid telemetry fixture. The fixture legitimately emitted zero findings; the summary correctly returned zero. The production projection reconciles `finding_count` to the receipt flag counts.
+> - Replaced the positive-count assertion with exact reconciliation against `sum(summary.flag_counts.values())`. This explicitly accepts a valid zero-finding audit while still detecting mismatched summary counts.
+> - Test correction commit: `d5671142a5e87064b29326b70add5527245461a7`. Exact-head CI is pending; neither earlier failed run is counted as a pass.
+>
+> **Status: ZERO-FINDING TEST ASSUMPTION REMOVED; EXACT-HEAD CI RE-RUN PENDING.**

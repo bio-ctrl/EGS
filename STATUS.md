@@ -6916,3 +6916,14 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 untouched; NEM isolated; Ceres not accessed. No live-rig, hardware-deployment, customer-traction, revenue, or patent-pending claim.
 >
 > **Status: ORIGINAL PR #82 HEAD PASSED BOTH ENERGY EDGE AND BROAD EGS CI (58/58 TARGETED TESTS); CURRENT MAIN DIFFERS ONLY IN STATUS.md. SYNCHRONIZE AND REVALIDATE THE RESULTING EXACT HEAD BEFORE STANDARD MERGE.**
+
+
+> **EGS-0240 — PR #82 FIRST TWO-PARENT MAIN SYNCHRONIZATION COMMITTED (2026-12-31 CT):**
+>
+> - PR #82 branch `feat/energy-edge-fleet-benchmark-rule-packs` was synchronized with main using a non-force two-parent merge commit.
+> - First parent / latest main at merge: `4c6354e0e44fd4a19f809c235c1bb0b71fcddeff` (includes EGS-0239 pre-merge gate record); second parent / previous PR #82 head: `9df6db77684dffc73acae6e681689f510bf37771`.
+> - Synchronization merge commit: `e77e51d2c2bcf65414085fff4b99758040071826`. Branch ref update succeeded with expected-old-head guard; the feature tree retains the benchmark, rule-pack registry, tests, CI workflow and counsel packet, with `STATUS.md` taken from latest main.
+> - No force-push, rebase, squash, or history rewrite. The synchronization receipt is now being carried back into the PR branch along with this append-only ledger update before exact-head Energy Edge and broad EGS checks are accepted.
+> - PR #82 remains OPEN / DRAFT / UNMERGED. PR #50 untouched; NEM isolated; Ceres not accessed.
+>
+> **Status: FIRST NON-FORCE TWO-PARENT SYNC COMMITTED; NEXT INCLUDE THIS LEDGER RECEIPT IN THE FINAL PR HEAD AND RE-RUN BOTH CI GATES.**

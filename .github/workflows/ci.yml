@@ -31,6 +31,7 @@ on:
       - 'docs/ORCUS_M11*.md'
       - 'docs/HISTORICAL_ORCUS_HARDWARE_ARCHIVE.md'
       - 'orcus/energy_*.py'
+      - 'orcus/energy_portal_ui.html'
       - 'orcus/rule_pack_registry.py'
       - 'orcus/builtin_rule_packs.py'
       - 'rule_packs/**'

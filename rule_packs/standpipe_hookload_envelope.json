@@ -75,6 +75,6 @@
     },
     "sensor_drift_rules": []
   },
-  "content_sha256": "3e2732f2719e1915bb4b0e0ce7861775ad017c9a363daf24fff5bd3f27ca68cd",
-  "manifest_sha256": "b2ee426190e49e76fda41b96cace8a34403566204f01f0c9b3ddca9cb0ccc9a3"
+  "content_sha256": "c189cae99222e8175ac8f741e7904ec400a9d9690b82fbadcc4d9ccec0dcd88a",
+  "manifest_sha256": "44c633feb2deb9c4e0258a5241af92ef5885db60516fcbfb8ccb22caec11b163"
 }

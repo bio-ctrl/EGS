@@ -480,7 +480,7 @@ class FleetIntelligenceStore:
                             else:
                                 self._resolve_code(db,site_id,node_id,"POWER_DRIFT_CANDIDATE")
     
-                    if is_latest and previous and event["uptime_seconds"] + 1 < float(previous["uptime_seconds"]):
+                if is_latest and previous and event["uptime_seconds"] + 1 < float(previous["uptime_seconds"]):
                     codes_created += int(self._upsert_alert(
                         db,site_id=site_id,node_id=node_id,code="UPTIME_COUNTER_RESET",
                         severity="INFO",message="Node uptime counter decreased; a restart or counter reset may have occurred.",

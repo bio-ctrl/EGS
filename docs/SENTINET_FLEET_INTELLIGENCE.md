@@ -50,7 +50,7 @@ Additional metrics are retained as finite numeric readings. No unit conversion o
 
 The receiver accepts a single event object, an array of events, or an object with an events array at POST /api/fleet/ingest. A request contains at most 500 events. The request body is limited to 2 MiB.
 
-Repeated event_id with an identical normalized payload is an idempotent duplicate. Reusing an event ID with a different normalized payload returns a validation error. Event timestamps more than five minutes ahead of the receiver clock are rejected.
+Accepted event timestamps are normalized to UTC with millisecond precision before storage. Repeated event_id with an identical normalized payload is an idempotent duplicate. Reusing an event ID with a different normalized payload returns a validation error. Event timestamps more than five minutes ahead of the receiver clock are rejected.
 
 Out-of-order events remain in event history. Only the greatest observation timestamp updates the latest-node projection or clears alerts against that node's current state.
 

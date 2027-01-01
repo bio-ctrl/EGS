@@ -354,6 +354,10 @@ class FleetIntelligenceStore:
             raise ValueError("received_at must be timezone-aware")
         received_utc = _iso_utc(now_dt)
         normalized = [normalize_node_event(event) for event in events]
+        future_limit = now_dt.astimezone(timezone.utc).timestamp() + 300
+        for event in normalized:
+            if _parse_timestamp(event["observed_utc"]).timestamp() > future_limit:
+                raise ValueError("observed_utc is more than five minutes ahead of the local receiver clock")
         accepted = duplicates = alerts_created = 0
         event_results = []
 

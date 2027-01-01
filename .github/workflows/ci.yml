@@ -27,6 +27,16 @@ on:
       - 'tests/test_energy_scale.py'
       - 'tests/test_energy_packet_continuity.py'
       - 'tests/test_quantized_mlp_fast_path.py'
+      - 'docs/ORCUS_AWS_F2*.md'
+      - 'docs/ORCUS_M11*.md'
+      - 'docs/HISTORICAL_ORCUS_HARDWARE_ARCHIVE.md'
+      - 'orcus/energy_*.py'
+      - 'orcus/rule_pack_registry.py'
+      - 'orcus/builtin_rule_packs.py'
+      - 'rule_packs/**'
+      - 'benchmarks/energy_*.py'
+      - 'tests/test_energy*.py'
+      - '.github/workflows/orcus-m*.yml'
     types:
       - opened
       - synchronize

@@ -31,6 +31,7 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_REQUEST_BYTES = 50 * 1024 * 1024
 MAX_BATCH_FILES = 50
 MAX_CHART_POINTS = 600
+MAX_CHART_POINTS_PER_AUDIT = 20000
 ALLOWED_SUFFIXES = {".csv", ".json", ".las"}
 
 
@@ -64,7 +65,8 @@ def _safe_identifier(value: Any, field_name: str) -> str:
 
 
 def _make_series(path: Path, *, source_id: str, well_id: str,
-                 run_id: str, source_label: str) -> dict[str, Any]:
+                 run_id: str, source_label: str,
+                 max_points: int = MAX_CHART_POINTS) -> dict[str, Any]:
     """Build bounded channel charts from parsed input rows; never store source bytes."""
     _, rows, metadata = load_telemetry_with_metadata(path)
     channels = []
@@ -79,9 +81,9 @@ def _make_series(path: Path, *, source_id: str, well_id: str,
         if metadata.get("format") == "LAS":
             unit = str(metadata.get("curve_units", {}).get(channel) or "")
         indices = list(range(len(rows)))
-        if len(indices) > MAX_CHART_POINTS:
-            stride = (len(indices) - 1) / (MAX_CHART_POINTS - 1)
-            indices = sorted({round(index * stride) for index in range(MAX_CHART_POINTS)})
+        if len(indices) > max_points:
+            stride = (len(indices) - 1) / (max_points - 1)
+            indices = sorted({round(index * stride) for index in range(max_points)})
         points = []
         for index in indices:
             row = rows[index]
@@ -329,6 +331,7 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
                 "max_batch_files": MAX_BATCH_FILES,
                 "max_file_bytes": MAX_UPLOAD_BYTES,
                 "max_chart_points_per_run": MAX_CHART_POINTS,
+                "max_chart_points_per_audit": MAX_CHART_POINTS_PER_AUDIT,
             })
             return
         if path == "/api/audits/latest":
@@ -545,10 +548,18 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
                     json.dumps(batch_manifest, sort_keys=True), encoding="utf-8"
                 )
                 receipt = run_batch(manifest_path)
+                channel_count = len(CHANNELS + ENERGY_CHANNELS)
+                per_channel_budget = max(
+                    2, min(
+                        MAX_CHART_POINTS,
+                        MAX_CHART_POINTS_PER_AUDIT // max(1, len(prepared) * channel_count),
+                    )
+                )
                 series = [
                     _make_series(
                         data_path, source_id=f"run-{index + 1}",
                         well_id=well_id, run_id=run_id, source_label=source_label,
+                        max_points=per_channel_budget,
                     )
                     for index, (data_path, well_id, run_id, source_label)
                     in enumerate(prepared)

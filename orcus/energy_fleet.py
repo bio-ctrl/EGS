@@ -277,7 +277,8 @@ class FleetIntelligenceStore:
         if not isinstance(raw, Mapping):
             raise ValueError("fleet policy must be an object")
         site_id = _identifier(raw.get("site_id"), "site_id")
-        node_id = _identifier(raw.get("node_id", "*"), "node_id")
+        raw_node_id = raw.get("node_id", "*")
+        node_id = "*" if raw_node_id == "*" else _identifier(raw_node_id, "node_id")
         defaults = {
             "offline_after_seconds": DEFAULT_OFFLINE_AFTER_SECONDS,
             "max_power_kw": None,

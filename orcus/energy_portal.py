@@ -27,80 +27,70 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 ALLOWED_SUFFIXES = {".csv", ".json", ".las"}
 
 
-PORTAL_HTML = r"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'none'">
-<title>EGS Energy Edge · Local Audit</title>
-<style>
-:root{color-scheme:light;--ink:#17243a;--muted:#65758d;--line:#dce4ed;--paper:#f3f6fa;--blue:#174e78}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1040px;margin:32px auto;padding:0 18px}header{background:var(--ink);color:white;padding:26px;border-radius:15px}
-h1{font-size:28px;margin:0 0 8px}header p{color:#d9e3ef;margin:0}section{background:white;border:1px solid var(--line);padding:20px;border-radius:13px;margin:16px 0}
-label{display:block;font-weight:650;margin:12px 0 5px}input[type=file],select{width:100%;padding:11px;border:1px solid var(--line);border-radius:8px;background:white;font:inherit}
-button{border:0;border-radius:8px;padding:11px 16px;background:var(--blue);color:white;font:inherit;font-weight:700;cursor:pointer;margin-top:17px}
-button:disabled{opacity:.55;cursor:wait}.muted{color:var(--muted);font-size:13px}.downloads{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0}
-a{color:var(--blue);font-weight:650}iframe{width:100%;height:620px;border:1px solid var(--line);border-radius:9px;background:white}
-#status{padding:10px 12px;border-radius:8px;background:#edf3f8;margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:600px){main{margin:14px auto;padding:0 10px}section{padding:15px}}
-</style></head><body><main>
-<header><p>EGS ENERGY EDGE · LOCAL-FIRST AUDIT</p><h1>Drilling Telemetry & Fleet Audit</h1>
-<p>Run a read-only audit of a local CSV, JSON, WITSML logData, or LAS file. Processing stays in this local process.</p></header>
-<section><h2>Start an offline audit</h2>
-<form id="audit-form"><label for="telemetry">Recorded telemetry file</label>
-<input id="telemetry" name="file" type="file" accept=".csv,.json,.las" required>
-<p class="muted">CSV, JSON, WITSML-style logData JSON, LAS 2.0 / 3.0 ASCII. Maximum upload: 10 MB.</p>
-<label for="rule-pack">Built-in rule pack</label><select id="rule-pack" name="rule_pack" required><option>Loading local packs…</option></select>
-<button id="run-button" type="submit">Run read-only audit</button></form>
-<div id="status" role="status">Portal ready. No file is sent anywhere until you select it and start an audit.</div>
-<div id="downloads" class="downloads" hidden></div></section>
-<section><h2>Executive report preview</h2><p class="muted">Self-contained HTML with no external CDNs, scripts, fonts or stylesheets.</p>
-<iframe id="report-frame" title="Executive audit report preview" sandbox=""></iframe></section>
-<section><strong>Operating boundary</strong><p class="muted">This portal binds only to 127.0.0.1. It has no outbound network client, WITSML connection, PLC, DCS, SCADA, fieldbus, actuator or write-back function. Findings are candidates for qualified engineer review, not diagnoses or operating instructions. SHA-256 shows content integrity; it does not authenticate publisher identity.</p></section>
-</main><script>
-const form=document.getElementById("audit-form");
-const selector=document.getElementById("rule-pack");
-const status=document.getElementById("status");
-const button=document.getElementById("run-button");
-const downloads=document.getElementById("downloads");
-const frame=document.getElementById("report-frame");
-function addLink(label,url){
- const a=document.createElement("a");a.href=url;a.textContent=label;a.rel="noopener";a.download="";
- downloads.appendChild(a);
-}
-fetch("/api/rule-packs").then(response=>{
- if(!response.ok)throw new Error("Could not load the local rule-pack list");
- return response.json();
-}).then(data=>{
- selector.replaceChildren();
- for(const pack of data.rule_packs){
-  const option=document.createElement("option");
-  option.value=pack.pack_id;option.textContent=pack.name+" · v"+pack.version;
-  selector.appendChild(option);
- }
-}).catch(error=>{status.textContent=error.message;});
-form.addEventListener("submit",async event=>{
- event.preventDefault();
- const file=document.getElementById("telemetry").files[0];
- if(!file)return;
- button.disabled=true;downloads.replaceChildren();downloads.hidden=true;
- status.textContent="Auditing the selected local file…";
- try{
-  const response=await fetch("/api/audit",{method:"POST",body:new FormData(form)});
-  const data=await response.json();
-  if(!response.ok)throw new Error(data.error||"Audit failed");
-  frame.src=data.preview_url;
-  addLink("JSON receipt",data.downloads.receipt);
-  addLink("HTML report",data.downloads.html);
-  addLink("Markdown report",data.downloads.markdown);
-  addLink("SHA-256 manifest",data.downloads.integrity);
-  addLink("Complete integrity bundle (.zip)",data.downloads.bundle);
-  downloads.hidden=false;
-  status.textContent="Audit complete.\nReceipt SHA-256: "+data.receipt_sha256+
-   "\nRule-pack manifest SHA-256: "+data.rule_pack_manifest_sha256;
- }catch(error){status.textContent="Audit failed: "+error.message;}
- finally{button.disabled=false;}
-});
-</script></body></html>"""
+PORTAL_HTML = (Path(__file__).with_name("energy_portal_ui.html")).read_text(encoding="utf-8")
+
+def _audit_summary(receipt: dict[str, Any]) -> dict[str, Any]:
+    """Return a compact dashboard projection derived only from the audit receipt."""
+    fleet = receipt.get("fleet", {})
+    raw_counts = fleet.get("flag_counts", {})
+    counts = {
+        str(code): int(count)
+        for code, count in raw_counts.items()
+        if isinstance(count, int) and count >= 0
+    }
+    continuity = {
+        "INVALID_TIMESTAMP", "OUT_OF_ORDER", "DUPLICATE_TIMESTAMP",
+        "PACKET_TIME_GAP", "TELEMETRY_INTERVAL_DEVIATION",
+        "PACKET_SEQUENCE_MISSING", "PACKET_SEQUENCE_INVALID",
+        "DROPPED_PACKETS", "DUPLICATE_PACKET_SEQUENCE",
+        "OUT_OF_ORDER_PACKET_SEQUENCE",
+    }
+    anomaly = {
+        "OUTSIDE_CONFIGURED_ENVELOPE", "IN_ENVELOPE_JITTER", "SENSOR_FREEZE",
+        "RATE_OF_CHANGE_EXCEEDED", "DRILLING_DYSFUNCTION_CANDIDATE",
+        "SENSOR_DRIFT_CANDIDATE",
+    }
+    advisory = {
+        "GRID_PRICE_SPIKE", "GRID_LOAD_SPIKE", "COMPUTE_THROTTLE_ADVISORY",
+        "POWER_FAILOVER_ADVISORY", "POWER_SUPPLY_AT_RISK",
+    }
+    totals = {
+        "Continuity": sum(value for code, value in counts.items() if code in continuity),
+        "Anomaly / rule": sum(value for code, value in counts.items() if code in anomaly),
+        "Energy advisory": sum(value for code, value in counts.items() if code in advisory),
+        "Data quality": sum(
+            value for code, value in counts.items()
+            if code not in continuity and code not in anomaly and code not in advisory
+        ),
+    }
+    wells = [
+        {
+            "well_id": str(well.get("well_id", "")),
+            "sample_count": int(well.get("sample_count", 0)),
+            "run_count": int(well.get("run_count", 0)),
+            "finding_count": sum(
+                int(value) for value in well.get("flag_counts", {}).values()
+                if isinstance(value, int) and value >= 0
+            ),
+        }
+        for well in receipt.get("wells", [])
+    ]
+    return {
+        "well_count": int(fleet.get("well_count", 0)),
+        "run_count": int(fleet.get("run_count", 0)),
+        "sample_count": int(fleet.get("sample_count", 0)),
+        "finding_count": sum(counts.values()),
+        "flag_counts": counts,
+        "finding_categories": [
+            {"label": label, "count": count}
+            for label, count in totals.items()
+        ],
+        "wells": wells,
+        "receipt_sha256": str(receipt.get("receipt_sha256", "")),
+        "evidence_class": str(receipt.get("evidence_class", "UNSPECIFIED")),
+        "mode": str(receipt.get("mode", "UNSPECIFIED")),
+    }
+
 
 
 class EnergyPortalServer(ThreadingHTTPServer):
@@ -186,6 +176,31 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
                 self._json(200, {"rule_packs": list_builtin_rule_packs()})
             except (OSError, ValueError, TypeError) as exc:
                 self._json(500, {"error": str(exc)})
+            return
+        if path == "/api/audits/latest":
+            with self.server.audit_lock:
+                latest_id = next(reversed(self.server.audit_bundles), None)
+                saved = self.server.audit_bundles.get(latest_id) if latest_id else None
+            if saved is None:
+                self._json(200, {"audit": None})
+                return
+            root_url = f"http://127.0.0.1:{self.server.server_address[1]}"
+            self._json(200, {
+                "audit": {
+                    "audit_id": latest_id,
+                    "summary": saved["summary"],
+                    "receipt_sha256": saved["summary"]["receipt_sha256"],
+                    "rule_pack_name": saved["rule_pack_name"],
+                    "preview_url": root_url + f"/preview/{latest_id}",
+                    "downloads": {
+                        "receipt": f"/download/{latest_id}/receipt",
+                        "html": f"/download/{latest_id}/html",
+                        "markdown": f"/download/{latest_id}/markdown",
+                        "integrity": f"/download/{latest_id}/integrity",
+                        "bundle": f"/download/{latest_id}/bundle.zip",
+                    },
+                }
+            })
             return
         preview = re.fullmatch(r"/preview/([a-f0-9]{16})", path)
         if preview:
@@ -292,6 +307,8 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
             with self.server.audit_lock:
                 self.server.audit_bundles[audit_id] = {
                     "exports": exports, "bundle": archive_buffer.getvalue(),
+                    "summary": _audit_summary(receipt),
+                    "rule_pack_name": f"{pack.get('name', pack_id)} · v{pack.get('version', '')}",
                 }
                 while len(self.server.audit_bundles) > 10:
                     oldest = next(iter(self.server.audit_bundles))
@@ -301,6 +318,8 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
                 "audit_id": audit_id,
                 "receipt_sha256": receipt.get("receipt_sha256", ""),
                 "rule_pack_manifest_sha256": pack.get("manifest_sha256", ""),
+                "summary": _audit_summary(receipt),
+                "rule_pack_name": f"{pack.get('name', pack_id)} · v{pack.get('version', '')}",
                 "preview_url": root_url + f"/preview/{audit_id}",
                 "downloads": {
                     "receipt": f"/download/{audit_id}/receipt",

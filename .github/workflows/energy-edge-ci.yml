@@ -20,6 +20,7 @@ on:
       - 'orcus/builtin_rule_packs.py'
       - 'orcus/energy_report.py'
       - 'orcus/energy_portal.py'
+      - 'orcus/energy_portal_ui.html'
       - 'orcus/energy_fleet.py'
       - 'rule_packs/**'
       - 'benchmarks/energy_fleet_benchmark.py'

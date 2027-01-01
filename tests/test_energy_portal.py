@@ -55,7 +55,7 @@ class EnergyPortalTests(unittest.TestCase):
         with self.request("/") as response:
             page = response.read().decode("utf-8")
             self.assertEqual(response.status, 200)
-            self.assertIn("Drilling Telemetry", page)
+            self.assertIn("drilling data", page)
             self.assertIn("127.0.0.1", page)
             self.assertIn("SENTINET WORKSPACE", page)
             self.assertIn("Telemetry samples by well", page)

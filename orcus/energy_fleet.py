@@ -436,28 +436,36 @@ class FleetIntelligenceStore:
     
                     power = metrics.get("power_kw")
                     max_power = policy["max_power_kw"]
-                    if power is not None and max_power is not None and power > max_power:
-                        codes_created += int(self._upsert_alert(
-                            db,site_id=site_id,node_id=node_id,code="POWER_LIMIT_BREACH",
-                            severity="WARNING",message="Reported node power exceeds its configured limit.",
-                            observed_utc=event["observed_utc"],value=power,threshold=max_power,
-                        ))
-                    else:
+                    if max_power is None:
                         self._resolve_code(db,site_id,node_id,"POWER_LIMIT_BREACH")
-    
+                    elif power is not None:
+                        if power > max_power:
+                            codes_created += int(self._upsert_alert(
+                                db,site_id=site_id,node_id=node_id,code="POWER_LIMIT_BREACH",
+                                severity="WARNING",message="Reported node power exceeds its configured limit.",
+                                observed_utc=event["observed_utc"],value=power,threshold=max_power,
+                            ))
+                        else:
+                            self._resolve_code(db,site_id,node_id,"POWER_LIMIT_BREACH")
+
                     temperature = metrics.get("temperature_c")
                     max_temperature = policy["max_temperature_c"]
-                    if temperature is not None and max_temperature is not None and temperature > max_temperature:
-                        codes_created += int(self._upsert_alert(
-                            db,site_id=site_id,node_id=node_id,code="TEMPERATURE_LIMIT_BREACH",
-                            severity="CRITICAL",message="Reported node temperature exceeds its configured limit.",
-                            observed_utc=event["observed_utc"],value=temperature,threshold=max_temperature,
-                        ))
-                    else:
+                    if max_temperature is None:
                         self._resolve_code(db,site_id,node_id,"TEMPERATURE_LIMIT_BREACH")
-    
+                    elif temperature is not None:
+                        if temperature > max_temperature:
+                            codes_created += int(self._upsert_alert(
+                                db,site_id=site_id,node_id=node_id,code="TEMPERATURE_LIMIT_BREACH",
+                                severity="CRITICAL",message="Reported node temperature exceeds its configured limit.",
+                                observed_utc=event["observed_utc"],value=temperature,threshold=max_temperature,
+                            ))
+                        else:
+                            self._resolve_code(db,site_id,node_id,"TEMPERATURE_LIMIT_BREACH")
+
                     drift_ratio = policy["drift_threshold_ratio"]
-                    if power is not None and drift_ratio is not None:
+                    if drift_ratio is None:
+                        self._resolve_code(db,site_id,node_id,"POWER_DRIFT_CANDIDATE")
+                    elif power is not None:
                         baseline_rows = db.execute(
                             """SELECT json_extract(metrics_json,'$.power_kw') AS power
                                FROM fleet_events WHERE site_id=? AND node_id=? AND event_id<>?

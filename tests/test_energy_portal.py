@@ -57,6 +57,11 @@ class EnergyPortalTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
             self.assertIn("Drilling Telemetry", page)
             self.assertIn("127.0.0.1", page)
+            self.assertIn("SENTINET WORKSPACE", page)
+            self.assertIn("Telemetry samples by well", page)
+            self.assertIn("MARKET POSITION &amp; COMPETITIVE LANDSCAPE", page)
+        with self.request("/api/audits/latest") as response:
+            self.assertIsNone(json.loads(response.read())["audit"])
         with self.request("/api/rule-packs") as response:
             packs = json.loads(response.read())
             self.assertEqual(len(packs["rule_packs"]), 3)
@@ -69,6 +74,15 @@ class EnergyPortalTests(unittest.TestCase):
             self.assertEqual(response.status, 200)
         self.assertEqual(len(result["receipt_sha256"]), 64)
         self.assertEqual(len(result["rule_pack_manifest_sha256"]), 64)
+        self.assertEqual(result["summary"]["sample_count"], 3)
+        self.assertEqual(result["summary"]["well_count"], 1)
+        self.assertEqual(result["summary"]["run_count"], 1)
+        self.assertGreater(result["summary"]["finding_count"], 0)
+        self.assertEqual(sum(x["count"] for x in result["summary"]["finding_categories"]), result["summary"]["finding_count"])
+        with self.request("/api/audits/latest") as response:
+            latest = json.loads(response.read())["audit"]
+            self.assertEqual(latest["audit_id"], result["audit_id"])
+            self.assertEqual(latest["summary"]["sample_count"], 3)
         with urllib.request.urlopen(result["preview_url"], timeout=5) as response:
             preview = response.read().decode("utf-8")
             self.assertIn("Executive Fleet Audit", preview)

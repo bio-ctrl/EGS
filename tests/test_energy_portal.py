@@ -288,7 +288,8 @@ class EnergyPortalTests(unittest.TestCase):
                 with urllib.request.urlopen(base + "/api/fleet", timeout=3) as fleet:
                     self.assertEqual(json.loads(fleet.read())["node_count"], 0)
             finally:
-                process.terminate()
+                if process.poll() is None:
+                    process.terminate()
                 try:
                     process.wait(timeout=5)
                 except subprocess.TimeoutExpired:

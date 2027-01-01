@@ -12,6 +12,7 @@ EGS Energy Edge is a local-first software product surface for recorded drilling 
 - Declarative JSON rule packs with explicit canonical channel units, engine compatibility, content SHA-256, and manifest SHA-256.
 - Self-contained HTML and Markdown executive audit reports, JSON receipts, and a downloadable integrity bundle.
 - A zero-third-party-dependency local browser portal using Python's standard-library HTTP server.
+- The SENTINET dashboard (`orcus/energy_portal_ui.html`) projects actual audit receipts into responsive samples-by-well and findings-by-category charts, with a source-linked competitive capability matrix and customer-entered value scenario. It does not invent integrity percentages, severity counts, customer ROI, or live telemetry.
 
 ## Quick start
 
@@ -71,6 +72,7 @@ orcus/rule_pack_registry.py     Offline JSON manifest validation and SHA-256 int
 orcus/builtin_rule_packs.py     Allowlisted bundled pack loader / policy adapter
 orcus/energy_report.py          HTML / Markdown / JSON / SHA-256 export bundle
 orcus/energy_portal.py          Localhost-only upload, audit, preview and downloads
+orcus/energy_portal_ui.html    SENTINET responsive local dashboard
 rule_packs/                     Built-in declarative rule-pack JSON manifests
 tests/test_energy*.py           Pure-Python Energy Edge test suites
 .github/workflows/energy-edge-ci.yml

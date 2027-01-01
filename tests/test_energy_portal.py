@@ -77,7 +77,7 @@ class EnergyPortalTests(unittest.TestCase):
         self.assertEqual(result["summary"]["sample_count"], 3)
         self.assertEqual(result["summary"]["well_count"], 1)
         self.assertEqual(result["summary"]["run_count"], 1)
-        self.assertGreater(result["summary"]["finding_count"], 0)
+        self.assertEqual(result["summary"]["finding_count"], sum(result["summary"]["flag_counts"].values()))
         self.assertEqual(sum(x["count"] for x in result["summary"]["finding_categories"]), result["summary"]["finding_count"])
         with self.request("/api/audits/latest") as response:
             latest = json.loads(response.read())["audit"]

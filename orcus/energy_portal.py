@@ -4,9 +4,11 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import math
 import re
 import threading
 import zipfile
+from datetime import datetime, timezone
 from email import policy as email_policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,14 +22,127 @@ from orcus.builtin_rule_packs import (
 )
 from orcus.energy_batch import run_batch
 from orcus.energy_report import build_audit_exports
+from orcus.energy_benchmark import CHANNELS, ENERGY_CHANNELS, load_telemetry_with_metadata
+from orcus.energy_history import AuditHistoryStore
 
 LOOPBACK_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_REQUEST_BYTES = 50 * 1024 * 1024
+MAX_BATCH_FILES = 50
+MAX_CHART_POINTS = 600
 ALLOWED_SUFFIXES = {".csv", ".json", ".las"}
 
 
 PORTAL_HTML = (Path(__file__).with_name("energy_portal_ui.html")).read_text(encoding="utf-8")
+
+CHANNEL_UNITS = {
+    "hookload": "kN", "weight_on_bit": "kN", "rotary_rpm": "rpm",
+    "standpipe_pressure": "MPa", "torque": "kN·m", "rate_of_penetration": "m/h",
+    "grid_price_usd_per_mwh": "USD/MWh", "grid_load_mw": "MW",
+    "site_power_demand_kw": "kW", "site_power_available_kw": "kW",
+    "backup_power_available_kw": "kW",
+}
+CHANNEL_LABELS = {
+    "hookload": "Hookload", "weight_on_bit": "Weight on bit",
+    "rotary_rpm": "Rotary speed", "standpipe_pressure": "Standpipe pressure",
+    "torque": "Torque", "rate_of_penetration": "Rate of penetration",
+    "grid_price_usd_per_mwh": "Grid price", "grid_load_mw": "Grid load",
+    "site_power_demand_kw": "Site power demand",
+    "site_power_available_kw": "Site power available",
+    "backup_power_available_kw": "Backup power available",
+}
+
+
+def _safe_identifier(value: Any, field_name: str) -> str:
+    text = str(value or "").strip()
+    if not text or len(text) > 80 or any(ord(char) < 32 for char in text):
+        raise ValueError(f"{field_name} must be 1-80 printable characters")
+    if "/" in text or "\\" in text or text in {".", ".."}:
+        raise ValueError(f"{field_name} must not contain a path")
+    return text
+
+
+def _make_series(path: Path, *, source_id: str, well_id: str,
+                 run_id: str, source_label: str) -> dict[str, Any]:
+    """Build bounded channel charts from parsed input rows; never store source bytes."""
+    _, rows, metadata = load_telemetry_with_metadata(path)
+    channels = []
+    for channel in CHANNELS + ENERGY_CHANNELS:
+        values = [row.get(channel) for row in rows]
+        if not any(
+            isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(float(value)) for value in values
+        ):
+            continue
+        unit = CHANNEL_UNITS.get(channel, "")
+        if metadata.get("format") == "LAS":
+            unit = str(metadata.get("curve_units", {}).get(channel) or "")
+        indices = list(range(len(rows)))
+        if len(indices) > MAX_CHART_POINTS:
+            stride = (len(indices) - 1) / (MAX_CHART_POINTS - 1)
+            indices = sorted({round(index * stride) for index in range(MAX_CHART_POINTS)})
+        points = []
+        for index in indices:
+            row = rows[index]
+            value = row.get(channel)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            number = float(value)
+            if not math.isfinite(number):
+                continue
+            points.append({
+                "sample": index + 1,
+                "timestamp": str(row.get("timestamp") or ""),
+                "index_value": row.get("index_value"),
+                "value": number,
+            })
+        if points:
+            channels.append({
+                "channel": channel,
+                "label": CHANNEL_LABELS.get(channel, channel.replace("_", " ").title()),
+                "unit": unit,
+                "point_count": len(points),
+                "points": points,
+            })
+    return {
+        "source_id": source_id, "well_id": well_id, "run_id": run_id,
+        "source_label": source_label, "format": str(metadata.get("format", "")),
+        "sample_count": len(rows), "channels": channels,
+    }
+
+
+def _series_sources(series: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{
+        "source_id": item["source_id"], "well_id": item["well_id"],
+        "run_id": item["run_id"], "source_label": item["source_label"],
+        "sample_count": item["sample_count"],
+        "channels": [
+            {"channel": channel["channel"], "label": channel["label"],
+             "unit": channel["unit"], "point_count": channel["point_count"]}
+            for channel in item["channels"]
+        ],
+    } for item in series]
+
+
+def _audit_public_record(audit_id: str, saved: dict[str, Any], port: int) -> dict[str, Any]:
+    return {
+        "audit_id": audit_id, "created_utc": saved.get("created_utc", ""),
+        "source_label": saved.get("source_label", ""),
+        "summary": saved["summary"],
+        "receipt_sha256": saved["summary"]["receipt_sha256"],
+        "rule_pack_name": saved["rule_pack_name"],
+        "series_sources": _series_sources(saved.get("series", [])),
+        "preview_url": f"http://127.0.0.1:{port}/preview/{audit_id}",
+        "downloads": {
+            "receipt": f"/download/{audit_id}/receipt",
+            "html": f"/download/{audit_id}/html",
+            "markdown": f"/download/{audit_id}/markdown",
+            "integrity": f"/download/{audit_id}/integrity",
+            "bundle": f"/download/{audit_id}/bundle.zip",
+        },
+    }
+
 
 def _audit_summary(receipt: dict[str, Any]) -> dict[str, Any]:
     """Return a compact dashboard projection derived only from the audit receipt."""
@@ -97,12 +212,13 @@ class EnergyPortalServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address: tuple[str, int], handler: type[BaseHTTPRequestHandler] | None = None):
+    def __init__(self, address: tuple[str, int], handler: type[BaseHTTPRequestHandler] | None = None, history_db: str | None = None):
         if address[0] != LOOPBACK_HOST:
             raise ValueError("Energy Edge portal may bind only to 127.0.0.1")
         super().__init__(address, handler or EnergyPortalHandler)
         self.audit_bundles: dict[str, dict[str, Any]] = {}
         self.audit_lock = threading.Lock()
+        self.history_store = AuditHistoryStore(history_db) if history_db else None
 
 
 class EnergyPortalHandler(BaseHTTPRequestHandler):
@@ -163,6 +279,27 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
         encoded = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode("utf-8")
         self._send(status, encoded, "application/json; charset=utf-8")
 
+    def _get_saved_audit(self, audit_id: str) -> dict[str, Any] | None:
+        with self.server.audit_lock:
+            saved = self.server.audit_bundles.get(audit_id)
+        if saved is not None:
+            return saved
+        if self.server.history_store is not None:
+            return self.server.history_store.get(audit_id)
+        return None
+
+    def _latest_saved_audit(self) -> tuple[str, dict[str, Any]] | None:
+        with self.server.audit_lock:
+            if self.server.audit_bundles:
+                audit_id = next(reversed(self.server.audit_bundles))
+                return audit_id, self.server.audit_bundles[audit_id]
+        if self.server.history_store is not None:
+            saved = self.server.history_store.latest()
+            if saved is not None:
+                return saved["audit_id"], saved
+        return None
+
+
     def do_GET(self) -> None:
         if not self._host_allowed():
             self._json(403, {"error": "Host header is not allowed"})
@@ -177,35 +314,73 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
             except (OSError, ValueError, TypeError) as exc:
                 self._json(500, {"error": str(exc)})
             return
-        if path == "/api/audits/latest":
-            with self.server.audit_lock:
-                latest_id = next(reversed(self.server.audit_bundles), None)
-                saved = self.server.audit_bundles.get(latest_id) if latest_id else None
-            if saved is None:
-                self._json(200, {"audit": None})
-                return
-            root_url = f"http://127.0.0.1:{self.server.server_address[1]}"
+        if path == "/api/settings":
             self._json(200, {
-                "audit": {
-                    "audit_id": latest_id,
-                    "summary": saved["summary"],
+                "history_persistence": self.server.history_store is not None,
+                "history_mode": "LOCAL_DATABASE" if self.server.history_store else "SESSION_ONLY",
+                "source_files_persisted": False,
+                "max_batch_files": MAX_BATCH_FILES,
+                "max_file_bytes": MAX_UPLOAD_BYTES,
+                "max_chart_points_per_run": MAX_CHART_POINTS,
+            })
+            return
+        if path == "/api/audits/latest":
+            latest = self._latest_saved_audit()
+            self._json(200, {"audit": None if latest is None else _audit_public_record(
+                latest[0], latest[1], self.server.server_address[1]
+            )})
+            return
+        if path == "/api/history":
+            if self.server.history_store is not None:
+                items = self.server.history_store.list(100)
+                mode = "LOCAL_DATABASE"
+            else:
+                with self.server.audit_lock:
+                    saved_items = list(self.server.audit_bundles.items())
+                items = [{
+                    "audit_id": audit_id, "created_utc": saved.get("created_utc", ""),
+                    "source_label": saved.get("source_label", ""),
+                    "rule_pack_name": saved.get("rule_pack_name", ""),
+                    "sample_count": saved["summary"]["sample_count"],
+                    "well_count": saved["summary"]["well_count"],
+                    "run_count": saved["summary"]["run_count"],
+                    "finding_count": saved["summary"]["finding_count"],
                     "receipt_sha256": saved["summary"]["receipt_sha256"],
-                    "rule_pack_name": saved["rule_pack_name"],
-                    "preview_url": root_url + f"/preview/{latest_id}",
-                    "downloads": {
-                        "receipt": f"/download/{latest_id}/receipt",
-                        "html": f"/download/{latest_id}/html",
-                        "markdown": f"/download/{latest_id}/markdown",
-                        "integrity": f"/download/{latest_id}/integrity",
-                        "bundle": f"/download/{latest_id}/bundle.zip",
-                    },
-                }
+                } for audit_id, saved in reversed(saved_items)]
+                mode = "SESSION_ONLY"
+            self._json(200, {"mode": mode, "items": items})
+            return
+        series_match = re.fullmatch(r"/api/audits/([a-f0-9]{16})/series", path)
+        if series_match:
+            saved = self._get_saved_audit(series_match.group(1))
+            if saved is None:
+                self._json(404, {"error": "audit not found"})
+                return
+            from urllib.parse import parse_qs
+            query = parse_qs(urlsplit(self.path).query)
+            source_id = query.get("source", [""])[0]
+            channel_id = query.get("channel", [""])[0]
+            selected = next((item for item in saved.get("series", [])
+                             if item.get("source_id") == source_id), None)
+            if selected is None:
+                self._json(404, {"error": "telemetry source not found"})
+                return
+            channel = next((item for item in selected.get("channels", [])
+                            if item.get("channel") == channel_id), None)
+            if channel is None:
+                self._json(404, {"error": "channel not available for this source"})
+                return
+            self._json(200, {
+                "well_id": selected["well_id"], "run_id": selected["run_id"],
+                "source_label": selected["source_label"], "format": selected["format"],
+                "channel": channel["channel"], "label": channel["label"],
+                "unit": channel["unit"], "sample_count": selected["sample_count"],
+                "point_count": channel["point_count"], "points": channel["points"],
             })
             return
         preview = re.fullmatch(r"/preview/([a-f0-9]{16})", path)
         if preview:
-            with self.server.audit_lock:
-                saved = self.server.audit_bundles.get(preview.group(1))
+            saved = self._get_saved_audit(preview.group(1))
             if saved is None:
                 self._json(404, {"error": "audit not found"})
                 return
@@ -214,8 +389,7 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
             return
         download = re.fullmatch(r"/download/([a-f0-9]{16})/(receipt|html|markdown|integrity|bundle\.zip)", path)
         if download:
-            with self.server.audit_lock:
-                saved = self.server.audit_bundles.get(download.group(1))
+            saved = self._get_saved_audit(download.group(1))
             if saved is None:
                 self._json(404, {"error": "audit not found"})
                 return
@@ -257,7 +431,22 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
         if not self._host_allowed() or not self._origin_allowed():
             self._json(403, {"error": "request origin or Host is not allowed"})
             return
-        if urlsplit(self.path).path != "/api/audit":
+        request_path = urlsplit(self.path).path
+        if request_path == "/api/history/clear":
+            try:
+                if self.server.history_store is not None:
+                    removed = self.server.history_store.clear()
+                    mode = "LOCAL_DATABASE"
+                else:
+                    with self.server.audit_lock:
+                        removed = len(self.server.audit_bundles)
+                        self.server.audit_bundles.clear()
+                    mode = "SESSION_ONLY"
+                self._json(200, {"cleared": removed, "mode": mode})
+            except (OSError, ValueError) as exc:
+                self._json(500, {"error": str(exc)})
+            return
+        if request_path != "/api/audit":
             self._json(404, {"error": "not found"})
             return
         try:
@@ -265,37 +454,86 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
         except ValueError:
             self._json(400, {"error": "invalid Content-Length"})
             return
-        if length <= 0 or length > MAX_UPLOAD_BYTES:
-            self._json(413, {"error": "request must be between 1 byte and 10 MB"})
+        if length <= 0 or length > MAX_REQUEST_BYTES:
+            self._json(413, {"error": "request must be between 1 byte and 50 MB"})
             return
         try:
-            content_type = self.headers.get("Content-Type", "")
-            fields = self._parse_multipart(content_type, self.rfile.read(length))
+            fields = self._parse_multipart(
+                self.headers.get("Content-Type", ""), self.rfile.read(length)
+            )
             pack_id = fields.get("rule_pack", (None, b""))[1].decode("utf-8").strip()
-            filename, uploaded = fields.get("file", (None, b""))
-            if not filename or not uploaded:
-                raise ValueError("one non-empty telemetry file is required")
-            safe_name = PurePosixPath(filename.replace("\\", "/")).name
-            suffix = Path(safe_name).suffix.lower()
-            if suffix not in ALLOWED_SUFFIXES:
-                raise ValueError("file extension must be .csv, .json, or .las")
-            if len(uploaded) > MAX_UPLOAD_BYTES:
-                raise ValueError("uploaded file exceeds the 10 MB limit")
+            raw_runs = fields.get("runs_json")
+            if raw_runs is None:
+                filename, uploaded = fields.get("file", (None, b""))
+                if not filename or not uploaded:
+                    raise ValueError("one or more non-empty telemetry files are required")
+                requested_runs = [{
+                    "file_field": "file", "well_id": "local-upload",
+                    "run_id": "single-file-audit",
+                }]
+            else:
+                requested_runs = json.loads(raw_runs[1].decode("utf-8"))
+                if not isinstance(requested_runs, list) or not requested_runs:
+                    raise ValueError("runs_json must be a non-empty array")
+            if len(requested_runs) > MAX_BATCH_FILES:
+                raise ValueError(f"batch is limited to {MAX_BATCH_FILES} files")
             pack = load_builtin_rule_pack(pack_id)
             batch_policy = rule_pack_to_batch_policy(pack)
+            prepared = []
+            seen_fields, seen_ids = set(), set()
+            total_bytes, source_labels = 0, []
             with TemporaryDirectory(prefix="egs-energy-edge-") as temporary:
                 root = Path(temporary)
-                data_path = root / ("telemetry" + suffix)
-                data_path.write_bytes(uploaded)
+                manifest_runs = []
+                for index, item in enumerate(requested_runs):
+                    if not isinstance(item, dict):
+                        raise ValueError("each batch item must be an object")
+                    field_name = str(item.get("file_field", ""))
+                    if field_name in seen_fields:
+                        raise ValueError("each uploaded file field must be unique")
+                    seen_fields.add(field_name)
+                    filename, uploaded = fields.get(field_name, (None, b""))
+                    if not filename or not uploaded:
+                        raise ValueError(f"missing uploaded file for batch item {index + 1}")
+                    if len(uploaded) > MAX_UPLOAD_BYTES:
+                        raise ValueError(f"{filename}: file exceeds the 10 MB per-file limit")
+                    total_bytes += len(uploaded)
+                    if total_bytes > MAX_REQUEST_BYTES:
+                        raise ValueError("combined uploads exceed the 50 MB request limit")
+                    safe_name = PurePosixPath(filename.replace("\\", "/")).name
+                    suffix = Path(safe_name).suffix.lower()
+                    if suffix not in ALLOWED_SUFFIXES:
+                        raise ValueError(f"{filename}: extension must be .csv, .json, or .las")
+                    well_id = _safe_identifier(item.get("well_id"), "well_id")
+                    run_id = _safe_identifier(item.get("run_id"), "run_id")
+                    identity = (well_id, run_id)
+                    if identity in seen_ids:
+                        raise ValueError(f"duplicate well_id/run_id pair: {well_id}/{run_id}")
+                    seen_ids.add(identity)
+                    data_path = root / f"telemetry_{index:03d}{suffix}"
+                    data_path.write_bytes(uploaded)
+                    manifest_runs.append({
+                        "well_id": well_id, "run_id": run_id, "path": data_path.name,
+                    })
+                    source_labels.append(safe_name)
+                    prepared.append((data_path, well_id, run_id, safe_name))
                 manifest_path = root / "batch.json"
                 batch_manifest = {
                     "schema_version": "egs.energy.batch.v1",
-                    "runs": [{"well_id": "local-upload", "run_id": "single-file-audit",
-                              "path": data_path.name}],
-                    "policy": batch_policy,
+                    "runs": manifest_runs, "policy": batch_policy,
                 }
-                manifest_path.write_text(json.dumps(batch_manifest, sort_keys=True), encoding="utf-8")
+                manifest_path.write_text(
+                    json.dumps(batch_manifest, sort_keys=True), encoding="utf-8"
+                )
                 receipt = run_batch(manifest_path)
+                series = [
+                    _make_series(
+                        data_path, source_id=f"run-{index + 1}",
+                        well_id=well_id, run_id=run_id, source_label=source_label,
+                    )
+                    for index, (data_path, well_id, run_id, source_label)
+                    in enumerate(prepared)
+                ]
             exports = build_audit_exports(receipt, pack)
             archive_buffer = io.BytesIO()
             with zipfile.ZipFile(archive_buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -304,45 +542,48 @@ class EnergyPortalHandler(BaseHTTPRequestHandler):
                 archive.writestr("executive-report.md", exports["markdown_report"])
                 archive.writestr("integrity-manifest.json", exports["integrity_json"])
             audit_id = __import__("secrets").token_hex(8)
+            created_utc = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            summary = _audit_summary(receipt)
+            source_label = ", ".join(source_labels)
+            pack_name = f"{pack.get('name', pack_id)} · v{pack.get('version', '')}"
+            bundle = archive_buffer.getvalue()
+            saved = {
+                "exports": exports, "bundle": bundle, "summary": summary,
+                "series": series, "created_utc": created_utc,
+                "source_label": source_label, "rule_pack_name": pack_name,
+            }
+            if self.server.history_store is not None:
+                self.server.history_store.save({
+                    "audit_id": audit_id, "created_utc": created_utc,
+                    "source_label": source_label, "rule_pack_name": pack_name,
+                    "summary": summary, "exports": exports,
+                    "bundle": bundle, "series": series,
+                })
             with self.server.audit_lock:
-                self.server.audit_bundles[audit_id] = {
-                    "exports": exports, "bundle": archive_buffer.getvalue(),
-                    "summary": _audit_summary(receipt),
-                    "rule_pack_name": f"{pack.get('name', pack_id)} · v{pack.get('version', '')}",
-                }
+                self.server.audit_bundles[audit_id] = saved
                 while len(self.server.audit_bundles) > 10:
                     oldest = next(iter(self.server.audit_bundles))
                     self.server.audit_bundles.pop(oldest, None)
-            root_url = f"http://127.0.0.1:{self.server.server_address[1]}"
-            self._json(200, {
-                "audit_id": audit_id,
-                "receipt_sha256": receipt.get("receipt_sha256", ""),
-                "rule_pack_manifest_sha256": pack.get("manifest_sha256", ""),
-                "summary": _audit_summary(receipt),
-                "rule_pack_name": f"{pack.get('name', pack_id)} · v{pack.get('version', '')}",
-                "preview_url": root_url + f"/preview/{audit_id}",
-                "downloads": {
-                    "receipt": f"/download/{audit_id}/receipt",
-                    "html": f"/download/{audit_id}/html",
-                    "markdown": f"/download/{audit_id}/markdown",
-                    "integrity": f"/download/{audit_id}/integrity",
-                    "bundle": f"/download/{audit_id}/bundle.zip",
-                },
-            })
-        except (OSError, UnicodeDecodeError, ValueError, TypeError, KeyError, zipfile.BadZipFile) as exc:
+            response_record = _audit_public_record(
+                audit_id, saved, self.server.server_address[1]
+            )
+            response_record["rule_pack_manifest_sha256"] = pack.get("manifest_sha256", "")
+            self._json(200, response_record)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError,
+                TypeError, KeyError, zipfile.BadZipFile) as exc:
             self._json(400, {"error": str(exc)})
-
-
-def create_server(host: str = LOOPBACK_HOST, port: int = DEFAULT_PORT) -> EnergyPortalServer:
+def create_server(host: str = LOOPBACK_HOST, port: int = DEFAULT_PORT,
+                  history_db: str | None = None) -> EnergyPortalServer:
     if host != LOOPBACK_HOST:
         raise ValueError("Energy Edge portal may bind only to 127.0.0.1")
     if not isinstance(port, int) or not 0 <= port <= 65535:
         raise ValueError("port must be an integer from 0 through 65535")
-    return EnergyPortalServer((host, port), EnergyPortalHandler)
+    return EnergyPortalServer((host, port), EnergyPortalHandler, history_db=history_db)
 
 
-def serve(host: str = LOOPBACK_HOST, port: int = DEFAULT_PORT) -> None:
-    server = create_server(host, port)
+def serve(host: str = LOOPBACK_HOST, port: int = DEFAULT_PORT,
+          history_db: str | None = None) -> None:
+    server = create_server(host, port, history_db=history_db)
     print(f"Energy Edge local portal: http://127.0.0.1:{server.server_address[1]}")
     print("Offline / read-only mode. Press Ctrl+C to stop.")
     try:
@@ -358,12 +599,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--serve", action="store_true", help="start the local browser portal")
     parser.add_argument("--host", default=LOOPBACK_HOST, help="must be 127.0.0.1")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--history-db", help="Optional local SQLite path for audit outputs; uploaded source files are never stored")
     args = parser.parse_args(argv)
     if not args.serve:
         parser.print_help()
         return 0
     try:
-        serve(args.host, args.port)
+        serve(args.host, args.port, history_db=args.history_db)
     except (OSError, ValueError) as exc:
         print(f"ERROR: {exc}")
         return 2

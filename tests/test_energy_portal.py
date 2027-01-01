@@ -1,7 +1,9 @@
 import io
 import json
 import threading
+import tempfile
 import unittest
+from pathlib import Path
 import urllib.error
 import urllib.request
 import zipfile
@@ -45,6 +47,32 @@ class EnergyPortalTests(unittest.TestCase):
         chunks.append(f"--{boundary}--\r\n".encode("ascii"))
         return boundary, b"".join(chunks)
 
+
+
+    @staticmethod
+    def multipart_batch(files, pack_id="permian-continuity-sensor-health"):
+        boundary = "----EGSEnergyFleetBoundary9X1P"
+        chunks = []
+        runs = []
+        for index, (filename, file_bytes, well_id, run_id) in enumerate(files):
+            field = f"file_{index}"
+            runs.append({"file_field": field, "well_id": well_id, "run_id": run_id})
+            chunks.append(
+                f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; "
+                f"filename=\"{filename}\"\r\nContent-Type: text/csv\r\n\r\n".encode("utf-8")
+                + file_bytes + b"\r\n"
+            )
+        chunks.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"runs_json\"\r\n\r\n"
+            f"{json.dumps(runs)}\r\n".encode("utf-8")
+        )
+        chunks.append(
+            f"--{boundary}\r\nContent-Disposition: form-data; name=\"rule_pack\"\r\n\r\n"
+            f"{pack_id}\r\n".encode("utf-8")
+        )
+        chunks.append(f"--{boundary}--\r\n".encode("ascii"))
+        return boundary, b"".join(chunks)
+
     def request(self, path, *, body=None, headers=None, method=None):
         request = urllib.request.Request(
             self.base + path, data=body, headers=headers or {}, method=method,
@@ -83,6 +111,21 @@ class EnergyPortalTests(unittest.TestCase):
             latest = json.loads(response.read())["audit"]
             self.assertEqual(latest["audit_id"], result["audit_id"])
             self.assertEqual(latest["summary"]["sample_count"], 3)
+        with self.request("/api/audits/" + result["audit_id"]) as response:
+            detail = json.loads(response.read())
+            self.assertEqual(detail["audit_id"], result["audit_id"])
+            self.assertEqual(detail["series_sources"][0]["source_id"], "run-1")
+        with self.request(
+            "/api/audits/" + result["audit_id"] + "/series?source=run-1&channel=hookload"
+        ) as response:
+            series = json.loads(response.read())
+            self.assertEqual(series["point_count"], 3)
+            self.assertEqual([point["value"] for point in series["points"]], [300.0, 301.0, 302.0])
+            self.assertEqual(series["unit"], "kN")
+        with self.request("/api/history") as response:
+            history = json.loads(response.read())
+            self.assertEqual(history["mode"], "SESSION_ONLY")
+            self.assertEqual(len(history["items"]), 1)
         with urllib.request.urlopen(result["preview_url"], timeout=5) as response:
             preview = response.read().decode("utf-8")
             self.assertIn("Executive Fleet Audit", preview)
@@ -99,6 +142,94 @@ class EnergyPortalTests(unittest.TestCase):
                 "audit-receipt.json", "executive-report.html",
                 "executive-report.md", "integrity-manifest.json",
             })
+
+
+
+    def test_multi_well_multi_run_upload_and_adaptive_series(self):
+        second = CSV.replace(
+            "2026-12-30T00:00:00Z,300,60,90,10,20,15",
+            "2026-12-30T00:00:00Z,410,70,100,12,25,18",
+        ).replace(
+            "2026-12-30T00:00:01Z,301,61,91,11,21,14",
+            "2026-12-30T00:00:01Z,411,71,101,13,26,17",
+        ).replace(
+            "2026-12-30T00:00:02Z,302,62,92,12,22,13",
+            "2026-12-30T00:00:02Z,412,72,102,14,27,16",
+        ).encode("utf-8")
+        boundary, body = self.multipart_batch([
+            ("well-a-run-1.csv", CSV.encode("utf-8"), "WELL-A", "RUN-1"),
+            ("well-a-run-2.csv", second, "WELL-A", "RUN-2"),
+        ])
+        with self.request("/api/audit", body=body, method="POST", headers={
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        }) as response:
+            audit = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+        summary = audit["summary"]
+        self.assertEqual(summary["well_count"], 1)
+        self.assertEqual(summary["run_count"], 2)
+        self.assertEqual(summary["sample_count"], 6)
+        self.assertEqual(len(audit["series_sources"]), 2)
+        self.assertEqual(
+            {item["run_id"] for item in audit["series_sources"]},
+            {"RUN-1", "RUN-2"},
+        )
+        with self.request(
+            "/api/audits/" + audit["audit_id"] + "/series?source=run-2&channel=hookload"
+        ) as response:
+            series = json.loads(response.read())
+        self.assertEqual([point["value"] for point in series["points"]], [410.0, 411.0, 412.0])
+
+    def test_opt_in_sqlite_history_survives_restart_without_persisting_source_file(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            database = Path(temporary) / "history" / "sentinet.sqlite3"
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join(timeout=2)
+
+            self.server = create_server("127.0.0.1", 0, history_db=str(database))
+            self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+            self.thread.start()
+            self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+            with self.request("/api/settings") as response:
+                settings = json.loads(response.read())
+                self.assertTrue(settings["history_persistence"])
+                self.assertFalse(settings["source_files_persisted"])
+
+            boundary, body = self.multipart()
+            with self.request("/api/audit", body=body, method="POST", headers={
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+            }) as response:
+                audit = json.loads(response.read())
+            audit_id = audit["audit_id"]
+            self.server.shutdown()
+            self.server.server_close()
+            self.thread.join(timeout=2)
+
+            self.server = create_server("127.0.0.1", 0, history_db=str(database))
+            self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+            self.thread.start()
+            self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+
+            with self.request("/api/history") as response:
+                history = json.loads(response.read())
+                self.assertEqual(history["mode"], "LOCAL_DATABASE")
+                self.assertEqual(history["items"][0]["audit_id"], audit_id)
+            with self.request("/api/audits/latest") as response:
+                latest = json.loads(response.read())["audit"]
+                self.assertEqual(latest["audit_id"], audit_id)
+            with self.request(
+                "/api/audits/" + audit_id + "/series?source=run-1&channel=hookload"
+            ) as response:
+                series = json.loads(response.read())
+                self.assertEqual(series["point_count"], 3)
+            with self.request("/api/history/clear", method="POST") as response:
+                cleared = json.loads(response.read())
+                self.assertEqual(cleared["cleared"], 1)
+            with self.request("/api/history") as response:
+                self.assertEqual(json.loads(response.read())["items"], [])
+            self.assertNotIn(CSV.encode("utf-8"), database.read_bytes())
 
     def test_non_loopback_bind_and_untrusted_hosts_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "only to 127.0.0.1"):

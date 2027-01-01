@@ -371,6 +371,12 @@ class FleetIntelligenceStore:
                      json.dumps(event["metrics"],sort_keys=True),json.dumps(event["labels"],sort_keys=True),digest),
                 )
                 if cursor.rowcount == 0:
+                    prior = db.execute(
+                        "SELECT payload_sha256 FROM fleet_events WHERE event_id=?",
+                        (event["event_id"],),
+                    ).fetchone()
+                    if prior is None or prior["payload_sha256"] != digest:
+                        raise ValueError("event_id was reused with a different event payload")
                     duplicates += 1
                     event_results.append({"event_id": event["event_id"], "accepted": False, "duplicate": True})
                     continue

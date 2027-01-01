@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<title>SENTINET · EGS Energy</title>
+<style>
+:root{color-scheme:light;--navy:#06132c;--navy-2:#0c1b38;--ink:#101d38;--muted:#69758a;--blue:#2160e8;--blue-2:#eaf0ff;--line:#e2e7ef;--paper:#f4f6f9;--white:#fff;--green:#168653;--amber:#c48719;--red:#c94b42;--shadow:0 1px 2px rgba(13,29,58,.04),0 8px 28px rgba(13,29,58,.035);--sidebar:186px}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--paper);color:var(--ink);font:13px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select{font:inherit}
+a{color:inherit;text-decoration:none}
+button{cursor:pointer}
+.shell{min-height:100vh}
+.sidebar{position:fixed;z-index:20;inset:0 auto 0 0;width:var(--sidebar);background:var(--navy);color:#f7f9fd;display:flex;flex-direction:column;padding:20px 12px 16px}
+.brand{padding:0 8px 27px;border-bottom:1px solid rgba(255,255,255,.1)}
+.brand-name{font-size:16px;font-weight:850;letter-spacing:.12em}
+.brand-product{margin-top:8px;font-size:9px;line-height:1.6;letter-spacing:.1em;color:#b6c3d7;text-transform:uppercase}
+.brand-tag{display:inline-block;margin-top:10px;color:#8facff;font-size:8px;letter-spacing:.18em;font-weight:800}
+.nav{display:grid;gap:5px;padding-top:18px}
+.nav a{display:flex;align-items:center;gap:10px;min-height:34px;padding:8px 10px;border-radius:4px;color:#d9e1ee;font-size:9px;font-weight:750;letter-spacing:.055em;text-transform:uppercase;transition:background .18s,color .18s,transform .18s}
+.nav a:hover,.nav a.active{background:#142644;color:#fff}
+.nav a:hover{transform:translateX(2px)}
+.nav-mark{width:14px;height:14px;display:grid;place-items:center;border:1px solid currentColor;border-radius:3px;font-size:8px;opacity:.9}
+.side-bottom{margin-top:auto;padding:15px 8px 0;border-top:1px solid rgba(255,255,255,.1);font-size:10px;color:#b7c4d6}
+.side-bottom .eyebrow{font-size:8px;letter-spacing:.16em;color:#8494ad;text-transform:uppercase}
+.side-status{display:flex;align-items:center;gap:7px;margin:9px 0 4px;color:#c9f4dd;font-weight:750}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);flex:none}
+.side-bottom p{margin:8px 0 0;line-height:1.55}
+.side-version{margin-top:18px;color:#8f9eb4;font-size:9px}
+.main{margin-left:var(--sidebar);min-width:0}
+.topbar{height:52px;position:sticky;top:0;z-index:10;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px}
+.top-title{font-size:11px;font-weight:800;letter-spacing:.015em}
+.top-meta{display:flex;align-items:center;gap:18px;color:#536078;font-size:9px}
+.top-meta strong{color:var(--ink);font-weight:800}
+.status-pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #d6eadf;background:#f3fbf6;color:#187349;padding:4px 8px;border-radius:3px;font-weight:800}
+.loopback{font:9px ui-monospace,SFMono-Regular,Consolas,monospace;color:#536078;border:1px solid var(--line);padding:4px 6px;border-radius:3px}
+.content{max-width:1580px;margin:0 auto;padding:20px 14px 17px}
+.hero{display:grid;grid-template-columns:minmax(0,1.04fr) minmax(430px,.96fr);gap:22px;align-items:stretch;margin:0 0 15px}
+.hero-copy{padding:20px 24px 13px 28px;min-width:0}
+.eyebrow{font-size:9px;letter-spacing:.19em;text-transform:uppercase;font-weight:850;color:var(--blue)}
+.hero h1{font-family:Georgia,"Times New Roman",serif;font-size:clamp(42px,5.4vw,70px);line-height:.94;letter-spacing:-.055em;font-weight:500;margin:12px 0 14px;max-width:650px}
+.hero h1 .line{display:block;overflow:hidden}
+.hero h1 .line span{display:inline-block;animation:headline-in .85s cubic-bezier(.2,.7,.2,1) both}
+.hero h1 .line:nth-child(2) span{animation-delay:.12s;font-style:italic}
+@keyframes headline-in{from{transform:translateY(110%);opacity:0}to{transform:translateY(0);opacity:1}}
+.hero-underline{width:62px;height:3px;background:var(--blue);margin:0 0 12px}
+.hero-copy p{margin:0;color:#536078;font-size:12px;line-height:1.65;max-width:520px}
+.proof-strip{display:flex;align-items:center;gap:0;margin-top:22px;flex-wrap:wrap}
+.proof{display:flex;align-items:center;gap:8px;padding:0 13px 0 0;margin-right:13px;border-right:1px solid var(--line);min-height:31px}
+.proof:last-child{border:0;margin:0;padding:0}
+.proof-icon{display:grid;place-items:center;width:25px;height:25px;border:1px solid #dce5fb;border-radius:4px;color:var(--blue);font-size:12px;font-weight:800}
+.proof b{display:block;font-size:8px;line-height:1.3;letter-spacing:.08em}
+.proof small{display:block;font-size:8px;color:var(--muted);margin-top:2px}
+.summary-card,.panel,.lower-panel{background:var(--white);border:1px solid var(--line);box-shadow:var(--shadow);min-width:0}
+.summary-card{align-self:stretch;padding:0 15px}
+.panel-head{min-height:38px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding:0 13px;font-size:9px;font-weight:850;letter-spacing:.085em;text-transform:uppercase}
+.panel-head .sub{font-size:8px;color:var(--muted);font-weight:700;letter-spacing:.06em}
+.text-link{color:var(--blue);font-size:9px;font-weight:800;letter-spacing:0;text-transform:none;background:none;border:0;padding:4px 0}
+.summary-content{padding:11px 1px 10px}
+.summary-time{font-size:9px;color:var(--muted);margin-bottom:14px}
+.stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));}
+.stat{padding:0 11px;border-right:1px solid var(--line);min-width:0}
+.stat:first-child{padding-left:2px}
+.stat:last-child{border:0}
+.stat label{display:block;font-size:8px;letter-spacing:.095em;font-weight:800;color:#526078;text-transform:uppercase;white-space:nowrap}
+.stat strong{display:block;margin-top:5px;font-size:20px;line-height:1.15;font-weight:760;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.stat strong.green{color:var(--green)}
+.stat strong.blue{color:var(--blue)}
+.stat strong.red{color:var(--red)}
+.summary-meta{display:grid;grid-template-columns:1fr 1.2fr .9fr;border-top:1px solid var(--line);margin-top:13px;padding-top:11px;gap:10px}
+.meta-unit{min-width:0;border-right:1px solid var(--line);padding-right:9px}
+.meta-unit:last-child{border:0}
+.meta-unit label{display:block;color:#536078;font-size:8px;letter-spacing:.1em;text-transform:uppercase;font-weight:800}
+.meta-unit span{display:block;margin-top:3px;font-size:9px;overflow-wrap:anywhere}
+.hash-row{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.hash-row label{font-size:8px;letter-spacing:.09em;text-transform:uppercase;color:#536078;font-weight:800}
+.hash{display:block;font:9px ui-monospace,SFMono-Regular,Consolas,monospace;overflow-wrap:anywhere;margin-top:4px}
+.empty{color:#7a879a;font-size:10px}
+.workspace{display:grid;grid-template-columns:minmax(230px,.78fr) minmax(350px,1.28fr) minmax(395px,1.48fr);gap:9px;align-items:stretch}
+.panel{overflow:hidden}
+.panel-title{background:var(--navy);color:white;min-height:29px;padding:8px 11px;display:flex;justify-content:space-between;align-items:center;gap:9px;font-size:8px;letter-spacing:.1em;font-weight:850;text-transform:uppercase}
+.panel-title span:last-child{font-size:8px;color:#bdc9dc;font-weight:600;letter-spacing:.02em;text-transform:none}
+.audit-inner{padding:12px 13px}
+.steps{display:flex;align-items:center;justify-content:space-between;gap:3px;margin:0 0 13px;color:#8a95a7;font-size:8px;font-weight:750;text-transform:uppercase}
+.step{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.step i{display:grid;place-items:center;width:14px;height:14px;background:#e8edf5;color:#5b6980;border-radius:50%;font-style:normal;font-size:8px}
+.step:first-child i{background:var(--navy);color:white}
+.step-line{height:1px;flex:1;background:var(--line)}
+.field-label{display:block;font-size:9px;font-weight:800;margin:8px 0 6px}
+.drop{position:relative;border:1px dashed #cbd4e1;background:#f8f9fb;min-height:112px;padding:17px 12px;display:flex;align-items:center;justify-content:center;text-align:center;transition:border-color .18s,background .18s}
+.drop.drag{border-color:var(--blue);background:#eff4ff}
+.drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.upload-icon{font-size:22px;color:var(--navy);line-height:1}
+.drop strong{display:block;font-size:9px;margin-top:6px}
+.drop small{display:block;color:var(--muted);font-size:8px;margin-top:4px}
+.file-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--blue)}
+select,.number-input{width:100%;border:1px solid var(--line);background:#fff;border-radius:3px;padding:9px;color:var(--ink);font-size:9px;outline:none}
+select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
+.primary{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:1px solid var(--navy);background:var(--navy);color:#fff;padding:10px;border-radius:3px;margin-top:12px;font-size:9px;font-weight:800;letter-spacing:.025em;transition:background .18s,transform .18s}
+.primary:hover:not(:disabled){background:#142a50;transform:translateY(-1px)}
+.primary:disabled{opacity:.48;cursor:not-allowed}
+.inline-status{min-height:42px;margin-top:10px;padding:9px 10px;border:1px solid #dce8f8;background:#f4f8ff;color:#375477;font-size:9px;line-height:1.5;overflow-wrap:anywhere}
+.inline-status.error{border-color:#f1d3d0;background:#fff7f6;color:#9c3932}
+.inline-status.success{border-color:#d5eadf;background:#f4fbf7;color:#216b48}
+.scope-mini{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--line);margin-top:11px;padding-top:10px}
+.scope-mini b{display:block;font-size:8px;text-transform:uppercase;letter-spacing:.08em}
+.scope-mini span{display:block;font-size:8px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere}
+.audit-downloads{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.audit-downloads a{font-size:8px;font-weight:800;color:var(--blue);border:1px solid #dbe4f6;padding:5px 7px;border-radius:2px}
+.report-body{padding:12px 13px}
+.report-overline{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;color:var(--muted);font-size:8px}
+.report-overline b{color:var(--ink);letter-spacing:.14em}
+.report-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:12px 0 13px}
+.kpi{border:1px solid var(--line);padding:8px 7px;min-width:0}
+.kpi label{display:block;font-size:7px;text-transform:uppercase;letter-spacing:.07em;color:#647188;font-weight:800}
+.kpi strong{display:block;font-size:17px;margin-top:4px;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.chart-card{border:1px solid var(--line);padding:8px 8px 5px;min-width:0;min-height:180px}
+.chart-title{font-size:8px;font-weight:850;margin-bottom:7px}
+.chart-sub{font-size:7px;color:var(--muted);margin-top:2px}
+.chart-svg{display:block;width:100%;height:128px;overflow:visible}
+.chart-empty{height:128px;display:grid;place-items:center;text-align:center;color:#8290a3;font-size:9px;padding:15px}
+.chart-legend{display:flex;flex-wrap:wrap;gap:7px;margin-top:2px;font-size:7px;color:#58667c}
+.legend-item{display:flex;align-items:center;gap:4px}
+.legend-dot{width:6px;height:6px;border-radius:50%}
+.scope-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.scope-cell{min-width:0}
+.scope-cell b{display:block;font-size:7px;color:#56637a;text-transform:uppercase;letter-spacing:.065em}
+.scope-cell span{display:block;margin-top:4px;font-size:8px;overflow-wrap:anywhere}
+.report-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:11px}
+.report-actions small{color:var(--muted);font-size:7px}
+.secondary{background:#fff;border:1px solid #cbd5e4;color:var(--navy);border-radius:3px;padding:7px 9px;font-size:8px;font-weight:800}
+.secondary:disabled{opacity:.45;cursor:not-allowed}
+.competitor-wrap{padding:10px 10px 8px;overflow-x:auto}
+.competitor-table{border-collapse:collapse;width:100%;min-width:500px;font-size:8px}
+.competitor-table th{text-align:center;color:#4d5a70;font-weight:850;padding:7px 4px;border-bottom:1px solid var(--line);line-height:1.3}
+.competitor-table th:first-child{text-align:left;min-width:115px}
+.competitor-table td{padding:7px 4px;border-bottom:1px solid #edf0f4;text-align:center;color:#637087}
+.competitor-table td:first-child{text-align:left;color:#26344b;font-weight:750}
+.status-mark{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:7px;white-space:nowrap}
+.status-mark .mark{display:inline-block;width:6px;height:6px;border-radius:50%;background:#aeb8c6}
+.status-mark.verified{color:var(--green)}
+.status-mark.verified .mark{background:var(--green)}
+.status-mark.partial{color:var(--amber)}
+.status-mark.partial .mark{background:var(--amber)}
+.status-mark.unknown{color:#8793a4}
+.status-mark.unknown .mark{background:#b6bfcb}
+.status-mark.no{color:#9da7b5}
+.status-mark.no .mark{width:7px;height:1px;border-radius:0;background:#aeb8c6}
+.competitor-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 10px;color:var(--muted);font-size:7px}
+.competitor-legend{display:flex;flex-wrap:wrap;gap:9px}
+.sources{border-top:1px solid var(--line);padding:8px 10px;color:#66738a;font-size:7px;line-height:1.6}
+.sources a{color:var(--blue);font-weight:800;margin-right:8px}
+.lower{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(260px,1fr) minmax(330px,1.18fr);gap:9px;margin-top:10px;align-items:stretch}
+.lower-body{padding:10px 12px}
+.buyer-table{width:100%;border-collapse:collapse;font-size:8px}
+.buyer-table th{text-align:left;color:#647188;font-size:7px;letter-spacing:.07em;text-transform:uppercase;padding:5px 4px;border-bottom:1px solid var(--line)}
+.buyer-table td{padding:8px 4px;border-bottom:1px solid #edf0f4;vertical-align:top}
+.buyer-table td:first-child{font-weight:800;color:#1d2a43}
+.fit{font-size:7px;color:#57667e}
+.fit b{display:block;color:#266c4a}
+.lower-link{display:inline-block;margin:9px 0 0;color:var(--blue);font-size:8px;font-weight:800}
+.roi-layout{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.roi-label{display:block;font-size:8px;font-weight:750;color:#38465d;margin:7px 0 4px}
+.roi-result{border-left:1px solid var(--line);padding-left:12px}
+.roi-result h4{font-size:8px;color:#647188;margin:1px 0 10px;text-transform:uppercase;letter-spacing:.08em}
+.roi-metric{display:flex;justify-content:space-between;gap:5px;margin:9px 0;font-size:8px}
+.roi-metric strong{font-size:12px;color:#16734b;font-variant-numeric:tabular-nums}
+.roi-note{padding:7px 8px;background:#fff9ed;border:1px solid #f1e3c9;color:#7f6841;font-size:7px;line-height:1.5;margin-top:10px}
+.module-list{display:grid}
+.module-row{display:grid;grid-template-columns:minmax(110px,.9fr) 78px minmax(120px,1.35fr);gap:7px;align-items:center;padding:7px 1px;border-bottom:1px solid #edf0f4;font-size:8px}
+.module-row:last-child{border:0}
+.module-name{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:8px;font-weight:800;overflow-wrap:anywhere}
+.module-state{color:var(--green);font-size:7px;font-weight:800}
+.module-purpose{color:#5d6b80;font-size:7px}
+.arch-note{font-size:7px;color:var(--muted);margin-top:8px;line-height:1.5}
+.boundary{margin-top:10px;border:1px solid var(--line);background:#fff;padding:11px 13px;display:flex;justify-content:space-between;gap:18px;align-items:center;font-size:8px;color:#637087}
+.boundary strong{color:var(--ink);font-size:8px;letter-spacing:.08em;text-transform:uppercase}
+.boundary p{margin:3px 0 0;line-height:1.5}
+.footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 22px;background:var(--navy);color:#f4f7fc;font-size:8px;letter-spacing:.05em}
+.footer strong{letter-spacing:.16em;font-size:10px}
+.footer span{color:#b7c3d5}
+.modal{border:1px solid var(--line);padding:0;width:min(1100px,94vw);height:min(850px,90vh);box-shadow:0 20px 80px rgba(5,18,43,.35)}
+.modal::backdrop{background:rgba(5,15,34,.65)}
+.modal-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:10px;font-weight:800}
+.modal iframe{border:0;width:100%;height:calc(100% - 44px);background:white}
+.close{border:1px solid var(--line);background:white;padding:5px 9px;border-radius:3px;font-size:9px}
+.reveal{opacity:0;transform:translateY(12px);transition:opacity .55s ease,transform .55s ease}
+.reveal.visible{opacity:1;transform:translateY(0)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.reveal{opacity:1;transform:none}}
+@media(max-width:1250px){:root{--sidebar:164px}.workspace{grid-template-columns:minmax(230px,.8fr) minmax(330px,1.2fr)}.competitive{grid-column:1/-1}.competitor-table{min-width:600px}.lower{grid-template-columns:1fr 1fr}.architecture{grid-column:1/-1}.module-list{grid-template-columns:1fr 1fr;column-gap:14px}}
+@media(max-width:850px){:root{--sidebar:0px}.sidebar{position:relative;inset:auto;width:auto;height:auto;padding:12px 14px}.brand{padding:0 0 10px;border:0}.brand-product,.brand-tag{display:inline-block;margin:3px 10px 0 0}.nav{display:flex;overflow-x:auto;gap:5px;padding-top:10px}.nav a{flex:none;min-height:30px}.side-bottom{display:none}.main{margin-left:0}.topbar{height:45px;padding:0 14px}.hero{grid-template-columns:1fr}.hero-copy{padding:14px 12px 8px}.hero h1{font-size:clamp(44px,9vw,68px)}.summary-card{min-width:0}.content{padding:12px 10px}.workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.competitive{grid-column:1/-1}.lower{grid-template-columns:1fr 1fr}.architecture{grid-column:1/-1}}
+@media(max-width:600px){.top-meta{gap:7px;font-size:8px}.top-title{font-size:9px}.loopback{display:none}.workspace,.lower{grid-template-columns:1fr}.competitive,.architecture{grid-column:auto}.report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}.chart-card{min-height:175px}.scope-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-meta{grid-template-columns:1fr 1fr}.meta-unit:last-child{grid-column:1/-1}.stat{padding:0 6px}.stat label{font-size:7px}.stat strong{font-size:17px}.proof{margin:5px 8px 5px 0;padding-right:8px}.roi-layout{grid-template-columns:1fr}.roi-result{border-left:0;border-top:1px solid var(--line);padding:10px 0 0}.footer{flex-wrap:wrap;padding:12px 14px}.footer span:last-child{width:100%}.buyer-table{font-size:7px}.module-list{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-name">EGS ENERGY</div>
+    <div class="brand-product">Energy Edge Telemetry<br>&amp; Fleet Audit</div>
+    <div class="brand-tag">SENTINET WORKSPACE</div>
+  </div>
+  <nav class="nav" aria-label="Primary navigation">
+    <a class="active" href="#overview"><span class="nav-mark">◫</span> Overview</a>
+    <a href="#run-audit"><span class="nav-mark">↥</span> Run Audit</a>
+    <a href="#reports"><span class="nav-mark">▤</span> Reports</a>
+    <a href="#competitive"><span class="nav-mark">◎</span> Competitive Intel</a>
+    <a href="#customers"><span class="nav-mark">♧</span> Customers</a>
+    <a href="#value"><span class="nav-mark">⌁</span> Value Assessment</a>
+    <a href="#architecture"><span class="nav-mark">▦</span> Architecture</a>
+    <a href="#boundary"><span class="nav-mark">⚙</span> Boundary</a>
+  </nav>
+  <div class="side-bottom">
+    <div class="eyebrow">System boundary</div>
+    <div class="side-status"><span class="dot"></span> Local execution</div>
+    <div>127.0.0.1 loopback</div>
+    <p>No outbound network client<br>Read-only audit engine</p>
+    <div class="side-version">SENTINET · EGS ENERGY</div>
+  </div>
+</aside>
+<div class="main">
+<header class="topbar">
+  <div class="top-title">Energy Edge Telemetry &amp; Fleet Audit</div>
+  <div class="top-meta">
+    <span>System Status <span id="connection-status" class="status-pill"><span class="dot"></span> Checking local engine</span></span>
+    <span>LOCAL ENGINE</span><code class="loopback">127.0.0.1</code>
+  </div>
+</header>
+
+<main class="content" id="overview">
+<section class="hero">
+  <div class="hero-copy">
+    <div class="eyebrow">Know what your</div>
+    <h1><span class="line"><span>drilling data</span></span><span class="line"><span>can prove.</span></span></h1>
+    <div class="hero-underline"></div>
+    <p>Deterministic engineering screening for recorded oilfield telemetry.<br>Local execution. Verifiable evidence. No unnecessary network dependency.</p>
+    <div class="proof-strip">
+      <div class="proof"><span class="proof-icon">▣</span><span><b>READ-ONLY AUDIT</b><small>No data modified</small></span></div>
+      <div class="proof"><span class="proof-icon">◇</span><span><b>SHA-256 RECEIPTS</b><small>Verifiable evidence</small></span></div>
+      <div class="proof"><span class="proof-icon">⌘</span><span><b>LOCAL EXECUTION</b><small>127.0.0.1 loopback</small></span></div>
+      <div class="proof"><span class="proof-icon">⊘</span><span><b>ZERO OUTBOUND</b><small>No external calls</small></span></div>
+    </div>
+  </div>
+
+  <section class="summary-card" aria-label="Latest audit summary">
+    <div class="panel-head"><span>Latest audit summary</span><button class="text-link" id="open-report-top" disabled>View full report →</button></div>
+    <div class="summary-content">
+      <div class="summary-time" id="summary-time">No audit has been run in this portal session.</div>
+      <div class="stat-grid">
+        <div class="stat"><label>Samples processed</label><strong id="sum-samples">—</strong></div>
+        <div class="stat"><label>Wells</label><strong class="blue" id="sum-wells">—</strong></div>
+        <div class="stat"><label>Findings</label><strong id="sum-findings">—</strong></div>
+        <div class="stat"><label>Runs</label><strong id="sum-runs">—</strong></div>
+      </div>
+      <div class="summary-meta">
+        <div class="meta-unit"><label>Data mode</label><span id="sum-mode">Waiting for local audit</span></div>
+        <div class="meta-unit"><label>Rule pack</label><span id="sum-pack">—</span></div>
+        <div class="meta-unit"><label>Evidence</label><span id="sum-evidence">—</span></div>
+      </div>
+      <div class="hash-row">
+        <div><label>Receipt SHA-256</label><span class="hash" id="sum-hash">Generated after an audit.</span></div>
+        <div><label>Audit ID</label><span class="hash" id="sum-id">—</span></div>
+      </div>
+    </div>
+  </section>
+</section>
+
+<section class="workspace">
+  <section class="panel" id="run-audit">
+    <div class="panel-title"><span>Run audit</span><span>Local engine</span></div>
+    <div class="audit-inner">
+      <div class="steps"><span class="step"><i>1</i> Source</span><span class="step-line"></span><span class="step"><i>2</i> Rule pack</span><span class="step-line"></span><span class="step"><i>3</i> Execute</span></div>
+      <form id="audit-form">
+        <label class="field-label" for="telemetry">Upload recorded telemetry</label>
+        <div class="drop" id="drop-zone">
+          <input id="telemetry" name="file" type="file" accept=".csv,.json,.las" required aria-label="Choose recorded telemetry file">
+          <div><div class="upload-icon">↥</div><strong id="file-label">Drag &amp; drop files here</strong><strong>or choose a local file</strong><small>CSV, JSON, WITSML-style logData JSON, LAS 2.0 / 3.0<br>Maximum 10 MB per file</small></div>
+        </div>
+        <label class="field-label" for="rule-pack">Engineering rule pack</label>
+        <select id="rule-pack" name="rule_pack" required><option value="">Loading locally bundled packs…</option></select>
+        <button class="primary" id="run-button" type="submit" disabled>Run read-only audit <span>→</span></button>
+      </form>
+      <div id="status" class="inline-status" role="status">Checking the local rule-pack registry…</div>
+      <div id="downloads" class="audit-downloads" hidden></div>
+      <div class="scope-mini">
+        <div><b>Engine</b><span>Local Python · 127.0.0.1</span></div>
+        <div><b>Mode</b><span>Recorded-file · read-only</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="reports">
+    <div class="panel-title"><span>Executive report preview</span><span>Self-contained HTML</span></div>
+    <div class="report-body">
+      <div class="report-overline"><b>EGS ENERGY / SENTINET</b><span id="report-created">Awaiting first audit</span></div>
+      <div class="report-kpis">
+        <div class="kpi"><label>Samples</label><strong id="report-samples">—</strong></div>
+        <div class="kpi"><label>Wells</label><strong id="report-wells">—</strong></div>
+        <div class="kpi"><label>Runs</label><strong id="report-runs">—</strong></div>
+        <div class="kpi"><label>Rule findings</label><strong id="report-findings">—</strong></div>
+      </div>
+      <div class="charts">
+        <div class="chart-card">
+          <div class="chart-title">Telemetry samples by well</div>
+          <div class="chart-sub">Actual sample counts from the latest local batch receipt</div>
+          <div id="samples-chart" class="chart-empty">Run an audit to populate this chart from recorded data.</div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">Findings by category</div>
+          <div class="chart-sub">Grouped from actual rule codes; no severity score is inferred</div>
+          <div id="findings-chart" class="chart-empty">Findings will appear here after an audit.</div>
+          <div id="findings-legend" class="chart-legend"></div>
+        </div>
+      </div>
+      <div class="scope-grid">
+        <div class="scope-cell"><b>Receipt</b><span id="scope-receipt">Not generated</span></div>
+        <div class="scope-cell"><b>Rule pack</b><span id="scope-pack">—</span></div>
+        <div class="scope-cell"><b>Execution</b><span>Local · read-only</span></div>
+        <div class="scope-cell"><b>Hash algorithm</b><span>SHA-256</span></div>
+      </div>
+      <div class="report-actions">
+        <small>Charts resize to the available panel and scale to the returned audit data.</small>
+        <button class="secondary" id="open-report" disabled>Open full report ↗</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel competitive" id="competitive">
+    <div class="panel-title"><span>Market position &amp; competitive landscape</span><span>Vendor-published sources · Dec 31, 2026</span></div>
+    <div class="competitor-wrap">
+      <table class="competitor-table">
+        <thead><tr><th>Capability / documented scope</th><th>EGS<br>Sentinet</th><th>SLB<br>DrillOps</th><th>Baker Hughes<br>Kantori</th><th>Halliburton<br>DWA</th><th>GEOLOG<br>GeoWITSML</th><th>Manual /<br>scripts</th></tr></thead>
+        <tbody>
+          <tr><td>Recorded local CSV / JSON</td><td><span class="status-mark verified" title="Documented in EGS code"><i class="mark"></i>Yes</span></td><td><span class="status-mark unknown">—</span></td><td><span class="status-mark unknown">—</span></td><td><span class="status-mark unknown">—</span></td><td><span class="status-mark unknown">—</span></td><td><span class="status-mark partial">Varies</span></td></tr>
+          <tr><td>WITSML / well-data aggregation</td><td><span class="status-mark partial" title="WITSML-style logData JSON file ingestion, not a live store"><i class="mark"></i>File</span></td><td><span class="status-mark verified"><i class="mark"></i>Doc.</span></td><td><span class="status-mark verified"><i class="mark"></i>Doc.</span></td><td><span class="status-mark verified"><i class="mark"></i>Doc.</span></td><td><span class="status-mark verified"><i class="mark"></i>Doc.</span></td><td><span class="status-mark partial">Varies</span></td></tr>
+          <tr><td>LAS 2.0 / 3.0 file ingestion</td><td><span class="status-mark verified"><i class="mark"></i>Yes</span></td><td><span class="status-mark unknown">—</span></td><td><span class="status-mark unknown">—</span></td><td><span class="status-mark unknown">—</span></td><td><span class="status-mark unknown">—</span></td><td><span class="status-mark partial">Varies</span></td></tr>
+          <tr><td>Local-only loopback execution</td><td><span class="status-mark verified"><i class="mark"></i>Yes</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark partial">Varies</span></td></tr>
+          <tr><td>Read-only recorded-log replay</td><td><span class="status-mark verified"><i class="mark"></i>Yes</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark partial">Varies</span></td></tr>
+          <tr><td>Declarative engineering rule packs</td><td><span class="status-mark verified"><i class="mark"></i>Yes</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark partial">Custom alerts</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark partial">Varies</span></td></tr>
+          <tr><td>SHA-256 audit export manifest</td><td><span class="status-mark verified"><i class="mark"></i>Yes</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark unknown">Not stated</span></td><td><span class="status-mark partial">Custom</span></td></tr>
+          <tr><td>Live operations / automation</td><td><span class="status-mark no"><i class="mark"></i>No</span></td><td><span class="status-mark verified"><i class="mark"></i>Doc.</span></td><td><span class="status-mark verified"><i class="mark"></i>Doc.</span></td><td><span class="status-mark verified"><i class="mark"></i>Doc.</span></td><td><span class="status-mark partial"><i class="mark"></i>Aggregation</span></td><td><span class="status-mark partial">Varies</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="competitor-foot">
+      <div class="competitor-legend">
+        <span class="status-mark verified"><i class="mark"></i>Documented</span>
+        <span class="status-mark partial"><i class="mark"></i>Partial / varies</span>
+        <span class="status-mark unknown"><i class="mark"></i>Not established in cited public material</span>
+        <span class="status-mark no"><i class="mark"></i>Not in EGS scope</span>
+      </div>
+      <span>Not a performance ranking.</span>
+    </div>
+    <div class="sources">
+      Primary-source references:
+      <a href="https://www.slb.com/products-and-services/delivering-digital-at-scale/software/delfi/delfi-solutions/drillops/drillops-data-aggregation-and-delivery" target="_blank" rel="noopener noreferrer">SLB DrillOps</a>
+      <a href="https://www.bakerhughes.com/kantori-data-aggregation-and-store" target="_blank" rel="noopener noreferrer">Baker Hughes Kantori</a>
+      <a href="https://www.halliburton.com/en/software/decisionspace-365-enterprise/decisionspace-365-well-construction/digital-well-automation" target="_blank" rel="noopener noreferrer">Halliburton DWA</a>
+      <a href="https://www.geolog.com/our-services/171/geowitsml" target="_blank" rel="noopener noreferrer">GEOLOG GeoWITSML</a>
+      <br>“Not stated” means the reviewed public product source did not establish the capability; it does not prove the vendor lacks it. Products are adjacent alternatives, not necessarily like-for-like competitors.
+    </div>
+  </section>
+</section>
+
+<section class="lower">
+  <section class="lower-panel" id="customers">
+    <div class="panel-title"><span>Who we build for</span><span>Prospective buyer hypotheses</span></div>
+    <div class="lower-body">
+      <table class="buyer-table">
+        <thead><tr><th>Segment</th><th>Economic buyer</th><th>Primary problem</th><th>Potential EGS fit</th></tr></thead>
+        <tbody>
+          <tr><td>Independent operators</td><td>Drilling / operations manager</td><td>Data integrity and review confidence</td><td class="fit"><b>Potential fit</b>Independent recorded-log review</td></tr>
+          <tr><td>Drilling contractors</td><td>Engineering director</td><td>Repeatable review across files and rigs</td><td class="fit"><b>Potential fit</b>Rule-based screening and receipts</td></tr>
+          <tr><td>Service companies</td><td>Data operations lead</td><td>Data handoff and dispute evidence</td><td class="fit"><b>Potential fit</b>Third-party audit evidence</td></tr>
+          <tr><td>Enterprise / IT</td><td>IT / OT leadership</td><td>Governance and controlled data handling</td><td class="fit"><b>Potential fit</b>Local, read-only workflow</td></tr>
+        </tbody>
+      </table>
+      <a class="lower-link" href="#competitive">Review adjacent products &amp; alternatives →</a>
+    </div>
+  </section>
+
+  <section class="lower-panel" id="value">
+    <div class="panel-title"><span>Value assessment</span><span>Customer-entered scenario</span></div>
+    <div class="lower-body">
+      <div class="roi-layout">
+        <div>
+          <label class="roi-label" for="roi-files">Files reviewed / month</label><input class="number-input roi-input" id="roi-files" type="number" min="0" step="1" placeholder="Enter files">
+          <label class="roi-label" for="roi-manual">Manual review hours / file</label><input class="number-input roi-input" id="roi-manual" type="number" min="0" step=".01" placeholder="Enter hours">
+          <label class="roi-label" for="roi-people">People per review</label><input class="number-input roi-input" id="roi-people" type="number" min="1" step="1" placeholder="Enter people">
+          <label class="roi-label" for="roi-egs">Measured EGS review hours / file</label><input class="number-input roi-input" id="roi-egs" type="number" min="0" step=".01" placeholder="Pilot measurement">
+          <label class="roi-label" for="roi-rate">Loaded labor cost / hour ($)</label><input class="number-input roi-input" id="roi-rate" type="number" min="0" step=".01" placeholder="Enter cost">
+        </div>
+        <div class="roi-result">
+          <h4>Estimated monthly impact</h4>
+          <div class="roi-metric"><span>Current labor hours</span><strong id="roi-current">—</strong></div>
+          <div class="roi-metric"><span>EGS-assisted hours</span><strong id="roi-assisted">—</strong></div>
+          <div class="roi-metric"><span>Scenario hours avoided</span><strong id="roi-saved">—</strong></div>
+          <div class="roi-metric"><span>Labor-cost difference</span><strong id="roi-cost">—</strong></div>
+          <div class="roi-note" id="roi-note">Enter customer-specific baseline values and a measured pilot review time. No industry-average savings are assumed.</div>
+        </div>
+      </div>
+      <a class="lower-link" href="#value" id="roi-reset">Clear scenario ↺</a>
+    </div>
+  </section>
+
+  <section class="lower-panel architecture" id="architecture">
+    <div class="panel-title"><span>Engineering architecture</span><span>Verified repository modules</span></div>
+    <div class="lower-body">
+      <div class="module-list">
+        <div class="module-row"><span class="module-name">energy_benchmark.py</span><span class="module-state">● In repo</span><span class="module-purpose">CSV / JSON parsing &amp; replay</span></div>
+        <div class="module-row"><span class="module-name">energy_las.py</span><span class="module-state">● In repo</span><span class="module-purpose">LAS 2.0 / 3.0 adapter</span></div>
+        <div class="module-row"><span class="module-name">energy_shadow.py</span><span class="module-state">● In repo</span><span class="module-purpose">Read-only validation engine</span></div>
+        <div class="module-row"><span class="module-name">energy_rules.py</span><span class="module-state">● In repo</span><span class="module-purpose">Configured rule evaluation</span></div>
+        <div class="module-row"><span class="module-name">energy_batch.py</span><span class="module-state">● In repo</span><span class="module-purpose">Multi-well / multi-run receipts</span></div>
+        <div class="module-row"><span class="module-name">rule_pack_registry.py</span><span class="module-state">● In repo</span><span class="module-purpose">Manifest validation &amp; hashes</span></div>
+        <div class="module-row"><span class="module-name">energy_report.py</span><span class="module-state">● In repo</span><span class="module-purpose">HTML / Markdown / JSON exports</span></div>
+        <div class="module-row"><span class="module-name">energy_portal.py</span><span class="module-state">● In repo</span><span class="module-purpose">Loopback UI &amp; local audit API</span></div>
+      </div>
+      <div class="arch-note">“In repo” confirms source presence, not independent production-readiness or customer deployment. The active portal is a standard-library Python application.</div>
+      <a class="lower-link" href="https://github.com/bio-ctrl/EGS" target="_blank" rel="noopener noreferrer">Repository documentation →</a>
+    </div>
+  </section>
+</section>
+
+<section class="boundary" id="boundary">
+  <div><strong>Operating boundary · Read-only</strong><p>Portal binds to 127.0.0.1. Recorded-file replay only. No live rig, external WITSML store, PLC / DCS / SCADA, actuator, or write-back integration. Findings require qualified engineering review.</p></div>
+  <div><strong>Integrity model</strong><p>SHA-256 is tamper-evident content integrity. It is not a digital signature or publisher identity authentication.</p></div>
+</section>
+</main>
+<footer class="footer"><strong>EGS ENERGY</strong><span>Data integrity. Engineering evidence. Operational trust.</span><span>SENTINET · ENERGY EDGE</span></footer>
+</div>
+</div>
+
+<dialog class="modal" id="report-modal">
+  <div class="modal-head"><span>Executive audit report · Self-contained HTML</span><button class="close" id="close-report">Close ×</button></div>
+  <iframe id="report-frame" title="Executive audit report"></iframe>
+</dialog>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const form = $("audit-form");
+const fileInput = $("telemetry");
+const selector = $("rule-pack");
+const runButton = $("run-button");
+const statusBox = $("status");
+const downloads = $("downloads");
+const dropZone = $("drop-zone");
+const reportModal = $("report-modal");
+const reportFrame = $("report-frame");
+let lastAudit = null;
+
+const fmt = (value) => Number(value || 0).toLocaleString("en-US");
+const safeText = (value) => String(value == null ? "" : value);
+function setStatus(message, kind) {
+  statusBox.textContent = message;
+  statusBox.className = "inline-status" + (kind ? " " + kind : "");
+}
+function setEngine(ok) {
+  const el = $("connection-status");
+  el.innerHTML = ok ? '<span class="dot"></span> Operational' : '<span class="dot" style="background:#c94b42"></span> Local API unavailable';
+  if (!ok) el.style.color = "#9c3932";
+}
+function updateDownloadLinks(data) {
+  downloads.replaceChildren();
+  const entries = [
+    ["HTML report", data.downloads.html],
+    ["JSON receipt", data.downloads.receipt],
+    ["SHA-256 manifest", data.downloads.integrity],
+    ["Full ZIP bundle", data.downloads.bundle]
+  ];
+  for (const [label, href] of entries) {
+    const link = document.createElement("a");
+    link.href = href;
+    link.textContent = label;
+    downloads.appendChild(link);
+  }
+  downloads.hidden = false;
+}
+function svgNode(name, attrs) {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const [key, value] of Object.entries(attrs || {})) node.setAttribute(key, String(value));
+  return node;
+}
+function svgText(svg, x, y, text, attrs) {
+  const node = svgNode("text", Object.assign({x, y, fill:"#647188", "font-size":"10", "font-family":"Inter,system-ui,sans-serif"}, attrs || {}));
+  node.textContent = safeText(text);
+  svg.appendChild(node);
+}
+function renderSamplesChart(wells) {
+  const host = $("samples-chart");
+  host.replaceChildren();
+  if (!Array.isArray(wells) || wells.length === 0) {
+    host.className = "chart-empty";
+    host.textContent = "No well-level sample data in the latest receipt.";
+    return;
+  }
+  host.className = "";
+  const svg = svgNode("svg", {viewBox:"0 0 520 190", role:"img", "aria-label":"Telemetry samples by well", preserveAspectRatio:"xMidYMid meet"});
+  svg.classList.add("chart-svg");
+  const data = wells.slice(0, 8);
+  const max = Math.max(1, ...data.map(w => Number(w.sample_count || 0)));
+  const left = 105, right = 16, top = 9, bottom = 13, plotW = 520-left-right, rowH = (190-top-bottom)/data.length;
+  data.forEach((well, index) => {
+    const y = top + index * rowH + rowH * .52;
+    const label = safeText(well.well_id || "Well").slice(0, 17);
+    svgText(svg, left-9, y+3, label, {"text-anchor":"end","font-size":"9"});
+    svg.appendChild(svgNode("rect",{x:left,y:y-7,width:plotW,height:13,rx:2,fill:"#eff2f7"}));
+    const width = Math.max(1, plotW * Number(well.sample_count || 0) / max);
+    svg.appendChild(svgNode("rect",{x:left,y:y-7,width, height:13,rx:2,fill:"#2863e9"}));
+    svgText(svg, Math.min(510,left+width+6), y+3, fmt(well.sample_count), {fill:"#1a2945","font-size":"9","font-weight":"700"});
+  });
+  host.appendChild(svg);
+}
+function renderFindingChart(categories) {
+  const host = $("findings-chart");
+  const legend = $("findings-legend");
+  host.replaceChildren();
+  legend.replaceChildren();
+  const values = (categories || []).filter(item => Number(item.count || 0) > 0);
+  const total = values.reduce((sum, item) => sum + Number(item.count || 0), 0);
+  if (!total) {
+    host.className = "chart-empty";
+    host.textContent = "No rule findings were recorded in the latest audit.";
+    return;
+  }
+  host.className = "";
+  const svg = svgNode("svg",{viewBox:"0 0 520 190",role:"img","aria-label":"Findings grouped by rule category",preserveAspectRatio:"xMidYMid meet"});
+  svg.classList.add("chart-svg");
+  const palette = ["#2764e8","#16a36b","#e2a12d","#8c70d6"];
+  const cx=102, cy=91, radius=58, circumference=2*Math.PI*radius;
+  svg.appendChild(svgNode("circle",{cx,cy,r:radius,fill:"none",stroke:"#edf0f5","stroke-width":22}));
+  let offset=0;
+  values.forEach((item,index)=>{
+    const portion=Number(item.count||0)/total;
+    const length=portion*circumference;
+    svg.appendChild(svgNode("circle",{cx,cy,r:radius,fill:"none",stroke:palette[index%palette.length],"stroke-width":22,"stroke-dasharray":length+" "+(circumference-length),"stroke-dashoffset":-offset,transform:"rotate(-90 "+cx+" "+cy+")"}));
+    offset+=length;
+  });
+  svgText(svg,cx,cy-2,fmt(total),{fill:"#15233f","font-size":"23","font-weight":"800","text-anchor":"middle"});
+  svgText(svg,cx,cy+14,"FINDINGS",{fill:"#738097","font-size":"8","font-weight":"800","text-anchor":"middle"});
+  values.forEach((item,index)=>{
+    const y=47+index*30;
+    svg.appendChild(svgNode("circle",{cx:225,cy:y-3,r:5,fill:palette[index%palette.length]}));
+    svgText(svg,239,y,safeText(item.label),{fill:"#445269","font-size":"10"});
+    svgText(svg,490,y,fmt(item.count),{fill:"#15233f","font-size":"10","font-weight":"800","text-anchor":"end"});
+  });
+  host.appendChild(svg);
+  const legendColours = palette;
+  values.forEach((item,index)=>{
+    const span=document.createElement("span");span.className="legend-item";
+    const dot=document.createElement("i");dot.className="legend-dot";dot.style.background=legendColours[index%legendColours.length];
+    const label=document.createElement("span");label.textContent=safeText(item.label)+": "+fmt(item.count);
+    span.append(dot,label);legend.appendChild(span);
+  });
+}
+function applyAudit(data) {
+  if (!data || !data.summary) return;
+  lastAudit=data;
+  const s=data.summary;
+  $("summary-time").textContent="Latest local audit · "+new Date().toLocaleString();
+  $("sum-samples").textContent=fmt(s.sample_count);
+  $("sum-wells").textContent=fmt(s.well_count);
+  $("sum-findings").textContent=fmt(s.finding_count);
+  $("sum-runs").textContent=fmt(s.run_count);
+  $("sum-mode").textContent=s.mode || "READ_ONLY_SHADOW_REPLAY";
+  $("sum-pack").textContent=data.rule_pack_name || "Built-in rule pack";
+  $("sum-evidence").textContent=s.evidence_class || "Offline software replay";
+  $("sum-hash").textContent=data.receipt_sha256 || "—";
+  $("sum-id").textContent=data.audit_id || "—";
+  $("report-samples").textContent=fmt(s.sample_count);
+  $("report-wells").textContent=fmt(s.well_count);
+  $("report-runs").textContent=fmt(s.run_count);
+  $("report-findings").textContent=fmt(s.finding_count);
+  $("report-created").textContent="Audit "+safeText(data.audit_id);
+  $("scope-receipt").textContent=s.receipt_sha256 ? s.receipt_sha256.slice(0,16)+"…" : "Generated";
+  $("scope-pack").textContent=data.rule_pack_name || "Built-in";
+  $("open-report").disabled=false;
+  $("open-report-top").disabled=false;
+  renderSamplesChart(s.wells);
+  renderFindingChart(s.finding_categories);
+  updateDownloadLinks(data);
+  if (data.preview_url) reportFrame.src=data.preview_url;
+}
+async function loadPacks() {
+  const response=await fetch("/api/rule-packs",{headers:{"Accept":"application/json"}});
+  if(!response.ok) throw new Error("Could not read local rule-pack registry");
+  const data=await response.json();
+  selector.replaceChildren();
+  for(const pack of data.rule_packs || []) {
+    const option=document.createElement("option");
+    option.value=pack.pack_id;
+    option.textContent=pack.name+" · v"+pack.version;
+    selector.appendChild(option);
+  }
+  runButton.disabled=!selector.options.length || !fileInput.files.length;
+}
+async function loadLatest() {
+  const response=await fetch("/api/audits/latest",{headers:{"Accept":"application/json"}});
+  if(!response.ok) throw new Error("Could not load latest audit");
+  const data=await response.json();
+  if(data.audit) applyAudit(data.audit);
+}
+fileInput.addEventListener("change",()=>{
+  const file=fileInput.files && fileInput.files[0];
+  $("file-label").textContent=file ? file.name : "Drag & drop files here";
+  $("file-label").className=file ? "file-name" : "";
+  runButton.disabled=!file || !selector.value;
+});
+selector.addEventListener("change",()=>{runButton.disabled=!(fileInput.files && fileInput.files[0] && selector.value);});
+for(const name of ["dragenter","dragover"]) dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.add("drag");});
+for(const name of ["dragleave","drop"]) dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.remove("drag");});
+dropZone.addEventListener("drop",event=>{
+  const files=event.dataTransfer && event.dataTransfer.files;
+  if(!files || !files.length)return;
+  const transfer=new DataTransfer();transfer.items.add(files[0]);fileInput.files=transfer.files;
+  fileInput.dispatchEvent(new Event("change",{bubbles:true}));
+});
+form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const file=fileInput.files && fileInput.files[0];
+  if(!file || !selector.value)return;
+  runButton.disabled=true;runButton.textContent="Auditing recorded file…";downloads.hidden=true;
+  setStatus("Running deterministic local audit. The selected file is processed by this loopback service only.");
+  try{
+    const response=await fetch("/api/audit",{method:"POST",body:new FormData(form),headers:{"Accept":"application/json"}});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error || "Audit failed");
+    applyAudit(data);
+    setStatus("Audit complete. The receipt, rule-pack manifest, report and integrity bundle are available below.", "success");
+  }catch(error){setStatus("Audit failed: "+error.message,"error");}
+  finally{runButton.disabled=!(fileInput.files && fileInput.files[0] && selector.value);runButton.innerHTML='Run read-only audit <span>→</span>';}
+});
+function openReport(){if(lastAudit && lastAudit.preview_url){reportFrame.src=lastAudit.preview_url;reportModal.showModal();}}
+$("open-report").addEventListener("click",openReport);
+$("open-report-top").addEventListener("click",openReport);
+$("close-report").addEventListener("click",()=>reportModal.close());
+reportModal.addEventListener("click",event=>{if(event.target===reportModal)reportModal.close();});
+
+function updateROI() {
+  const ids=["roi-files","roi-manual","roi-people","roi-egs","roi-rate"];
+  const values=ids.map(id=>$(id).value.trim()===""?NaN:Number($(id).value));
+  const valid=values.every(Number.isFinite)&&values.every(v=>v>=0)&&values[2]>=1&&Number.isInteger(values[0])&&Number.isInteger(values[2]);
+  if(!valid){["roi-current","roi-assisted","roi-saved","roi-cost"].forEach(id=>$(id).textContent="—");$("roi-note").textContent="Enter all five customer-specific inputs. Hours avoided are a scenario estimate, not a measured EGS outcome.";return;}
+  const [files,manual,people,egs,rate]=values;
+  const current=files*manual*people;
+  const assisted=files*egs*people;
+  const saved=current-assisted;
+  const money=saved*rate;
+  const hours=v=>v.toLocaleString("en-US",{maximumFractionDigits:1});
+  $("roi-current").textContent=hours(current)+" h";
+  $("roi-assisted").textContent=hours(assisted)+" h";
+  $("roi-saved").textContent=hours(saved)+" h";
+  $("roi-cost").textContent=(money<0?"−":"")+"$"+Math.abs(money).toLocaleString("en-US",{maximumFractionDigits:0});
+  $("roi-note").textContent=saved>=0?"Scenario only: assumes the entered EGS time replaces the stated manual review time for the same people. Validate each input in a controlled pilot.":"The entered EGS review time is higher than the manual baseline; this scenario shows added effort, not savings.";
+}
+document.querySelectorAll(".roi-input").forEach(input=>input.addEventListener("input",updateROI));
+$("roi-reset").addEventListener("click",event=>{event.preventDefault();document.querySelectorAll(".roi-input").forEach(input=>input.value="");updateROI();});
+const sections=[...document.querySelectorAll("main section[id],main[id]")];
+if("IntersectionObserver" in window){
+  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting)entry.target.classList.add("visible");}),{threshold:.08});
+  document.querySelectorAll(".panel,.lower-panel,.boundary").forEach(el=>{el.classList.add("reveal");observer.observe(el);});
+}
+(async()=>{
+  try{await loadPacks();await loadLatest();setEngine(true);setStatus("Local engine ready. Select a recorded file and a rule pack to begin.");}
+  catch(error){setEngine(false);setStatus("Local portal initialization failed: "+error.message,"error");}
+})();
+</script>
+</body>
+</html>

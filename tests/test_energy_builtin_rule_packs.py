@@ -59,8 +59,8 @@ class BuiltinRulePackTests(unittest.TestCase):
             self.assertIn("rules", manifest)
 
     def test_continuity_and_sensor_health_pack_flags_all_required_cases(self):
-        sequences = [1, 2, 4, 4, 3, 6, 7, 8, 9, 10]
-        pressures = [12, 14, 12, 14, 12, 14, 12, 14, 12, 14]
+        sequences = [1, 2, 4, 4, 3, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        pressures = [12, 14, 12, 14, 12, 14, 12, 14, 12, 14, 12, 14, 12, 14, 12]
         rows = [
             make_row(index, pressure=pressures[index], sequence=sequences[index])
             for index in range(len(sequences))

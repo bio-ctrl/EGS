@@ -7,6 +7,7 @@ series. Persistence is disabled unless the portal is launched with --history-db.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -21,6 +22,8 @@ class AuditHistoryStore:
         path.parent.mkdir(parents=True, exist_ok=True)
         self.database_path = path.resolve()
         self._initialize()
+        if os.name == "posix":
+            os.chmod(self.database_path, 0o600)
 
     @contextmanager
     def _connection(self):

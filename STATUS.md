@@ -6903,3 +6903,16 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - PR #50 untouched; NEM isolated; Ceres not accessed.
 >
 > **Status: PR #82 EXACT-HEAD ENERGY EDGE ACCEPTANCE GREEN — 58/58 TARGETED TESTS, FLEET + RULE-PACK SHA-256 RECEIPTS RECORDED, DETERMINISTIC STRESS RECEIPT REPRODUCED. PR REMAINS DRAFT / UNMERGED PENDING FOUNDER REVIEW.**
+
+
+> **EGS-0239 — PR #82 PRE-MERGE GATES VERIFIED; STATUS-ONLY MAIN ADVANCE IDENTIFIED (2026-12-31 CT):**
+>
+> - Re-read the current authoritative `main:STATUS.md` before repository action. Main tip at this checkpoint: `e22b3a79aa36735b98eb545b3caae18fa8a97482`; PR #82 exact tested head: `9df6db77684dffc73acae6e681689f510bf37771`.
+> - PR #82 is OPEN / DRAFT / UNMERGED; GitHub reports `mergeable=true` and `mergeable_state=clean` at pre-sync check.
+> - Exact-head Energy Edge Software CI run `53022929357`, job `164180311171`: completed / success on `9df6db77684dffc73acae6e681689f510bf37771`; 55 Energy Edge tests + 3 INT4 tests = **58/58 passed**, zero failed. Fleet / registry SHA-256 receipts recorded in EGS-0238.
+> - Broad EGS CI run `53022929200`, job `164180310121`: completed / success on the same exact head. No failed checks; legacy ORCUS/ULX3S checks were skipped by path isolation.
+> - Comparison of PR head against current main showed main had advanced by STATUS-only commits (3 commits behind PR when compared); the only changed path in the comparison was `STATUS.md` (63 additions / 1 deletion). No source or workflow divergence was identified.
+> - This entry records the completed pre-merge gates and starts the required append-only main-ledger synchronization. The PR branch must receive this latest main status via a non-force, two-parent merge and then the new exact head must be revalidated before merge.
+> - PR #50 untouched; NEM isolated; Ceres not accessed. No live-rig, hardware-deployment, customer-traction, revenue, or patent-pending claim.
+>
+> **Status: ORIGINAL PR #82 HEAD PASSED BOTH ENERGY EDGE AND BROAD EGS CI (58/58 TARGETED TESTS); CURRENT MAIN DIFFERS ONLY IN STATUS.md. SYNCHRONIZE AND REVALIDATE THE RESULTING EXACT HEAD BEFORE STANDARD MERGE.**

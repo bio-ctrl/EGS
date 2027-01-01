@@ -1226,10 +1226,12 @@ function renderFleetSnapshot(data) {
   }
   siteSelect.value=siteIds.includes(previous)?previous:"";
   const siteHost=$("fleet-site-rollups");siteHost.replaceChildren();
-  if(!(data.sites||[]).length){
+  const selectedSite=$("fleet-site-filter").value;
+  const visibleSites=(data.sites||[]).filter(site=>!selectedSite||site.site_id===selectedSite);
+  if(!visibleSites.length){
     const empty=document.createElement("div");empty.className="fleet-empty";empty.textContent="No site rollups yet. Site totals are derived from the latest accepted event for each node.";siteHost.appendChild(empty);
   }else{
-    for(const site of data.sites){
+    for(const site of visibleSites){
       const card=document.createElement("article");card.className="fleet-site-card";
       const title=document.createElement("h4");title.textContent=site.site_id;
       const grid=document.createElement("div");grid.className="fleet-site-stats";
@@ -1249,7 +1251,7 @@ function renderFleetSnapshot(data) {
     }
   }
   renderFleetNodes(data.nodes||[]);
-  renderFleetAlerts(data.alerts||[]);
+  renderFleetAlerts((data.alerts||[]).filter(alert=>!selectedSite||alert.site_id===selectedSite));
 }
 async function refreshFleet() {
   try{

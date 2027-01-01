@@ -7183,3 +7183,14 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - No source implementation is changed by this correction. EGS-0254 remains the implementation record; this entry preserves the audit trail and corrects only the exact starting-ref description.
 >
 > **Status: BASELINE REF CORRECTED; FEATURE BRANCH REMAINS ISOLATED AND SYNCHRONIZED WITH MAIN.**
+
+
+> **EGS-0256 — FIRST SENTINET PORTAL CI FAILURE DIAGNOSED AND ASSERTION CORRECTED (2026-12-31 CT / 2027-01-01 UTC):**
+>
+> - First exact-head Energy Edge Software CI run: `53076617983` on PR #84, job `164356379808`. Python compilation passed; the portal-inclusive Energy Edge suite ran 67 tests and had one failure.
+> - Failure was a stale UI test expectation: `test_energy_portal.py` still required the old literal heading `Drilling Telemetry`, while the new approved hero copy is `drilling data can prove.` The application response and dashboard asset loaded; the assertion failed before the test reached the audit/API checks.
+> - Corrected the test to assert the new hero copy. No production application code was changed in this correction.
+> - New test commit: `5a0a1a090f46de1808c224a54f03558837ddc885`. The follow-up exact-head Energy Edge workflow is pending; the initial failed run remains recorded and is not counted as passing.
+> - The separate broad `EGS CI` workflow was also triggered by the new HTML asset. It is a repository validation workflow only; no AWS instance, paid cloud resource, FPGA deployment, or live field activity was requested or invoked by this work.
+>
+> **Status: STALE UI ASSERTION CORRECTED; EXACT-HEAD ENERGY EDGE CI RE-RUN PENDING.**

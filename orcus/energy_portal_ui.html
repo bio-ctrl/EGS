@@ -191,6 +191,37 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
 .close{border:1px solid var(--line);background:white;padding:5px 9px;border-radius:3px;font-size:9px}
 .reveal{opacity:0;transform:translateY(12px);transition:opacity .55s ease,transform .55s ease}
 .reveal.visible{opacity:1;transform:translateY(0)}
+
+.files-preview{display:grid;gap:6px;margin-top:8px}
+.file-row{display:grid;grid-template-columns:minmax(0,1fr) 1fr 1fr;gap:6px;align-items:center;border:1px solid var(--line);background:#fff;padding:7px}
+.file-row-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px;font-weight:800}
+.file-row label{display:grid;gap:3px;font-size:7px;color:var(--muted);font-weight:750}
+.file-row input{min-width:0;width:100%;padding:6px;border:1px solid var(--line);border-radius:2px;font-size:8px}
+.chart-card.telemetry-card{margin-top:10px;min-height:280px}
+.chart-controls{display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin:7px 0 2px}
+.chart-controls label{display:grid;gap:3px;font-size:7px;color:#647188;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.chart-controls select{min-width:145px;padding:7px}
+.telemetry-meta{font-size:7px;color:var(--muted);margin-left:auto}
+.telemetry-plot{min-height:205px}
+.telemetry-plot .chart-svg{height:220px}
+.history-panel{margin-top:10px}
+.history-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.history-toolbar p{margin:0;color:var(--muted);font-size:8px;line-height:1.5}
+.danger-button{border:1px solid #ead3d1;background:#fff7f6;color:#a33d35;padding:6px 9px;border-radius:3px;font-size:8px;font-weight:800}
+.history-wrap{overflow-x:auto;padding:0 12px 10px}
+.history-table{width:100%;min-width:630px;border-collapse:collapse;font-size:8px}
+.history-table th{text-align:left;color:#647188;font-size:7px;letter-spacing:.07em;text-transform:uppercase;padding:8px 5px;border-bottom:1px solid var(--line)}
+.history-table td{padding:8px 5px;border-bottom:1px solid #edf0f4;vertical-align:middle}
+.history-table td:first-child{font-weight:800;color:#1d2a43}
+.history-table button{border:1px solid #d9e2f2;background:white;color:var(--blue);padding:4px 7px;font-size:7px;font-weight:800;border-radius:2px}
+.history-empty{padding:18px 5px;text-align:center;color:var(--muted);font-size:9px}
+.settings-panel{margin-top:10px}
+.settings-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px}
+.settings-unit{border:1px solid var(--line);padding:10px}
+.settings-unit strong{display:block;font-size:8px;letter-spacing:.07em;text-transform:uppercase}
+.settings-unit span{display:block;margin-top:5px;font-size:8px;color:var(--muted);line-height:1.5}
+.settings-unit code{font-size:7px;overflow-wrap:anywhere}
+
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.reveal{opacity:1;transform:none}}
 @media(max-width:1250px){:root{--sidebar:164px}.workspace{grid-template-columns:minmax(230px,.8fr) minmax(330px,1.2fr)}.competitive{grid-column:1/-1}.competitor-table{min-width:600px}.lower{grid-template-columns:1fr 1fr}.architecture{grid-column:1/-1}.module-list{grid-template-columns:1fr 1fr;column-gap:14px}}
 @media(max-width:850px){:root{--sidebar:0px}.sidebar{position:relative;inset:auto;width:auto;height:auto;padding:12px 14px}.brand{padding:0 0 10px;border:0}.brand-product,.brand-tag{display:inline-block;margin:3px 10px 0 0}.nav{display:flex;overflow-x:auto;gap:5px;padding-top:10px}.nav a{flex:none;min-height:30px}.side-bottom{display:none}.main{margin-left:0}.topbar{height:45px;padding:0 14px}.hero{grid-template-columns:1fr}.hero-copy{padding:14px 12px 8px}.hero h1{font-size:clamp(44px,9vw,68px)}.summary-card{min-width:0}.content{padding:12px 10px}.workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.competitive{grid-column:1/-1}.lower{grid-template-columns:1fr 1fr}.architecture{grid-column:1/-1}}
@@ -213,7 +244,8 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
     <a href="#customers"><span class="nav-mark">♧</span> Customers</a>
     <a href="#value"><span class="nav-mark">⌁</span> Value Assessment</a>
     <a href="#architecture"><span class="nav-mark">▦</span> Architecture</a>
-    <a href="#boundary"><span class="nav-mark">⚙</span> Boundary</a>
+    <a href="#history"><span class="nav-mark">◷</span> Audit History</a>
+    <a href="#settings"><span class="nav-mark">⚙</span> Settings</a>
   </nav>
   <div class="side-bottom">
     <div class="eyebrow">System boundary</div>
@@ -278,9 +310,10 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
       <form id="audit-form">
         <label class="field-label" for="telemetry">Upload recorded telemetry</label>
         <div class="drop" id="drop-zone">
-          <input id="telemetry" name="file" type="file" accept=".csv,.json,.las" required aria-label="Choose recorded telemetry file">
-          <div><div class="upload-icon">↥</div><strong id="file-label">Drag &amp; drop files here</strong><strong>or choose a local file</strong><small>CSV, JSON, WITSML-style logData JSON, LAS 2.0 / 3.0<br>Maximum 10 MB per file</small></div>
+          <input id="telemetry" name="file" type="file" accept=".csv,.json,.las" multiple required aria-label="Choose one or more recorded telemetry files">
+          <div><div class="upload-icon">↥</div><strong id="file-label">Drag &amp; drop files here</strong><strong>or choose a local file</strong><small>Select up to 50 files across wells and runs.<br>CSV, JSON, WITSML-style logData JSON, LAS 2.0 / 3.0 · 10 MB each</small></div>
         </div>
+        <div id="selected-files" class="files-preview" aria-live="polite"></div>
         <label class="field-label" for="rule-pack">Engineering rule pack</label>
         <select id="rule-pack" name="rule_pack" required><option value="">Loading locally bundled packs…</option></select>
         <button class="primary" id="run-button" type="submit" disabled>Run read-only audit <span>→</span></button>
@@ -315,6 +348,18 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
           <div class="chart-sub">Grouped from actual rule codes; no severity score is inferred</div>
           <div id="findings-chart" class="chart-empty">Findings will appear here after an audit.</div>
           <div id="findings-legend" class="chart-legend"></div>
+        </div>
+      </div>
+      <div class="chart-card telemetry-card">
+        <div class="chart-title">Recorded telemetry · adaptive channel view</div>
+        <div class="chart-sub">Actual values from the selected source file. Axes rescale to the observed range.</div>
+        <div class="chart-controls">
+          <label for="telemetry-source">Well / run<select id="telemetry-source" disabled><option>No audit data</option></select></label>
+          <label for="telemetry-channel">Channel<select id="telemetry-channel" disabled><option>Select a run first</option></select></label>
+          <span class="telemetry-meta" id="telemetry-meta">Recorded samples · no live feed</span>
+        </div>
+        <div class="telemetry-plot" id="telemetry-plot" role="img" aria-label="Recorded telemetry channel chart">
+          <div class="chart-empty">Run an audit to inspect a recorded channel over its available timestamps.</div>
         </div>
       </div>
       <div class="scope-grid">
@@ -427,6 +472,29 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
   </section>
 </section>
 
+<section class="panel history-panel" id="history">
+  <div class="panel-title"><span>Audit history</span><span id="history-mode">Loading local history mode</span></div>
+  <div class="history-toolbar">
+    <p>Browse completed audit outputs. In persistent mode, reports and chart summaries stay on this machine; uploaded source telemetry files are never stored.</p>
+    <button class="danger-button" id="clear-history" type="button">Clear history</button>
+  </div>
+  <div class="history-wrap">
+    <table class="history-table">
+      <thead><tr><th>Created</th><th>Source files</th><th>Wells / runs</th><th>Samples</th><th>Findings</th><th></th></tr></thead>
+      <tbody id="history-rows"><tr><td colspan="6" class="history-empty">No completed audits yet.</td></tr></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel settings-panel" id="settings">
+  <div class="panel-title"><span>Local workspace settings</span><span>127.0.0.1 · Read-only mode</span></div>
+  <div class="settings-grid">
+    <div class="settings-unit"><strong>Audit history</strong><span id="settings-history">Loading storage configuration…</span></div>
+    <div class="settings-unit"><strong>Source file handling</strong><span>Uploaded files are processed in a temporary directory and deleted after the audit. Only bounded chart points and derived audit outputs may be retained.</span></div>
+    <div class="settings-unit"><strong>Batch limits</strong><span id="settings-limits">Loading local upload limits…</span></div>
+  </div>
+</section>
+
 <section class="boundary" id="boundary">
   <div><strong>Operating boundary · Read-only</strong><p>Portal binds to 127.0.0.1. Recorded-file replay only. No live rig, external WITSML store, PLC / DCS / SCADA, actuator, or write-back integration. Findings require qualified engineering review.</p></div>
   <div><strong>Integrity model</strong><p>SHA-256 is tamper-evident content integrity. It is not a digital signature or publisher identity authentication.</p></div>
@@ -454,6 +522,7 @@ const dropZone = $("drop-zone");
 const reportModal = $("report-modal");
 const reportFrame = $("report-frame");
 let lastAudit = null;
+let selectedUploads = [];
 
 const fmt = (value) => Number(value || 0).toLocaleString("en-US");
 const safeText = (value) => String(value == null ? "" : value);
@@ -559,11 +628,131 @@ function renderFindingChart(categories) {
     span.append(dot,label);legend.appendChild(span);
   });
 }
+function populateTelemetrySelectors(data) {
+  const sources = data.series_sources || [];
+  const sourceSelect = $("telemetry-source");
+  const channelSelect = $("telemetry-channel");
+  sourceSelect.replaceChildren();
+  channelSelect.replaceChildren();
+  if (!sources.length) {
+    sourceSelect.disabled = true;
+    channelSelect.disabled = true;
+    sourceSelect.add(new Option("No numeric channels", ""));
+    channelSelect.add(new Option("No chart available", ""));
+    $("telemetry-plot").innerHTML = '<div class="chart-empty">No numeric telemetry channels were available in this source.</div>';
+    $("telemetry-meta").textContent = "No plottable values";
+    return;
+  }
+  sources.forEach(source => {
+    const option = new Option(
+      source.well_id + " / " + source.run_id + " · " + source.source_label,
+      source.source_id
+    );
+    sourceSelect.add(option);
+  });
+  sourceSelect.disabled = false;
+  sourceSelect.onchange = () => populateChannelOptions(data);
+  channelSelect.onchange = () => loadTelemetryChart();
+  populateChannelOptions(data);
+}
+function populateChannelOptions(data) {
+  const source = (data.series_sources || []).find(
+    item => item.source_id === $("telemetry-source").value
+  );
+  const channelSelect = $("telemetry-channel");
+  channelSelect.replaceChildren();
+  if (!source || !source.channels.length) {
+    channelSelect.disabled = true;
+    channelSelect.add(new Option("No numeric channels", ""));
+    return;
+  }
+  source.channels.forEach(channel => {
+    channelSelect.add(new Option(
+      channel.label + (channel.unit ? " · " + channel.unit : ""),
+      channel.channel
+    ));
+  });
+  channelSelect.disabled = false;
+  loadTelemetryChart();
+}
+function renderTelemetryChart(payload) {
+  const host = $("telemetry-plot");
+  host.replaceChildren();
+  const points = (payload.points || []).filter(p => Number.isFinite(Number(p.value)));
+  if (!points.length) {
+    host.innerHTML = '<div class="chart-empty">No finite values are available for this channel.</div>';
+    return;
+  }
+  const width = 720, height = 250;
+  const margin = {left:68,right:18,top:18,bottom:40};
+  const plotW = width-margin.left-margin.right;
+  const plotH = height-margin.top-margin.bottom;
+  const values = points.map(p => Number(p.value));
+  let min = Math.min(...values), max = Math.max(...values);
+  if (min === max) { const pad = Math.max(Math.abs(min)*.04, 1); min -= pad; max += pad; }
+  else { const pad = (max-min)*.08; min -= pad; max += pad; }
+  const dateValues = points.map(p => Date.parse(p.timestamp || ""));
+  const useTime = dateValues.every(Number.isFinite) && dateValues.length > 1;
+  const xValues = useTime ? dateValues : points.map(p => Number(p.index_value ?? p.sample));
+  const xMin = Math.min(...xValues), xMax = Math.max(...xValues);
+  const xSpan = xMax === xMin ? 1 : xMax-xMin;
+  const x = value => margin.left + ((value-xMin)/xSpan)*plotW;
+  const y = value => margin.top + (1-(value-min)/(max-min))*plotH;
+  const svg = svgNode("svg",{viewBox:"0 0 "+width+" "+height,role:"img",
+    "aria-label":payload.label+" over recorded samples",preserveAspectRatio:"xMidYMid meet"});
+  svg.classList.add("chart-svg");
+  for(let tick=0;tick<=4;tick++){
+    const value=max-(max-min)*(tick/4), yy=y(value);
+    svg.appendChild(svgNode("line",{x1:margin.left,y1:yy,x2:width-margin.right,y2:yy,
+      stroke:"#e9edf3","stroke-width":1}));
+    svgText(svg,margin.left-9,yy+3,value.toLocaleString("en-US",{maximumFractionDigits:3}),
+      {"text-anchor":"end","font-size":"9"});
+  }
+  let path="";
+  points.forEach((point,index)=>{
+    const px=x(xValues[index]),py=y(Number(point.value));
+    path+=(index===0?"M":"L")+px.toFixed(2)+" "+py.toFixed(2)+" ";
+  });
+  svg.appendChild(svgNode("path",{d:path,fill:"none",stroke:"#2863e9","stroke-width":2.5,
+    "stroke-linecap":"round","stroke-linejoin":"round"}));
+  if(points.length<=70){
+    points.forEach((point,index)=>{
+      const circle=svgNode("circle",{cx:x(xValues[index]),cy:y(Number(point.value)),r:3,
+        fill:"#fff",stroke:"#2863e9","stroke-width":1.7});
+      const title=svgNode("title",{});
+      title.textContent=(point.timestamp || ("Sample "+point.sample))+": "+point.value+(payload.unit?" "+payload.unit:"");
+      circle.appendChild(title);svg.appendChild(circle);
+    });
+  }
+  svgText(svg,margin.left,height-12,useTime?new Date(xMin).toLocaleString():"Sample "+points[0].sample,
+    {"font-size":"9"});
+  svgText(svg,width-margin.right,height-12,useTime?new Date(xMax).toLocaleString():"Sample "+points[points.length-1].sample,
+    {"font-size":"9","text-anchor":"end"});
+  svgText(svg,margin.left+plotW/2,12,payload.label+(payload.unit?" · "+payload.unit:""),
+    {"font-size":"10","font-weight":"800","text-anchor":"middle","fill":"#273650"});
+  host.appendChild(svg);
+  $("telemetry-meta").textContent=fmt(payload.point_count)+" plotted points · "+fmt(payload.sample_count)+" source samples · recorded file";
+}
+async function loadTelemetryChart() {
+  if(!lastAudit || !$("telemetry-source").value || !$("telemetry-channel").value)return;
+  const url="/api/audits/"+encodeURIComponent(lastAudit.audit_id)+"/series?source="+
+    encodeURIComponent($("telemetry-source").value)+"&channel="+
+    encodeURIComponent($("telemetry-channel").value);
+  try{
+    const response=await fetch(url,{headers:{"Accept":"application/json"}});
+    const payload=await response.json();
+    if(!response.ok)throw new Error(payload.error || "Could not load telemetry series");
+    renderTelemetryChart(payload);
+  }catch(error){
+    $("telemetry-plot").textContent="Chart unavailable: "+error.message;
+  }
+}
 function applyAudit(data) {
   if (!data || !data.summary) return;
   lastAudit=data;
   const s=data.summary;
-  $("summary-time").textContent="Latest local audit · "+new Date().toLocaleString();
+  const created=data.created_utc ? new Date(data.created_utc).toLocaleString() : new Date().toLocaleString();
+  $("summary-time").textContent="Latest local audit · "+created;
   $("sum-samples").textContent=fmt(s.sample_count);
   $("sum-wells").textContent=fmt(s.well_count);
   $("sum-findings").textContent=fmt(s.finding_count);
@@ -584,8 +773,10 @@ function applyAudit(data) {
   $("open-report-top").disabled=false;
   renderSamplesChart(s.wells);
   renderFindingChart(s.finding_categories);
+  populateTelemetrySelectors(data);
   updateDownloadLinks(data);
   if (data.preview_url) reportFrame.src=data.preview_url;
+  loadHistory();
 }
 async function loadPacks() {
   const response=await fetch("/api/rule-packs",{headers:{"Accept":"application/json"}});
@@ -606,35 +797,127 @@ async function loadLatest() {
   const data=await response.json();
   if(data.audit) applyAudit(data.audit);
 }
+async function loadSettings() {
+  const response=await fetch("/api/settings",{headers:{"Accept":"application/json"}});
+  if(!response.ok)throw new Error("Could not read local settings");
+  const config=await response.json();
+  $("history-mode").textContent=config.history_mode==="LOCAL_DATABASE"?"Persistent local database":"Session only";
+  $("settings-history").textContent=config.history_persistence
+    ?"Persistent output history is enabled. Audit summaries, report exports and bounded chart series are saved in the configured local SQLite database. Uploaded source files are not saved."
+    :"Persistence is off. The latest 10 audit outputs remain in server memory only. To enable local persistence, restart the portal with --history-db ~/.egs-energy-edge/history.sqlite3.";
+  $("settings-limits").textContent="Up to "+config.max_batch_files+" files per batch · "+
+    Math.round(config.max_file_bytes/1048576)+" MB per file · "+config.max_chart_points_per_run+
+    " chart points per channel/run.";
+}
+async function loadHistory() {
+  const host=$("history-rows");
+  try{
+    const response=await fetch("/api/history",{headers:{"Accept":"application/json"}});
+    if(!response.ok)throw new Error("Could not read audit history");
+    const data=await response.json();
+    $("history-mode").textContent=data.mode==="LOCAL_DATABASE"?"Persistent local database":"Session only · last 10";
+    host.replaceChildren();
+    if(!data.items || !data.items.length){
+      const row=document.createElement("tr"),cell=document.createElement("td");
+      cell.colSpan=6;cell.className="history-empty";cell.textContent="No saved audits yet. Run an audit to create the first record.";
+      row.appendChild(cell);host.appendChild(row);return;
+    }
+    for(const item of data.items){
+      const row=document.createElement("tr");
+      const date=document.createElement("td");date.textContent=item.created_utc?new Date(item.created_utc).toLocaleString():"—";
+      const source=document.createElement("td");source.textContent=item.source_label || "Recorded file";
+      const runs=document.createElement("td");runs.textContent=fmt(item.well_count)+" wells / "+fmt(item.run_count)+" runs";
+      const samples=document.createElement("td");samples.textContent=fmt(item.sample_count);
+      const findings=document.createElement("td");findings.textContent=fmt(item.finding_count);
+      const actionCell=document.createElement("td"),button=document.createElement("button");
+      button.type="button";button.textContent="Open report";
+      button.addEventListener("click",async()=>{
+        try{
+          const detail=await fetch("/api/audits/"+encodeURIComponent(item.audit_id));
+          const audit=await detail.json();if(!detail.ok)throw new Error(audit.error||"Audit not found");
+          applyAudit(audit);openReport();
+        }catch(error){setStatus("Could not open audit: "+error.message,"error");}
+      });
+      actionCell.appendChild(button);row.append(date,source,runs,samples,findings,actionCell);host.appendChild(row);
+    }
+  }catch(error){host.textContent="History unavailable: "+error.message;}
+}
+async function clearHistory() {
+  if(!window.confirm("Clear saved audit outputs from this local workspace? Uploaded source files are not stored."))return;
+  try{
+    const response=await fetch("/api/history/clear",{method:"POST"});
+    const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not clear history");
+    lastAudit=null;
+    await loadHistory();
+    await loadLatest();
+    setStatus("Cleared "+fmt(result.cleared)+" audit history records from "+result.mode+".","success");
+  }catch(error){setStatus("Could not clear history: "+error.message,"error");}
+}
+function fileStem(name) {
+  return name.replace(/\.[^.]+$/,"").replace(/[^A-Za-z0-9_.-]+/g,"-").slice(0,60) || "run";
+}
+function renderSelectedFiles() {
+  const host=$("selected-files");host.replaceChildren();
+  selectedUploads.forEach((file,index)=>{
+    const row=document.createElement("div");row.className="file-row";row.dataset.index=String(index);
+    const name=document.createElement("div");name.className="file-row-name";name.textContent=file.name;
+    const wellLabel=document.createElement("label");wellLabel.textContent="Well ID";
+    const well=document.createElement("input");well.className="well-field";well.maxLength=80;
+    well.value="LOCAL-WELL";well.autocomplete="off";
+    const runLabel=document.createElement("label");runLabel.textContent="Run ID";
+    const run=document.createElement("input");run.className="run-field";run.maxLength=80;
+    run.value=fileStem(file.name);run.autocomplete="off";
+    wellLabel.appendChild(well);runLabel.appendChild(run);row.append(name,wellLabel,runLabel);host.appendChild(row);
+  });
+  $("file-label").textContent=selectedUploads.length
+    ?selectedUploads.length+" recorded file(s) selected":"Drag & drop files here";
+  $("file-label").className=selectedUploads.length?"file-name":"";
+  const bad=selectedUploads.some(file=>file.size>10*1024*1024) || selectedUploads.length>50;
+  runButton.disabled=!selectedUploads.length || !selector.value || bad;
+  if(bad)setStatus("Batch limit: maximum 50 files and 10 MB per file.","error");
+}
 fileInput.addEventListener("change",()=>{
-  const file=fileInput.files && fileInput.files[0];
-  $("file-label").textContent=file ? file.name : "Drag & drop files here";
-  $("file-label").className=file ? "file-name" : "";
-  runButton.disabled=!file || !selector.value;
+  selectedUploads=Array.from(fileInput.files || []).slice(0,50);
+  renderSelectedFiles();
 });
-selector.addEventListener("change",()=>{runButton.disabled=!(fileInput.files && fileInput.files[0] && selector.value);});
+selector.addEventListener("change",()=>{runButton.disabled=!selectedUploads.length || !selector.value;});
 for(const name of ["dragenter","dragover"]) dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.add("drag");});
 for(const name of ["dragleave","drop"]) dropZone.addEventListener(name,event=>{event.preventDefault();dropZone.classList.remove("drag");});
 dropZone.addEventListener("drop",event=>{
   const files=event.dataTransfer && event.dataTransfer.files;
   if(!files || !files.length)return;
-  const transfer=new DataTransfer();transfer.items.add(files[0]);fileInput.files=transfer.files;
-  fileInput.dispatchEvent(new Event("change",{bubbles:true}));
+  selectedUploads=Array.from(files).slice(0,50);
+  const transfer=new DataTransfer();selectedUploads.forEach(file=>transfer.items.add(file));
+  fileInput.files=transfer.files;renderSelectedFiles();
 });
 form.addEventListener("submit",async event=>{
   event.preventDefault();
-  const file=fileInput.files && fileInput.files[0];
-  if(!file || !selector.value)return;
-  runButton.disabled=true;runButton.textContent="Auditing recorded file…";downloads.hidden=true;
-  setStatus("Running deterministic local audit. The selected file is processed by this loopback service only.");
+  if(!selectedUploads.length || !selector.value)return;
+  const rows=Array.from($("selected-files").querySelectorAll(".file-row"));
+  const runs=rows.map((row,index)=>({
+    file_field:"file_"+index,
+    well_id:row.querySelector(".well-field").value.trim(),
+    run_id:row.querySelector(".run-field").value.trim()
+  }));
+  if(runs.some(item=>!item.well_id || !item.run_id)){
+    setStatus("Every file needs a well ID and run ID.","error");return;
+  }
+  if(selectedUploads.some(file=>file.size>10*1024*1024)){
+    setStatus("One or more files exceed the 10 MB per-file limit.","error");return;
+  }
+  const payload=new FormData();payload.append("rule_pack",selector.value);
+  payload.append("runs_json",JSON.stringify(runs));
+  selectedUploads.forEach((file,index)=>payload.append("file_"+index,file,file.name));
+  runButton.disabled=true;runButton.textContent="Auditing fleet batch…";downloads.hidden=true;
+  setStatus("Running deterministic, read-only replay across "+selectedUploads.length+" selected file(s). Source files remain temporary and local.");
   try{
-    const response=await fetch("/api/audit",{method:"POST",body:new FormData(form),headers:{"Accept":"application/json"}});
+    const response=await fetch("/api/audit",{method:"POST",body:payload,headers:{"Accept":"application/json"}});
     const data=await response.json();
     if(!response.ok)throw new Error(data.error || "Audit failed");
     applyAudit(data);
-    setStatus("Audit complete. The receipt, rule-pack manifest, report and integrity bundle are available below.", "success");
+    setStatus("Fleet audit complete. The executive report, JSON receipt, SHA-256 manifest and full integrity bundle are ready.","success");
   }catch(error){setStatus("Audit failed: "+error.message,"error");}
-  finally{runButton.disabled=!(fileInput.files && fileInput.files[0] && selector.value);runButton.innerHTML='Run read-only audit <span>→</span>';}
+  finally{runButton.disabled=!selectedUploads.length || !selector.value;runButton.innerHTML='Run read-only audit <span>→</span>';}
 });
 function openReport(){if(lastAudit && lastAudit.preview_url){reportFrame.src=lastAudit.preview_url;reportModal.showModal();}}
 $("open-report").addEventListener("click",openReport);
@@ -666,9 +949,13 @@ if("IntersectionObserver" in window){
   const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting)entry.target.classList.add("visible");}),{threshold:.08});
   document.querySelectorAll(".panel,.lower-panel,.boundary").forEach(el=>{el.classList.add("reveal");observer.observe(el);});
 }
+$("clear-history").addEventListener("click",clearHistory);
 (async()=>{
-  try{await loadPacks();await loadLatest();setEngine(true);setStatus("Local engine ready. Select a recorded file and a rule pack to begin.");}
-  catch(error){setEngine(false);setStatus("Local portal initialization failed: "+error.message,"error");}
+  try{
+    await loadPacks();await loadSettings();await loadLatest();await loadHistory();
+    setEngine(true);
+    setStatus("Local engine ready. Select recorded files across wells/runs and choose an engineering rule pack.");
+  }catch(error){setEngine(false);setStatus("Local portal initialization failed: "+error.message,"error");}
 })();
 </script>
 </body>

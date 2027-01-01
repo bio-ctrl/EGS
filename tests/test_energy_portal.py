@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import threading
@@ -92,6 +93,8 @@ class EnergyPortalTests(unittest.TestCase):
             self.assertIn("Audit history", page)
             self.assertIn("Local workspace settings", page)
             self.assertIn("multiple required aria-label=", page)
+            self.assertIn("Run Instant Demo Audit", page)
+            self.assertIn("clearly labelled synthetic evidence", page)
         with self.request("/api/audits/latest") as response:
             self.assertIsNone(json.loads(response.read())["audit"])
         with self.request("/api/rule-packs") as response:
@@ -153,6 +156,45 @@ class EnergyPortalTests(unittest.TestCase):
             })
 
 
+
+
+
+    def test_instant_demo_audit_is_labelled_synthetic_and_has_valid_receipt(self):
+        with self.request("/api/audit/demo", method="POST") as response:
+            demo = json.loads(response.read())
+            self.assertEqual(response.status, 200)
+        self.assertTrue(demo["demo"])
+        self.assertEqual(demo["summary"]["evidence_class"], "SYNTHETIC_DEMO")
+        self.assertEqual(demo["summary"]["well_count"], 2)
+        self.assertEqual(demo["summary"]["run_count"], 3)
+        self.assertEqual(demo["summary"]["sample_count"], 72)
+        self.assertGreater(demo["summary"]["finding_count"], 0)
+        self.assertEqual(len(demo["series_sources"]), 3)
+
+        with self.request(demo["downloads"]["receipt"]) as response:
+            receipt = json.loads(response.read())
+        self.assertEqual(receipt["evidence_class"], "SYNTHETIC_DEMO")
+        stable = {key: value for key, value in receipt.items() if key != "receipt_sha256"}
+        canonical = json.dumps(
+            stable, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=False, allow_nan=False,
+        ).encode("utf-8")
+        self.assertEqual(
+            hashlib.sha256(canonical).hexdigest(), receipt["receipt_sha256"]
+        )
+
+        with urllib.request.urlopen(demo["preview_url"], timeout=5) as response:
+            report = response.read().decode("utf-8")
+        self.assertIn("SYNTHETIC_DEMO", report)
+        with self.request("/api/audits/latest") as response:
+            latest = json.loads(response.read())["audit"]
+        self.assertTrue(latest["demo"])
+        self.assertEqual(latest["audit_id"], demo["audit_id"])
+        with self.request(
+            "/api/audits/" + demo["audit_id"] + "/series?source=run-1&channel=hookload"
+        ) as response:
+            series = json.loads(response.read())
+        self.assertEqual(series["point_count"], 24)
 
     def test_multi_well_multi_run_upload_and_adaptive_series(self):
         second = CSV.replace(

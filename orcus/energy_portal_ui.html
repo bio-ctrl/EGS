@@ -829,8 +829,8 @@ async function loadSettings() {
     ?"Persistent output history is enabled. Audit summaries, report exports and bounded chart series are saved in the configured local SQLite database. Uploaded source files are not saved."
     :"Persistence is off. The latest 10 audit outputs remain in server memory only. To enable local persistence, restart the portal with --history-db ~/.egs-energy-edge/history.sqlite3.";
   $("settings-limits").textContent="Up to "+config.max_batch_files+" files per batch · "+
-    Math.round(config.max_file_bytes/1048576)+" MB per file · "+config.max_chart_points_per_run+
-    " chart points per channel/run.";
+    Math.round(config.max_file_bytes/1048576)+" MB per file · up to "+config.max_chart_points_per_run+
+    " points per channel/run · "+config.max_chart_points_per_audit+" total chart points per audit.";
 }
 async function loadHistory() {
   const host=$("history-rows");

@@ -234,6 +234,69 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
 @media(max-width:1250px){:root{--sidebar:164px}.workspace{grid-template-columns:minmax(230px,.8fr) minmax(330px,1.2fr)}.competitive{grid-column:1/-1}.competitor-table{min-width:600px}.lower{grid-template-columns:1fr 1fr}.architecture{grid-column:1/-1}.module-list{grid-template-columns:1fr 1fr;column-gap:14px}}
 @media(max-width:850px){:root{--sidebar:0px}.sidebar{position:relative;inset:auto;width:auto;height:auto;padding:12px 14px}.brand{padding:0 0 10px;border:0}.brand-product,.brand-tag{display:inline-block;margin:3px 10px 0 0}.nav{display:flex;overflow-x:auto;gap:5px;padding-top:10px}.nav a{flex:none;min-height:30px}.side-bottom{display:none}.main{margin-left:0}.topbar{height:45px;padding:0 14px}.hero{grid-template-columns:1fr}.hero-copy{padding:14px 12px 8px}.hero h1{font-size:clamp(44px,9vw,68px)}.summary-card{min-width:0}.content{padding:12px 10px}.workspace{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}.competitive{grid-column:1/-1}.lower{grid-template-columns:1fr 1fr}.architecture{grid-column:1/-1}}
 @media(max-width:600px){.top-meta{gap:7px;font-size:8px}.top-title{font-size:9px}.loopback{display:none}.workspace,.lower{grid-template-columns:1fr}.competitive,.architecture{grid-column:auto}.report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}.chart-card{min-height:175px}.scope-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.summary-meta{grid-template-columns:1fr 1fr}.meta-unit:last-child{grid-column:1/-1}.stat{padding:0 6px}.stat label{font-size:7px}.stat strong{font-size:17px}.proof{margin:5px 8px 5px 0;padding-right:8px}.roi-layout{grid-template-columns:1fr}.roi-result{border-left:0;border-top:1px solid var(--line);padding:10px 0 0}.footer{flex-wrap:wrap;padding:12px 14px}.footer span:last-child{width:100%}.buyer-table{font-size:7px}.module-list{grid-template-columns:1fr}}
+
+/* SENTINET fleet command workspace */
+.fleet-panel{background:#fff;border:1px solid var(--line);box-shadow:var(--shadow);margin:0 0 10px;min-width:0}
+.fleet-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.fleet-kpi{padding:12px 15px;border-right:1px solid var(--line);min-width:0}
+.fleet-kpi:last-child{border:0}
+.fleet-kpi label{display:block;font-size:8px;letter-spacing:.09em;text-transform:uppercase;color:#617087;font-weight:850}
+.fleet-kpi strong{display:block;font-size:22px;line-height:1.25;letter-spacing:-.04em;margin-top:4px;font-variant-numeric:tabular-nums}
+.fleet-kpi small{display:block;color:var(--muted);font-size:7px}
+.fleet-kpi .fleet-alert-number{color:var(--red)}
+.fleet-toolbar{display:flex;align-items:end;gap:10px;flex-wrap:wrap;padding:11px 13px;border-bottom:1px solid var(--line)}
+.fleet-toolbar label,.fleet-policy-form label{display:grid;gap:4px;font-size:8px;font-weight:800;color:#59677e;min-width:130px}
+.fleet-toolbar select,.fleet-toolbar input,.fleet-policy-form input{min-height:32px;padding:7px 8px;border:1px solid var(--line);border-radius:3px;font-size:9px;color:var(--ink);background:#fff}
+.fleet-search-label{flex:1;min-width:170px!important}
+.fleet-updated{font-size:8px;color:var(--muted);margin-left:auto;padding-bottom:7px}
+.fleet-columns{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(280px,.75fr);gap:10px;padding:10px}
+.fleet-subpanel{border:1px solid var(--line);min-width:0;overflow:hidden;background:#fff}
+.fleet-subhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 11px;border-bottom:1px solid var(--line)}
+.fleet-subhead strong{font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+.fleet-subhead span{font-size:7px;color:var(--muted);text-align:right}
+.fleet-table-wrap{overflow:auto}
+.fleet-table{width:100%;border-collapse:collapse;min-width:580px;font-size:8px}
+.fleet-table th{padding:8px 7px;background:#f8f9fb;color:#657289;text-align:left;font-size:7px;letter-spacing:.07em;text-transform:uppercase}
+.fleet-table td{padding:8px 7px;border-top:1px solid #edf0f4;vertical-align:middle}
+.fleet-table tbody tr:hover{background:#f7f9fd}
+.fleet-node-id{font-weight:850;color:#1b2a43}
+.fleet-site-id{display:block;font-size:7px;color:var(--muted);margin-top:2px}
+.fleet-state{display:inline-block;padding:3px 6px;border-radius:2px;background:#eef8f2;color:#19724c;font-size:7px;font-weight:850;text-transform:uppercase}
+.fleet-state.degraded{background:#fff7e9;color:#986311}
+.fleet-state.critical,.fleet-state.offline{background:#fff0ef;color:#a63832}
+.fleet-open{border:1px solid #d7e1f3;background:#fff;color:var(--blue);padding:4px 7px;border-radius:2px;font-size:7px;font-weight:800}
+.fleet-empty{padding:22px 12px!important;text-align:center;color:#7b8798;font-size:8px}
+.fleet-alert-list{display:grid;gap:0;max-height:340px;overflow:auto}
+.fleet-alert{padding:10px 11px;border-bottom:1px solid #edf0f4}
+.fleet-alert:last-child{border:0}
+.fleet-alert-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.fleet-alert-code{font-size:8px;font-weight:850}
+.fleet-alert-severity{font-size:7px;font-weight:850;letter-spacing:.06em;color:#9b6819}
+.fleet-alert-severity.critical{color:var(--red)}
+.fleet-alert p{font-size:8px;color:#536078;margin:5px 0}
+.fleet-alert-meta{font-size:7px;color:var(--muted)}
+.fleet-alert-actions{display:flex;gap:6px;margin-top:7px}
+.fleet-alert-actions button{font-size:7px;border:1px solid #d6dfec;background:#fff;padding:4px 7px;border-radius:2px;color:#1c3155;font-weight:800}
+.fleet-alert-actions button.resolve{border-color:#edd0ce;color:#9c3d38}
+.fleet-detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.85fr);gap:10px;padding:0 10px 10px}
+.fleet-detail-empty{padding:18px 12px;color:#79869a;font-size:8px}
+.fleet-detail-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:10px}
+.fleet-detail-metric{background:#f7f9fc;padding:8px}
+.fleet-detail-metric label{display:block;color:#66748a;font-size:7px;text-transform:uppercase;font-weight:800}
+.fleet-detail-metric strong{display:block;margin-top:4px;font-size:12px;overflow-wrap:anywhere}
+.fleet-event-history{width:100%;border-collapse:collapse;font-size:7px}
+.fleet-event-history th,.fleet-event-history td{padding:6px 8px;text-align:left;border-top:1px solid #edf0f4}
+.fleet-policy-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px}
+.fleet-policy-form label{min-width:0}
+.fleet-policy-form small{font-weight:500;color:var(--muted)}
+.fleet-policy-form button{grid-column:1/-1;justify-self:start}
+.fleet-policy-note{grid-column:1/-1;color:var(--muted);font-size:7px;line-height:1.5}
+.fleet-ingest-note{display:grid;gap:4px;background:#f8f9fb;border-top:1px solid var(--line);padding:10px 13px;font-size:8px;color:#647188}
+.fleet-ingest-note strong{color:#1e2d47;font-size:8px;letter-spacing:.08em;text-transform:uppercase}
+.fleet-ingest-note code{font-size:8px;color:#1f4da8}
+@media(max-width:850px){.fleet-columns,.fleet-detail-grid{grid-template-columns:1fr}.fleet-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.fleet-kpi:nth-child(3){border-right:0}.fleet-kpi:nth-child(n+4){border-top:1px solid var(--line)}}
+@media(max-width:600px){.fleet-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fleet-kpi:nth-child(odd){border-right:1px solid var(--line)}.fleet-kpi:nth-child(even){border:0}.fleet-kpi:last-child{grid-column:1/-1}.fleet-policy-form{grid-template-columns:1fr}.fleet-policy-form button,.fleet-policy-note{grid-column:auto}.fleet-updated{width:100%;margin-left:0;padding:0}}
+
 </style>
 </head>
 <body>
@@ -245,6 +308,7 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
     <div class="brand-tag">SENTINET WORKSPACE</div>
   </div>
   <nav class="nav" aria-label="Primary navigation">
+    <a href="#fleet-command"><span class="nav-mark">⌁</span> Fleet Command</a>
     <a class="active" href="#overview"><span class="nav-mark">◫</span> Overview</a>
     <a href="#run-audit"><span class="nav-mark">↥</span> Run Audit</a>
     <a href="#reports"><span class="nav-mark">▤</span> Reports</a>
@@ -308,6 +372,64 @@ select:focus,input:focus{border-color:#7e9ef1;box-shadow:0 0 0 2px #eaf0ff}
       </div>
     </div>
   </section>
+</section>
+
+
+<section class="fleet-panel" id="fleet-command">
+  <div class="panel-title"><span>Fleet command</span><span id="fleet-mode">Waiting for persistent local node events</span></div>
+  <div class="fleet-kpis">
+    <div class="fleet-kpi"><label>Sites</label><strong id="fleet-sites">—</strong></div>
+    <div class="fleet-kpi"><label>Nodes</label><strong id="fleet-nodes">—</strong></div>
+    <div class="fleet-kpi"><label>Healthy</label><strong id="fleet-healthy">—</strong></div>
+    <div class="fleet-kpi"><label>Offline / critical</label><strong class="fleet-alert-number" id="fleet-problem">—</strong></div>
+    <div class="fleet-kpi"><label>Active power</label><strong id="fleet-power">—</strong><small>kW · latest node readings</small></div>
+  </div>
+  <div class="fleet-toolbar">
+    <label>Site<select id="fleet-site-filter"><option value="">All sites</option></select></label>
+    <label>Node state<select id="fleet-state-filter"><option value="">All states</option><option value="healthy">Healthy</option><option value="degraded">Degraded</option><option value="critical">Critical</option><option value="offline">Offline</option></select></label>
+    <label class="fleet-search-label">Find node<input id="fleet-search" type="search" maxlength="80" placeholder="Search node ID"></label>
+    <button class="secondary" id="fleet-refresh" type="button">Refresh fleet ↻</button>
+    <span id="fleet-updated" class="fleet-updated">No node events received</span>
+  </div>
+  <div class="fleet-columns">
+    <section class="fleet-subpanel">
+      <div class="fleet-subhead"><strong>Node roster</strong><span>Latest accepted event per node</span></div>
+      <div class="fleet-table-wrap">
+        <table class="fleet-table">
+          <thead><tr><th>Site / node</th><th>State</th><th>Power</th><th>Energy</th><th>Last seen</th><th></th></tr></thead>
+          <tbody id="fleet-node-rows"><tr><td colspan="6" class="fleet-empty">No node events ingested. Send real node events to the local ingestion endpoint.</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+    <section class="fleet-subpanel">
+      <div class="fleet-subhead"><strong>Alert triage</strong><span id="fleet-alert-label">No active alerts</span></div>
+      <div class="fleet-alert-list" id="fleet-alert-list"><div class="fleet-empty">Alerts will appear when configured rules detect a condition or a node misses its heartbeat window.</div></div>
+    </section>
+  </div>
+  <div class="fleet-detail-grid">
+    <section class="fleet-subpanel">
+      <div class="fleet-subhead"><strong>Node detail</strong><span id="fleet-detail-label">Select a node</span></div>
+      <div id="fleet-node-detail" class="fleet-detail-empty">Select a node in the roster to inspect its latest health, uptime, reported metrics and recent event history.</div>
+    </section>
+    <section class="fleet-subpanel">
+      <div class="fleet-subhead"><strong>Alert policy</strong><span>Site default or node override</span></div>
+      <form id="fleet-policy-form" class="fleet-policy-form">
+        <label>Site ID<input id="policy-site" maxlength="80" required autocomplete="off"></label>
+        <label>Node ID <small>(leave blank for site-wide)</small><input id="policy-node" maxlength="80" autocomplete="off"></label>
+        <label>Offline after (seconds)<input id="policy-offline" type="number" min="10" max="86400" step="1" value="120" required></label>
+        <label>Maximum power (kW)<input id="policy-power" type="number" min="0" step="any" placeholder="Not configured"></label>
+        <label>Maximum temperature (°C)<input id="policy-temperature" type="number" step="any" placeholder="Not configured"></label>
+        <label>Power drift threshold (ratio)<input id="policy-drift" type="number" min="0.05" max="10" step="0.05" placeholder="Not configured"></label>
+        <button class="secondary" type="submit">Save local policy</button>
+        <span class="fleet-policy-note" id="fleet-policy-status">Threshold alerts run only when a site or node policy explicitly defines the threshold. Drift uses a rolling median of prior node readings.</span>
+      </form>
+    </section>
+  </div>
+  <div class="fleet-ingest-note">
+    <strong>Node event ingress</strong>
+    <span>Local HTTP POST · <code>/api/fleet/ingest</code> · JSON schema <code>egs.sentinet.node.v1</code></span>
+    <span>Each event carries a unique event ID, site ID, node ID, timezone-aware observation timestamp, device health, uptime seconds and numeric metrics. Events are idempotent and persisted in the configured local SQLite database. A local gateway or operator-controlled process must submit the readings; this portal does not connect outward to field equipment.</span>
+  </div>
 </section>
 
 <section class="workspace">
@@ -1003,6 +1125,189 @@ $("open-report-top").addEventListener("click",openReport);
 $("close-report").addEventListener("click",()=>reportModal.close());
 reportModal.addEventListener("click",event=>{if(event.target===reportModal)reportModal.close();});
 
+let fleetRefreshTimer = null;
+let lastFleetSnapshot = null;
+let selectedFleetNode = null;
+
+function fleetCell(row, value, className) {
+  const cell=document.createElement("td");
+  cell.textContent=safeText(value);
+  if(className)cell.className=className;
+  row.appendChild(cell);
+  return cell;
+}
+function fleetStatusClass(status){return "fleet-state "+String(status||"").toLowerCase();}
+function renderFleetNodes(nodes) {
+  const host=$("fleet-node-rows");host.replaceChildren();
+  const siteFilter=$("fleet-site-filter").value;
+  const stateFilter=$("fleet-state-filter").value;
+  const search=$("fleet-search").value.trim().toLowerCase();
+  const filtered=(nodes||[]).filter(node=>
+    (!siteFilter||node.site_id===siteFilter)&&
+    (!stateFilter||node.status===stateFilter)&&
+    (!search||(node.node_id+" "+node.site_id).toLowerCase().includes(search))
+  );
+  if(!filtered.length){
+    const row=document.createElement("tr"),cell=document.createElement("td");
+    cell.colSpan=6;cell.className="fleet-empty";
+    cell.textContent=nodes&&nodes.length?"No nodes match the current filters.":"No node events ingested. Submit node events to the local fleet ingest endpoint.";
+    row.appendChild(cell);host.appendChild(row);return;
+  }
+  for(const node of filtered){
+    const row=document.createElement("tr");
+    const idCell=document.createElement("td");
+    const nodeName=document.createElement("span");nodeName.className="fleet-node-id";nodeName.textContent=node.node_id;
+    const siteName=document.createElement("span");siteName.className="fleet-site-id";siteName.textContent=node.site_id;
+    idCell.append(nodeName,siteName);row.appendChild(idCell);
+    const stateCell=document.createElement("td"),pill=document.createElement("span");
+    pill.className=fleetStatusClass(node.status);pill.textContent=node.status;stateCell.appendChild(pill);row.appendChild(stateCell);
+    fleetCell(row,node.metrics&&node.metrics.power_kw!=null?Number(node.metrics.power_kw).toLocaleString(undefined,{maximumFractionDigits:2})+" kW":"—");
+    fleetCell(row,node.metrics&&node.metrics.energy_kwh!=null?Number(node.metrics.energy_kwh).toLocaleString(undefined,{maximumFractionDigits:2})+" kWh":"—");
+    fleetCell(row,Math.round(node.seconds_since_last_seen)+"s ago");
+    const action=document.createElement("td"),button=document.createElement("button");
+    button.className="fleet-open";button.type="button";button.textContent="Inspect";
+    button.addEventListener("click",()=>loadFleetNode(node.site_id,node.node_id));
+    action.appendChild(button);row.appendChild(action);host.appendChild(row);
+  }
+}
+function renderFleetAlerts(alerts) {
+  const host=$("fleet-alert-list");host.replaceChildren();
+  $("fleet-alert-label").textContent=(alerts||[]).length+" open / acknowledged";
+  if(!alerts||!alerts.length){
+    const empty=document.createElement("div");empty.className="fleet-empty";empty.textContent="No open alerts. Alerts are created from node health reports, configured thresholds, drift policies and missed heartbeats.";
+    host.appendChild(empty);return;
+  }
+  for(const alert of alerts){
+    const card=document.createElement("article");card.className="fleet-alert";
+    const top=document.createElement("div");top.className="fleet-alert-top";
+    const code=document.createElement("strong");code.className="fleet-alert-code";code.textContent=alert.code;
+    const severity=document.createElement("span");severity.className="fleet-alert-severity "+String(alert.severity).toLowerCase();severity.textContent=alert.severity+" · "+alert.status;
+    top.append(code,severity);
+    const message=document.createElement("p");message.textContent=alert.message;
+    const meta=document.createElement("div");meta.className="fleet-alert-meta";meta.textContent=alert.site_id+" / "+alert.node_id+" · "+new Date(alert.last_seen_utc).toLocaleString()+" · "+Number(alert.occurrence_count||1)+" event(s)";
+    card.append(top,message,meta);
+    const actions=document.createElement("div");actions.className="fleet-alert-actions";
+    if(alert.status==="ACTIVE"){
+      const ack=document.createElement("button");ack.type="button";ack.textContent="Acknowledge";
+      ack.addEventListener("click",()=>triageFleetAlert(alert.alert_id,"acknowledge"));actions.appendChild(ack);
+    }
+    const resolve=document.createElement("button");resolve.type="button";resolve.className="resolve";resolve.textContent="Resolve";
+    resolve.addEventListener("click",()=>triageFleetAlert(alert.alert_id,"resolve"));actions.appendChild(resolve);
+    card.appendChild(actions);host.appendChild(card);
+  }
+}
+function renderFleetSnapshot(data) {
+  lastFleetSnapshot=data;
+  $("fleet-sites").textContent=fmt(data.site_count);
+  $("fleet-nodes").textContent=fmt(data.node_count);
+  const healthy=(data.sites||[]).reduce((n,site)=>n+site.healthy_count,0);
+  const problems=(data.sites||[]).reduce((n,site)=>n+site.offline_count+site.critical_count,0);
+  const power=(data.sites||[]).reduce((n,site)=>n+site.total_power_kw,0);
+  $("fleet-healthy").textContent=fmt(healthy);
+  $("fleet-problem").textContent=fmt(problems);
+  $("fleet-power").textContent=power.toLocaleString(undefined,{maximumFractionDigits:2});
+  $("fleet-mode").textContent="Local node event stream · SQLite";
+  $("fleet-updated").textContent="Refreshed "+new Date(data.generated_utc).toLocaleTimeString();
+  const siteSelect=$("fleet-site-filter"),previous=siteSelect.value;
+  const siteIds=(data.sites||[]).map(site=>site.site_id);
+  if(siteSelect.options.length!==siteIds.length+1 || siteIds.some((id,i)=>siteSelect.options[i+1]?.value!==id)){
+    siteSelect.replaceChildren();
+    const all=document.createElement("option");all.value="";all.textContent="All sites";siteSelect.appendChild(all);
+    for(const id of siteIds){const option=document.createElement("option");option.value=id;option.textContent=id;siteSelect.appendChild(option);}
+  }
+  siteSelect.value=siteIds.includes(previous)?previous:"";
+  renderFleetNodes(data.nodes||[]);
+  renderFleetAlerts(data.alerts||[]);
+}
+async function refreshFleet() {
+  try{
+    const response=await fetch("/api/fleet",{headers:{"Accept":"application/json"}});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||"Fleet API unavailable");
+    renderFleetSnapshot(data);
+  }catch(error){
+    $("fleet-mode").textContent="Fleet data unavailable";
+    $("fleet-updated").textContent=error.message;
+    $("fleet-node-rows").replaceChildren();
+    const row=document.createElement("tr"),cell=document.createElement("td");
+    cell.colSpan=6;cell.className="fleet-empty";cell.textContent=error.message;
+    row.appendChild(cell);$("fleet-node-rows").appendChild(row);
+  }
+}
+async function loadFleetNode(siteId,nodeId) {
+  try{
+    const response=await fetch("/api/fleet/nodes/"+encodeURIComponent(nodeId)+"?site_id="+encodeURIComponent(siteId));
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Node not found");
+    selectedFleetNode={siteId,nodeId};
+    const host=$("fleet-node-detail");host.replaceChildren();
+    const node=data.node;
+    $("fleet-detail-label").textContent=siteId+" / "+nodeId+" · "+node.status.toUpperCase();
+    const metrics=node.metrics||{};
+    const metricGrid=document.createElement("div");metricGrid.className="fleet-detail-metrics";
+    const details=[
+      ["Health",node.reported_health],["Uptime",Number(node.uptime_seconds).toLocaleString()+" s"],
+      ["Last event",new Date(node.last_seen_utc).toLocaleString()],
+      ["Power",metrics.power_kw==null?"—":metrics.power_kw+" kW"],
+      ["Energy",metrics.energy_kwh==null?"—":metrics.energy_kwh+" kWh"],
+      ["Temperature",metrics.temperature_c==null?"—":metrics.temperature_c+" °C"]
+    ];
+    for(const [label,value] of details){
+      const box=document.createElement("div");box.className="fleet-detail-metric";
+      const l=document.createElement("label");l.textContent=label;
+      const v=document.createElement("strong");v.textContent=safeText(value);
+      box.append(l,v);metricGrid.appendChild(box);
+    }
+    const table=document.createElement("table");table.className="fleet-event-history";
+    const head=document.createElement("thead"),hr=document.createElement("tr");
+    for(const title of ["Observed","Health","Uptime","Power","Energy"]){const th=document.createElement("th");th.textContent=title;hr.appendChild(th);}
+    head.appendChild(hr);table.appendChild(head);
+    const body=document.createElement("tbody");
+    for(const event of data.events||[]){
+      const tr=document.createElement("tr");
+      const cells=[new Date(event.observed_utc).toLocaleString(),event.health_status,event.uptime_seconds,
+        event.metrics.power_kw==null?"—":event.metrics.power_kw+" kW",
+        event.metrics.energy_kwh==null?"—":event.metrics.energy_kwh+" kWh"];
+      for(const value of cells){const td=document.createElement("td");td.textContent=safeText(value);tr.appendChild(td);}
+      body.appendChild(tr);
+    }
+    table.appendChild(body);host.append(metricGrid,table);
+  }catch(error){
+    $("fleet-node-detail").textContent="Node detail unavailable: "+error.message;
+  }
+}
+async function triageFleetAlert(alertId,action) {
+  try{
+    const response=await fetch("/api/fleet/alerts/"+encodeURIComponent(alertId)+"/"+action,{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({actor:"local-operator",note:"Triaged in SENTINET fleet workspace"})
+    });
+    const result=await response.json();if(!response.ok)throw new Error(result.error||"Alert triage failed");
+    await refreshFleet();
+  }catch(error){$("fleet-alert-label").textContent="Triage failed: "+error.message;}
+}
+async function saveFleetPolicy(event) {
+  event.preventDefault();
+  const body={
+    site_id:$("policy-site").value.trim(),
+    node_id:$("policy-node").value.trim()||"*",
+    offline_after_seconds:Number($("policy-offline").value),
+    max_power_kw:$("policy-power").value.trim()===""?null:Number($("policy-power").value),
+    max_temperature_c:$("policy-temperature").value.trim()===""?null:Number($("policy-temperature").value),
+    drift_threshold_ratio:$("policy-drift").value.trim()===""?null:Number($("policy-drift").value)
+  };
+  try{
+    const response=await fetch("/api/fleet/policies",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const result=await response.json();if(!response.ok)throw new Error(result.error||"Policy update failed");
+    $("fleet-policy-status").textContent="Saved policy for "+result.site_id+" / "+result.node_id+". Offline checks will use the configured timeout; metric alerts require explicit thresholds.";
+    await refreshFleet();
+  }catch(error){$("fleet-policy-status").textContent="Policy not saved: "+error.message;}
+}
+$("fleet-refresh").addEventListener("click",refreshFleet);
+$("fleet-site-filter").addEventListener("change",()=>lastFleetSnapshot&&renderFleetNodes(lastFleetSnapshot.nodes||[]));
+$("fleet-state-filter").addEventListener("change",()=>lastFleetSnapshot&&renderFleetNodes(lastFleetSnapshot.nodes||[]));
+$("fleet-search").addEventListener("input",()=>lastFleetSnapshot&&renderFleetNodes(lastFleetSnapshot.nodes||[]));
+$("fleet-policy-form").addEventListener("submit",saveFleetPolicy);
+
 function updateROI() {
   const ids=["roi-files","roi-manual","roi-people","roi-egs","roi-rate"];
   const values=ids.map(id=>$(id).value.trim()===""?NaN:Number($(id).value));
@@ -1031,6 +1336,8 @@ $("clear-history").addEventListener("click",clearHistory);
 (async()=>{
   try{
     await loadPacks();await loadSettings();await loadLatest();await loadHistory();
+    await refreshFleet();
+    fleetRefreshTimer=window.setInterval(refreshFleet,5000);
     setEngine(true);
     setStatus("Local engine ready. Select recorded files across wells/runs and choose an engineering rule pack.");
   }catch(error){setEngine(false);setStatus("Local portal initialization failed: "+error.message,"error");}

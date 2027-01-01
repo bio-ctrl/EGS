@@ -7174,3 +7174,12 @@ Latest exact-head PR event at `fe3b146469de5558de8faf40006e104e0b71f73b`: M9 Run
 > - Evidence boundary: implementation is code on an isolated feature branch. The existing mainline Energy Edge baseline passed 67 Energy Edge tests plus 3 INT4 tests on PR #83's synchronized head, but that is not evidence that this new dashboard branch has passed. No new live field, customer, hardware, or production deployment claim is made. The local portal continues to process recorded files only, bind to 127.0.0.1, and omit rig/control/write-back interfaces.
 >
 > **Status: SENTINET DASHBOARD IMPLEMENTED ON ISOLATED FEATURE BRANCH; RECEIPT-DRIVEN RESPONSIVE CHARTS AND UI TEST ASSERTIONS ADDED; EXACT-HEAD CI / PR REVIEW PENDING.**
+
+
+> **EGS-0255 — FEATURE-BRANCH BASELINE REFERENCE CLARIFIED (2026-12-31 CT / 2027-01-01 UTC):**
+>
+> - Correction to the EGS-0254 baseline wording: the actual `main` HEAD used as the feature branch base is `aac1ba194fa8397fee10ed2dd73db6d2e1fea4c0`, whose commit message records the EGS-0253 PR #83 merge/status checkpoint. The PR #83 merge commit `8f9d6b26caa67091c29eddd24d16ef9dc5db2764` is an ancestor of that baseline, not the exact branch point.
+> - GitHub `main...feat/energy-edge-exact-dashboard` comparison confirms the branch is **6 commits ahead / 0 behind** at the time of comparison; the feature branch was created from current `main`, with no mainline divergence.
+> - No source implementation is changed by this correction. EGS-0254 remains the implementation record; this entry preserves the audit trail and corrects only the exact starting-ref description.
+>
+> **Status: BASELINE REF CORRECTED; FEATURE BRANCH REMAINS ISOLATED AND SYNCHRONIZED WITH MAIN.**
